@@ -14,8 +14,6 @@ export const SMTR_FEEDS: Record<VehicleMode, string> = {
   brt: "https://dados.mobilidade.rio/gtfs/realtime/brt/vehicle-positions",
 };
 
-export const SMTR_ATTRIBUTION = "SMTR / Prefeitura da Cidade do Rio de Janeiro (CC BY 4.0)";
-
 // The municipality's bounding box: drops fixes at 0,0 and buses parked in other cities.
 const RIO = { west: -43.8, east: -43.09, south: -23.09, north: -22.74 };
 const MAX_AGE_SECONDS = 10 * 60;

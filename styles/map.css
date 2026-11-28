@@ -19,23 +19,42 @@
     height: 100%;
   }
 
-  .traffic-panel {
+  /* Everything drawn over the map: a column on the left that lets clicks through its gaps. */
+  .traffic-overlay {
     position: absolute;
     z-index: 2;
-    top: 5rem;
-    left: 1rem;
+    inset: 5rem auto 1rem 1rem;
     display: flex;
     flex-direction: column;
+    justify-content: space-between;
     gap: 1rem;
-    width: min(28rem, calc(100% - 2rem));
-    padding: 1rem;
+    width: min(27rem, calc(100% - 2rem));
+    pointer-events: none;
+  }
+
+  .traffic-overlay > * {
+    pointer-events: auto;
+  }
+
+  .traffic-sections {
+    padding: 0.75rem;
     border: 1px solid var(--line);
     border-radius: var(--radius);
   }
 
-  .traffic-panel [data-slot="segmented-control-item"] {
+  .traffic-sections [data-slot="segmented-control-item"] {
     padding-inline: 0.5rem;
     font-size: 0.875rem;
+  }
+
+  .traffic-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-height: 0;
+    padding: 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
   }
 
   .traffic-stats {
@@ -95,5 +114,242 @@
     gap: 0.5rem;
     color: var(--fg-muted);
     font-size: 0.8125rem;
+  }
+
+  /* A labeled pin (MapLibre Marker) for what the agent or the citizen pointed at. */
+  .map-pin {
+    padding: 0.25rem 0.625rem;
+    border: 2px solid var(--accent);
+    border-radius: 999px;
+    background: var(--bg-raised);
+    box-shadow: var(--glow);
+    color: var(--fg);
+    font-size: 0.8125rem;
+    font-weight: 650;
+    white-space: nowrap;
+  }
+
+  .citizen-summary {
+    color: var(--fg-muted);
+    font-size: 0.875rem;
+  }
+
+  .citizen-summary strong {
+    color: var(--fg);
+    font-size: 1.125rem;
+  }
+
+  .citizen-vehicles {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-height: 0;
+    max-height: 14rem;
+    overflow-y: auto;
+  }
+
+  /* The prefeitura dashboard: map beside the agent. */
+  .dashboard {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) minmax(22rem, 28rem);
+    min-height: min(52rem, 100dvh);
+  }
+
+  @media (max-width: 60rem) {
+    .dashboard {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .agent-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    max-height: 100dvh;
+    padding: 5rem 1rem 1rem;
+    border-left: 1px solid var(--line);
+    background: var(--bg);
+  }
+
+  .agent-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+  }
+
+  .agent-head h2 {
+    font-weight: 650;
+  }
+
+  .agent-head p,
+  .agent-empty p {
+    color: var(--fg-muted);
+    font-size: 0.875rem;
+  }
+
+  .agent-log {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 1rem;
+    min-height: 8rem;
+    overflow-y: auto;
+  }
+
+  .agent-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+
+  .agent-question {
+    align-self: flex-end;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.75rem;
+    background: var(--bg-sunken);
+    font-size: 0.875rem;
+  }
+
+  .agent-turn {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+  }
+
+  .agent-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+  }
+
+  .agent-steps [data-kind="text"] {
+    white-space: pre-wrap;
+  }
+
+  .agent-steps [data-kind="thinking"] {
+    padding-left: 0.75rem;
+    border-left: 2px solid var(--line);
+    color: var(--fg-muted);
+    font-size: 0.8125rem;
+    white-space: pre-wrap;
+  }
+
+  .agent-steps [data-kind="tool"] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.5rem;
+    padding: 0.375rem 0.625rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    background: var(--bg-raised);
+  }
+
+  .agent-tool {
+    font-weight: 600;
+  }
+
+  .agent-steps [data-kind="tool"][data-done="false"] .agent-tool {
+    color: var(--accent);
+  }
+
+  .agent-result {
+    color: var(--fg-muted);
+    font-size: 0.8125rem;
+  }
+
+  .agent-error {
+    color: var(--danger);
+    font-size: 0.875rem;
+  }
+
+  .agent-working {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--fg-muted);
+    font-size: 0.8125rem;
+  }
+
+  .agent-proposals {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    max-height: 45%;
+    overflow-y: auto;
+  }
+
+  .agent-proposals h3 {
+    font-size: 0.875rem;
+    font-weight: 650;
+  }
+
+  .agent-proposals ul {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+  }
+
+  .proposal {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    padding: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    background: var(--bg-raised);
+    font-size: 0.875rem;
+  }
+
+  .proposal[data-decision="recusada"] {
+    opacity: 0.55;
+  }
+
+  .proposal[data-decision="aprovada"] {
+    border-color: var(--success);
+  }
+
+  .proposal h4 {
+    font-weight: 650;
+  }
+
+  .proposal-meta {
+    display: flex;
+    gap: 0.75rem;
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+  }
+
+  .proposal-meta [data-priority="alta"] {
+    color: var(--danger);
+    font-weight: 650;
+  }
+
+  .proposal-where,
+  .proposal-evidence {
+    color: var(--fg-muted);
+    font-size: 0.8125rem;
+  }
+
+  .proposal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+  }
+
+  .proposal-decision {
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  .agent-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
   }
 }

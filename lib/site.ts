@@ -1,12 +1,12 @@
 // Rename the project here: the header, the footer and the page titles read it.
 export const site = {
-  name: "Builders Day",
+  name: "Fluxo Rio",
   description:
-    "A hackathon starter on Next.js 16: WebGPU backdrops, buttons with weight and accessible components that already move well.",
+    "Painel 3D do trânsito do Rio com um agente de IA que indica onde alocar ônibus reserva e agentes de trânsito, e uma visão para o passageiro achar o seu ônibus.",
 };
 
 export const NAV = [
-  { href: "/", label: "Overview" },
-  { href: "/mapa", label: "Mapa" },
-  { href: "/kit", label: "Kit" },
+  { href: "/", label: "Início" },
+  { href: "/painel", label: "Painel" },
+  { href: "/mapa", label: "Meu ônibus" },
 ] as const;

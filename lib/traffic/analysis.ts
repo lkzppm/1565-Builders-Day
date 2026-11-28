@@ -100,8 +100,8 @@ export function lineStatus(snapshot: TrafficSnapshot, order: LineOrder, limit = 
     if (vehicle.line) lines.set(vehicle.line, [...(lines.get(vehicle.line) ?? []), vehicle]);
   }
   const rows = [...lines.entries()]
-    // One or two vehicles say little about a line.
-    .filter(([, vehicles]) => vehicles.length >= 3)
+    // A few vehicles say little about a line: three buses parked at a terminal read as 0 km/h.
+    .filter(([, vehicles]) => vehicles.length >= 5)
     .map(([linha, vehicles]) => ({
       linha,
       nome: vehicles[0].lineName,

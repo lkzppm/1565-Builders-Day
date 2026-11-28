@@ -14,7 +14,7 @@ export function SiteHeader() {
     <header className="site-header material">
       <ThemeScript />
       <div className="page-width flex h-full items-center gap-4">
-        <Link href="/" className="brand press" aria-label={`${site.name}, home`}>
+        <Link href="/" className="brand press" aria-label={`${site.name}, início`}>
           <LogoMark className="brand-mark" />
           <span className="max-sm:hidden">{site.name}</span>
         </Link>
@@ -23,8 +23,8 @@ export function SiteHeader() {
         </Suspense>
         <div className="ml-auto flex items-center gap-3">
           <ThemeToggle />
-          <ButtonLink href="/kit" size="sm" arrow className="max-md:hidden">
-            Open the kit
+          <ButtonLink href="/painel" size="sm" arrow className="max-md:hidden">
+            Abrir o painel
           </ButtonLink>
         </div>
       </div>

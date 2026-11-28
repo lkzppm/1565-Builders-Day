@@ -10,11 +10,19 @@ import type { MapColors } from "./map-style";
 
 // Columns: one per grid cell, as tall as the cell is busy and colored by how slowly it moves.
 // Dots: every vehicle, colored by its own speed; BRT gets an accent ring.
-export function trafficLayers(snapshot: TrafficSnapshot, colors: MapColors): Layer[] {
+export function trafficLayers(
+  snapshot: TrafficSnapshot,
+  colors: MapColors,
+  line: string | null = null,
+): Layer[] {
+  // One line picked: its vehicles only, drawn larger, and no city-wide columns to hide them.
+  const vehicles = line
+    ? snapshot.vehicles.filter((vehicle) => vehicle.line === line)
+    : snapshot.vehicles;
   return [
     new ColumnLayer<TrafficCell>({
       id: "cells",
-      data: snapshot.cells.filter((cell) => cell.vehicles >= 2),
+      data: line ? [] : snapshot.cells.filter((cell) => cell.vehicles >= 2),
       getPosition: (cell) => [cell.lng, cell.lat],
       getElevation: (cell) => cell.vehicles,
       elevationScale: 30,
@@ -26,7 +34,7 @@ export function trafficLayers(snapshot: TrafficSnapshot, colors: MapColors): Lay
     }),
     new ScatterplotLayer<Vehicle>({
       id: "vehicles",
-      data: snapshot.vehicles,
+      data: vehicles,
       getPosition: (vehicle) => [vehicle.lng, vehicle.lat],
       getFillColor: (vehicle) => colors[speedBand(vehicle.speedKmh)],
       getLineColor: colors.brt,
@@ -34,7 +42,7 @@ export function trafficLayers(snapshot: TrafficSnapshot, colors: MapColors): Lay
       stroked: true,
       lineWidthMaxPixels: 2,
       getRadius: 22,
-      radiusMinPixels: 2.5,
+      radiusMinPixels: line ? 6 : 2.5,
       radiusMaxPixels: 9,
       pickable: true,
     }),
@@ -64,8 +72,9 @@ export function trafficTooltip({ layer, object }: PickingInfo) {
   }
   const vehicle = object as Vehicle;
   const kind = vehicle.mode === "brt" ? "BRT" : "Ônibus";
+  const line = vehicle.line ? `${kind} ${vehicle.line}` : `${kind} ${vehicle.id}`;
   return {
     style: TOOLTIP_STYLE,
-    text: `${kind} ${vehicle.id} · ${kmh.format(vehicle.speedKmh)} km/h`,
+    text: `${line}${vehicle.lineName ? ` · ${vehicle.lineName}` : ""} · ${kmh.format(vehicle.speedKmh)} km/h`,
   };
 }

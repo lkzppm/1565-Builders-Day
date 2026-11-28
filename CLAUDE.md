@@ -51,6 +51,9 @@ What the event requires of the product:
 | `components/gpu/`                  | `<GpuBackdrop variant="halftone" \| "cells" \| "aurora">` and its vgpu renderer     |
 | `components/map/`, `app/mapa/`     | The 3D traffic map at `/mapa`: MapLibre GL (OSM buildings) + deck.gl layers         |
 | `lib/traffic/`, `app/api/traffic/` | Live bus/BRT positions from SMTR, normalized and gridded; `getTrafficSnapshot()`    |
+| `lib/agent/`, `app/api/agent/` | The allocation agent: prompt, tools, streaming Tool Runner route |
+| `components/painel/`, `app/painel/` | Prefeitura dashboard: map + agent panel with proposals to approve |
+| `components/cidadao/` | Citizen view at `/mapa`: pick a line, follow a vehicle |
 | `components/kit/`                  | Demos for /kit, HueTuner, StackRow                                                  |
 | `styles/`                          | tokens, motion, site chrome, buttons, ui-sdk part styles                            |
 | `lib/site.ts`                      | Project name, description, nav links                                                |
