@@ -1987,3 +1987,15 @@
     scale: 1;
   }
 }
+
+/* The landing scrolls with no scrollbar in view: the page still scrolls by wheel, touch and
+ * keyboard. Only while the landing is the route shown (data-away: components/ui/page-main.tsx). */
+@layer components {
+  html:has(.landing-page:not([data-away])) {
+    scrollbar-width: none;
+  }
+
+  html:has(.landing-page:not([data-away]))::-webkit-scrollbar {
+    display: none;
+  }
+}
