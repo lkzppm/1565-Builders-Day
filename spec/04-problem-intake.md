@@ -8,7 +8,7 @@ Fill this in right after the opening. Keep it to one screen. If a line cannot be
 - Brief, verbatim: in `spec/problem.md`
 - Problem owner (company, secretariat, person):
 - Data, credentials or credits provided:
-- Judging criteria, as stated:
+- Judging criteria, as stated: see "Judging rubric" in `00-event.md` (30 impacto real, 20 fluxo agêntico, 15 produto, 15 engenharia, 10 ideia, 10 apresentação; tie broken by impacto real)
 - Submission: how, where, exact deadline:
 - Required artifacts (repo, deployed URL, video, slides):
 - Pitch format for the top five:

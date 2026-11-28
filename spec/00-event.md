@@ -40,7 +40,7 @@ Known: doors 09:00, problems for tracks 1 and 2 presented at the opening, teams 
 
 Not published, capture at kickoff:
 
-- Judging criteria and who the judges are
+- Who the judges are (the criteria are answered: see "Judging rubric")
 - How to submit (form? repo link? deadline to the minute?)
 - Whether a deployed URL, a video or slides are required
 - Pitch length and format for the top five
@@ -66,7 +66,26 @@ The registration form asked "Qual tema do Mural você quer resolver?" with these
 
 1565.io says the Mural holds 49 real Rio problems with 143 votes. The list itself is at `1565.io/social/#mural` (rendered client-side; not captured here). For the Aberta track, picking a highly voted Mural problem is an easy way to show "a real user".
 
+## Judging rubric (fact: slide "Como o júri avalia", photographed at the event)
+
+The photo cuts the right edge of three lines; `[…]` marks where.
+
+| Points | Criterion        | Question, as written                                       |
+| ------ | ---------------- | ---------------------------------------------------------- |
+| 30     | **Impacto real** | Quem vive o problema usaria a solução hoje[…]              |
+| 20     | **Fluxo agêntico** | O agente usa ferramentas e toma decisõe[s…]              |
+| 15     | **Produto**      | O usuário conclui a tarefa e entende o resultado?          |
+| 15     | **Engenharia**   | A solução é confiável e funciona em escala?                |
+| 10     | **Ideia**        | A abordagem traz algo novo e resolve o problema?           |
+| 10     | **Apresentação** | O time mostra como o produto resolve o p[roblema…]         |
+
+"Em caso de empate, vence quem tiver a maior nota em impacto real."
+
+What it means for the traffic project (_inference_): half the score is a named person who would use it today plus an agent that calls tools and decides. A 3D map on its own scores under Produto and Ideia only, 25 points at most. See `05-traffic-3d.md`.
+
 ## What is likely to be rewarded (_inference_)
+
+**Superseded by the rubric below**, shown at the event; kept for context. Before it was shown:
 
 No criteria are published. Reading the copy and the hosts:
 
