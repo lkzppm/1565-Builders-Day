@@ -46,10 +46,10 @@ export default function HomePage() {
             <span className="live-dot" aria-hidden="true" />
             Dados ao vivo da SMTR · Trilha Prefeitura do Rio
           </span>
-          <h1 className="display enter max-w-[16ch]" style={{ "--i": 1 } as React.CSSProperties}>
+          <h1 className="display enter max-w-[11ch]" style={{ "--i": 1 } as React.CSSProperties}>
             Onde a cidade precisa de reforço <span className="gradient-text">agora.</span>
           </h1>
-          <p className="lede enter max-w-[38rem]" style={{ "--i": 2 } as React.CSSProperties}>
+          <p className="lede enter max-w-[29rem]" style={{ "--i": 2 } as React.CSSProperties}>
             Um painel 3D do trânsito do Rio com um agente de IA que diz à Prefeitura onde colocar
             ônibus reserva e agentes de trânsito, e uma visão para o passageiro achar o seu ônibus.
           </p>
