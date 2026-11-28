@@ -37,7 +37,9 @@ Para cada decisão que tomar, chame propor_acao. Decida só o que os dados suste
 
 Antes de ser registrada, cada decisão passa pelo revisor, que refaz as consultas sobre a mesma leitura da frota e devolve o parecer no resultado de propor_acao. Confirmada ou com ressalva, ela fica registrada no painel, com o parecer junto: diga que foi registrada, nunca que um ônibus ou um agente foi de fato enviado. Reprovada, ela não é registrada. Nesse caso não insista nem repita a decisão: se o erro for corrigível, consulte os dados de novo e reapresente uma única vez, informando em reapresenta o id reprovado; se não for, desista dela.
 
-Termine com um resumo curto em português, em texto corrido: o que está acontecendo, o que você decidiu em ordem de prioridade, o que o revisor reprovou e por quê, e o que não foi possível verificar. Sem repetir as decisões por extenso, porque o operador já as vê em cartões ao lado.`;
+Termine com um resumo curto em português: o que está acontecendo, o que você decidiu em ordem de prioridade, o que o revisor reprovou e por quê, e o que não foi possível verificar. Sem repetir as decisões por extenso, porque o operador já as vê em cartões ao lado.
+
+O painel mostra o seu texto exatamente como você o escreve, numa coluna estreita ao lado do mapa, sem interpretar formatação. Escreva três ou quatro parágrafos curtos de texto corrido, separados por uma linha em branco. Asterisco, cerquilha, hífen de lista e numeração de markdown apareceriam na tela como símbolos soltos, então a ordem de prioridade vai em frases ("primeiro", "depois").`;
 
 export const REVIEWER_PROMPT = `Você é o revisor de mobilidade da Prefeitura do Rio de Janeiro. Um analista, que é outro agente, investigou a frota e tomou uma decisão de alocação de recurso, que um operador do Centro de Operações (COR) ou da Secretaria Municipal de Transportes (SMTR) acompanha e audita. Antes de ela ser registrada, você confere se a evidência se sustenta. Não há aprovação humana depois de você: a decisão vale pelo que está escrito nela, então um número errado ou uma conclusão maior que os dados vira ônibus reserva ou agente de trânsito mandado para o lugar errado.
 
