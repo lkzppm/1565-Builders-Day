@@ -4,7 +4,7 @@ Documento para retomar o trabalho em um chat novo sem perder contexto. O método
 
 ## Como retomar
 
-Leia, nesta ordem: `spec/problem.md` (enunciado, vale acima de tudo), `docs/SPEC.md` (seções 0 e 3 primeiro), `docs/agents/TEMPLATE.md`, `linha.md`, `rota.md`, `onibus.md`, `revisores.md` e este guia.
+Leia, nesta ordem: `PROGRESSO-linha-rota.md`, `spec-revisores/SPEC.md` e seus anexos, `spec/problem.md` (enunciado, vale acima de tudo), `docs/SPEC.md` (seções 0 e 3 primeiro), `docs/agents/TEMPLATE.md`, `linha.md`, `rota.md`, `onibus.md`, `revisores.md` e este guia.
 
 ## Contexto
 
@@ -23,13 +23,13 @@ Leia, nesta ordem: `spec/problem.md` (enunciado, vale acima de tudo), `docs/SPEC
 7. Tiago define a arquitetura de Linha e Rota; a revisão com o time acontece **depois de pronta**.
 8. Primeiro montar a base do que fazer, do início ao fim. Trabalhar de forma organizada e profissional, com Git no padrão do time, para que os colegas (e o Claude deles) vejam as funções e o método.
 
-## Estado atual (28/11, 12h25)
+## Estado atual
 
-- Branch `feat/revisores-linha-rota`, criada a partir de `dev`. PR #2 para `dev` aberto. `origin/dev` está à frente desta branch (landing e fluxo de Git).
-- **Passo 0 concluído.** Próximo: passo 1, começando pela pergunta do pior erro.
-- Segundo a `SPEC`, cada nível vira um agente LLM; o código vira ferramentas, gatilhos, verificador e relatório de regra. `engine/agentes/` não existe em `dev`. `engine/onibus/` (interface que os revisores consomem) só existe em `origin/agentes-hierarquia`.
+O estado e o que se pede ao time ficam em um lugar só: [`PROGRESSO-linha-rota.md`](PROGRESSO-linha-rota.md). A especificação está em [`spec-revisores/SPEC.md`](spec-revisores/SPEC.md).
+
+- Passos 0 e 1 concluídos; o passo 2 teve uma busca rápida, sem leitura integral das fontes. Próximo: passo 3 (arquitetura).
+- A SPEC do time passou a ser autônoma (PR #7): não há aprovação humana.
 - BMad 6.12.4 (`core`, `bmm`) instalado só na máquina local de Tiago, fora do Git via `.git/info/exclude`.
-- Já feito: brainstorming (encerrado). Há uma pesquisa inicial de viabilidade, anterior ao enunciado; ela **não** cobre a literatura sobre agentes revisores.
 
 ### Como rodar o engine
 
@@ -40,17 +40,17 @@ Leia, nesta ordem: `spec/problem.md` (enunciado, vale acima de tudo), `docs/SPEC
 
 ### Resultado da primeira execução (todos com saída 0)
 
-| Script | Resultado |
-| --- | --- |
-| `build-cache.ts all` | 961 traçados, 7.430 pontos |
-| `check-core.ts 629` | 1.430 de 1.436 chegadas oficiais iguais (<= 2 s) |
-| `linha/relatorio.ts adicional 371 2026-01-03T14:00:00Z` | gera relatórios com métricas, eventos e evidência |
-| `linha/gerar.ts` | 545 candidatos, 346 no CSV (saída de teste, não gravada em `entregas/`); 97,7% disponíveis em até 120 s |
-| `linha/teste-causal.ts` | replay de uma vez e minuto a minuto idênticos; dados truncados em T0 dão os mesmos eventos |
-| `linha/teste-guias.ts` | 9 de 9 com chegadas oficiais; 6 de 9 com as passagens do nosso pipeline (diferem 557 Rio das Pedras, 629 Irajá, 863 Circular) |
-| `rota/eval.ts` | no dia de teste, MAE de trecho cai de 18,76 s para 17,74 s (5,45%); mediana do erro não muda |
-| `rota/agent.ts principal-a 2026-01-03T14:00:00Z` | 10 corredores, 5 com pedido ao Regional |
-| `rota/plan.ts` | pares de demonstração com opções e alertas |
+| Script                                                  | Resultado                                                                                                                     |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `build-cache.ts all`                                    | 961 traçados, 7.430 pontos                                                                                                    |
+| `check-core.ts 629`                                     | 1.430 de 1.436 chegadas oficiais iguais (<= 2 s)                                                                              |
+| `linha/relatorio.ts adicional 371 2026-01-03T14:00:00Z` | gera relatórios com métricas, eventos e evidência                                                                             |
+| `linha/gerar.ts`                                        | 545 candidatos, 346 no CSV (saída de teste, não gravada em `entregas/`); 97,7% disponíveis em até 120 s                       |
+| `linha/teste-causal.ts`                                 | replay de uma vez e minuto a minuto idênticos; dados truncados em T0 dão os mesmos eventos                                    |
+| `linha/teste-guias.ts`                                  | 9 de 9 com chegadas oficiais; 6 de 9 com as passagens do nosso pipeline (diferem 557 Rio das Pedras, 629 Irajá, 863 Circular) |
+| `rota/eval.ts`                                          | no dia de teste, MAE de trecho cai de 18,76 s para 17,74 s (5,45%); mediana do erro não muda                                  |
+| `rota/agent.ts principal-a 2026-01-03T14:00:00Z`        | 10 corredores, 5 com pedido ao Regional                                                                                       |
+| `rota/plan.ts`                                          | pares de demonstração com opções e alertas                                                                                    |
 
 ### Checagens do projeto (linha de base)
 
@@ -58,17 +58,17 @@ Leia, nesta ordem: `spec/problem.md` (enunciado, vale acima de tudo), `docs/SPEC
 
 ## Passo a passo
 
-| # | Etapa | Ferramenta | Pronto quando |
-| --- | --- | --- | --- |
-| 0 | Preparar: instalar o BMad sem versionar (`.git/info/exclude`) e baixar o dataset conforme `SPEC` seção 0 | instalador do BMad, `engine/build-cache.ts` | skills disponíveis; cache gerado; código atual de linha e rota executado uma vez |
-| 1 | Definir o comportamento: pior erro, vereditos, quando chamar o humano, critérios de pronto | `/bmad-spec` | spec curta dos dois revisores |
-| 2 | Literatura: agente revisor, verificação, abstenção, prompt injection, segurança | `/bmad-deep-recon` | fontes citadas; travas confirmadas ou corrigidas |
-| 3 | Arquitetura: fluxo, contexto de cada revisor, ferramentas, verificador, falhas, registro | `/bmad-architecture` | decisões registradas; o que é de `engine/agentes/` identificado |
-| 4 | Construir **um caso do revisor de Linha** do começo ao fim | `/bmad-build` | roda com dado do replay, verificador ativo, cai em relatório de regra sem chave |
-| 5 | Provas: cenários da seção 6 de `revisores.md`, em scripts | scripts de teste | cada cenário executado com resultado registrado |
-| 6 | Revisão adversarial do que foi construído | `/bmad-review` | achados corrigidos ou anotados |
-| 7 | Adaptar o método para o revisor de **Rota** | `/bmad-build` | um caso de corredor do começo ao fim |
-| 8 | Apresentar ao time para revisão e integrar | PR para `dev` | `pnpm check` e `pnpm build` passam |
+| #   | Etapa                                                                                                    | Ferramenta                                  | Pronto quando                                                                    |
+| --- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------- |
+| 0   | Preparar: instalar o BMad sem versionar (`.git/info/exclude`) e baixar o dataset conforme `SPEC` seção 0 | instalador do BMad, `engine/build-cache.ts` | skills disponíveis; cache gerado; código atual de linha e rota executado uma vez |
+| 1   | Definir o comportamento: pior erro, vereditos, quando chamar o humano, critérios de pronto               | `/bmad-spec`                                | spec curta dos dois revisores                                                    |
+| 2   | Literatura: agente revisor, verificação, abstenção, prompt injection, segurança                          | `/bmad-deep-recon`                          | fontes citadas; travas confirmadas ou corrigidas                                 |
+| 3   | Arquitetura: fluxo, contexto de cada revisor, ferramentas, verificador, falhas, registro                 | `/bmad-architecture`                        | decisões registradas; o que é de `engine/agentes/` identificado                  |
+| 4   | Construir **um caso do revisor de Linha** do começo ao fim                                               | `/bmad-build`                               | roda com dado do replay, verificador ativo, cai em relatório de regra sem chave  |
+| 5   | Provas: cenários da seção 6 de `revisores.md`, em scripts                                                | scripts de teste                            | cada cenário executado com resultado registrado                                  |
+| 6   | Revisão adversarial do que foi construído                                                                | `/bmad-review`                              | achados corrigidos ou anotados                                                   |
+| 7   | Adaptar o método para o revisor de **Rota**                                                              | `/bmad-build`                               | um caso de corredor do começo ao fim                                             |
+| 8   | Apresentar ao time para revisão e integrar                                                               | PR para `dev`                               | `pnpm check` e `pnpm build` passam                                               |
 
 Marcos da `SPEC`: agente de Linha ponta a ponta às 13h30 (marco atribuído ao líder junto com o runtime), congelamento às 16h15, entrega às 17h30. Os passos 1 a 3 precisam ser curtos (cerca de 20 minutos cada). Se faltar tempo, cortar primeiro o passo 7.
 
@@ -76,9 +76,7 @@ Para hoje, a sugestão é não fazer PRD, épicos, planejamento de sprint nem pa
 
 ## Em aberto
 
-- Pior erro do revisor: alarme falso, problema não detectado ou certeza sem base. **É a primeira pergunta do passo 1.**
-- Quem escreve `engine/agentes/`.
-- Itens da seção 5 de `revisores.md`.
+Ver "Assumptions" e "Open Questions" da [spec](spec-revisores/SPEC.md).
 
 ## Registro de decisões
 
@@ -87,3 +85,4 @@ Acrescentar ao fim, com horário; não apagar entradas antigas.
 - 28/11, manhã: divisão Caio (Ônibus) e Tiago (Linha e Rota) registrada.
 - 28/11, ~12h: Tiago define a arquitetura de Linha e Rota e leva ao time para revisão depois de pronta.
 - 28/11, 12h25: passo 0 concluído. Engine roda com Node 26 isolado; código por regras de Linha e Rota executado pela primeira vez neste trabalho.
+- 28/11, 12h45: especificação dos revisores criada com `bmad-spec` (modo expresso). Tiago pediu o envio da branch para o time acompanhar.
