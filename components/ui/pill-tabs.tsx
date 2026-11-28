@@ -4,7 +4,7 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 import { motion, useReducedMotion } from "motion/react";
 import { type ReactNode, useId, useState } from "react";
 
-export type PillTab = { value: string; label: string; content: ReactNode };
+export type PillTab = { value: string; label: ReactNode; content: ReactNode };
 
 // ui-sdk Tabs with a pill that springs to the selected tab (a Motion layout animation, so it
 // moves by transform, not by left/width) and panels that slide in from the side you moved to.
