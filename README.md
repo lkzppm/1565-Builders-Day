@@ -10,7 +10,7 @@ Feito no **Builders Day · 1565 × Taicor** (Rio, 28/11/2026).
 
 ## Problema
 
-Quem opera o transporte na Prefeitura (COR e SMTR) decide o dia inteiro onde colocar recursos escassos: ônibus reserva, agentes de trânsito, avisos ao passageiro. Hoje isso depende de olhar câmeras e painéis separados e de quem está de plantão perceber o problema. Do outro lado, o passageiro no ponto não sabe onde está o ônibus que espera.
+Cerca de 3 milhões de passageiros por dia usam o transporte municipal do Rio, e no ponto de ônibus não há informação de quando o próximo veículo chega. Quem opera o transporte na Prefeitura (SMTR e COR) decide o dia inteiro onde colocar recursos escassos: ônibus reserva, agentes de trânsito, avisos ao passageiro. Hoje isso depende de olhar câmeras e painéis separados e de quem está de plantão perceber o problema. Do outro lado, o passageiro no ponto não sabe onde está o ônibus que espera.
 
 _Custo em tempo e dinheiro: a preencher com os números do desafio._
 
@@ -38,12 +38,12 @@ _Custo em tempo e dinheiro: a preencher com os números do desafio._
 
 ## O que veio pronto
 
-Nada da lógica do projeto (dados, mapa, agente, painéis) existia antes das 10h de 28/11. O que não foi feito no dia:
+A lógica do projeto (dados, mapa, agente, painéis) foi escrita no evento, a partir da apresentação dos desafios. O que não foi feito no dia:
 
 - **Template de UI do time**, preparado antes do início e sem lógica do projeto. É o primeiro commit do repositório: botões, tokens de cor, estilos dos componentes do ui-sdk, fundos em WebGPU, transições de página, a galeria `/kit` e as notas de pesquisa sobre o evento em `spec/00` a `spec/04`.
 - **Skills de frontend para agentes de código** em `.claude/skills`, de terceiros (licenças na própria pasta).
 - **Bibliotecas:** Next.js, React, ui-sdk, Motion, vgpu, Tailwind, MapLibre GL, deck.gl, SDK da Anthropic, zod, gtfs-realtime-bindings, Biome, Vitest.
-- **Dados:** feeds GTFS-Realtime e GTFS estático da SMTR (`lib/traffic/routes.json` é gerado a partir dele), mapa do OpenStreetMap via OpenFreeMap, e o acervo fornecido pela organização.
+- **Dados:** feeds GTFS-Realtime e GTFS estático da SMTR (`lib/traffic/routes.json` é gerado a partir dele), e mapa do OpenStreetMap via OpenFreeMap. O acervo fornecido pela organização (`mobilidade/` no repositório do evento) ainda não é usado pelo app.
 - **Modelo:** Claude Opus 5.5, pela API da Anthropic.
 
 ## Deploy

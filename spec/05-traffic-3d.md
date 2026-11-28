@@ -50,7 +50,7 @@ Gotchas:
 
 Write one adapter next to `smtr.ts` that returns `Vehicle[]` (or add a new type for road segments or incidents), and merge it in `snapshot.ts`. If it is Waze-style jams (line geometries with speed), draw them with `PathLayer`. If it is historical, drive `TripsLayer` with a time slider.
 
-## The product (decided 2026-11-28, 13:00)
+## The product (decided 2026-11-28, about 10:00 local)
 
 Two views over the same live data:
 
@@ -71,6 +71,6 @@ Two views over the same live data:
 
 Surface choice: Tool Runner in a route handler (the playbook's default), because every tool is a function over data this app already holds. Managed Agents would add a sandbox the job does not need.
 
-State on 2026-11-28 13:15: the tools and their error path are tested on live data, and the UI is checked in a browser. **The agent loop itself has not been run against the API**, because no key was available in the build session. First thing to do with a key: run "Analisar a cidade agora" and read what it does.
+State on 2026-11-28 10:15 local: the tools and their error path are tested on live data, and the UI is checked in a browser. **The agent loop itself has not been run against the API**, because no key was available in the build session. First thing to do with a key: run "Analisar a cidade agora" and read what it does.
 
 Not found: an open real-time feed for metro, train or VLT.

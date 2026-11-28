@@ -1,51 +1,84 @@
 # Event: Builders Day · 1565 × Taicor
 
-Source: the public Luma page (`luma.com/1u8q55ta`), 1565.io and taicor.ai, fetched 2026-11-28. Everything here is a fact from those pages unless marked _inference_.
+Sources: the organizers' repo `github.com/jucmaluco/builders-day-rio` (root `README.md`, copied verbatim into `spec/problem.md`), and before it the public Luma page (`luma.com/1u8q55ta`), 1565.io and taicor.ai, all read 2026-11-28. **Where the two disagree, the organizers' repo wins.** Facts carry their source; _inference_ is marked.
 
 ## At a glance
 
-|               |                                                                              |
-| ------------- | ---------------------------------------------------------------------------- |
-| When          | Saturday 2026-11-28, 09:00 to 21:00 (America/Sao_Paulo)                      |
-| Where         | Ipanema, Rio de Janeiro (exact address shown to approved guests only)        |
-| Hosts         | 1565.io (Marty, Luca Cosivi) with Taicor (João Lisboa)                       |
-| Size          | 91 registered, sold out, approval required                                   |
-| Teams         | Up to 4 people; solo attendees are placed in a team at the start             |
-| Building time | 10:00 to 16:30 (6h30), with mentors                                          |
-| Delivery      | Every team delivers **on GitHub**                                            |
-| Judging       | Top five teams present to the judges; **one podium across all three tracks** |
-| Prizes        | R$ 25,000 total                                                              |
-| Bring         | Laptop and a GitHub account                                                  |
-| Language      | Portuguese (pt-BR)                                                           |
+|               |                                                                                                                                                                                                                                                                             |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| When          | Saturday 2026-11-28, America/Sao_Paulo (UTC-3). Doors 9h, ends with happy hour 20h to 22h (repo)                                                                                                                                                                            |
+| Where         | Ipanema, Rio de Janeiro (exact address shown to approved guests only; Luma)                                                                                                                                                                                                 |
+| Hosts         | 1565.io (Marty, Luca Cosivi) with Taicor (João Lisboa)                                                                                                                                                                                                                      |
+| Teams         | Up to 4 people, one project per team (repo, rule 3)                                                                                                                                                                                                                         |
+| Building time | From 10h (team formation and start, with mentors) to the **17h30** delivery deadline; lunch 12h, mentoring resumes 13h (repo)                                                                                                                                               |
+| Delivery      | By **17h30**, through the [delivery form](https://docs.google.com/forms/d/e/1FAIpQLSdBs-RZyUduOSETvLcDPThAwruipFZmi1lCkE7s1FHh0KYNcQ/viewform?usp=publish-editor): the link to the **public GitHub repo** and the link to the **project running live** (repo, rules 3 to 6) |
+| Finalists     | Judges test each deploy and read each repo, then pick **five finalists**. Pitches start **18h30**, **6 minutes** each plus jury questions, hard stop (repo)                                                                                                                 |
+| Awards        | 19h30, one podium (1st, 2nd, 3rd) for both tracks (repo, rule 8). Luma said R$ 25,000 in prizes; the repo says only "prêmio em dinheiro"                                                                                                                                    |
+| Language      | Portuguese (pt-BR)                                                                                                                                                                                                                                                          |
 
-Theme, in the organizers' words: "Um dia inteiro construindo com agentes de IA. [...] escolha uma das três trilhas e saia com algo funcionando."
+### Official schedule (repo)
 
-## The three tracks
+| Time       | What                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------- |
+| 9h         | Check-in and coffee                                                                         |
+| 9h30       | Opening and presentation of the challenges                                                  |
+| 10h        | Team formation for those who want it, projects start, mentoring                             |
+| 12h        | Lunch                                                                                       |
+| 13h        | Mentoring resumes                                                                           |
+| **17h30**  | **Deadline: send the public repo link and the live project link through the delivery form** |
+| 18h30      | The five finalists present and answer the jury's questions                                  |
+| 19h30      | Awards and closing                                                                          |
+| 20h to 22h | Happy hour                                                                                  |
 
-1. **Caso real**: a real agentic-workflow problem, presented at the opening.
-2. **Prefeitura do Rio**: a real city problem, presented at the opening.
-3. **Aberta**: bring your own problem, any sector. It must be a **new project**, with **an AI agent at the center** and **a real user**. "A ideia pode vir pronta, o código não."
+## The tracks (repo)
 
-## Hard rules
+1. **Trilha 1. Prefeitura do Rio: Monitor Inteligente da Mobilidade.** Our track. Brief in `spec/problem.md`, working reference in `spec/06-desafio-mobilidade.md`.
+2. **Trilha 2. Aberta.** Bring your own problem, any sector. New project, an AI agent at the center, a real user. "A ideia pode vir pronta, o código não." It has extra rules of its own (see `spec/problem.md`).
 
-- The project starts at the event: "Nada de código pronto ou de projeto que já passou por outro hackathon."
-- Teams of at most 4; every member must be registered.
-- Deliver on GitHub.
+The Luma page listed a third track, "Caso real"; the organizers' repo has only these two.
 
-> **Open question, ask a mentor early:** this repo's starter (UI kit, tokens, WebGPU backdrops, skills) was committed before the event began. The rule targets finished projects, but it is worded broadly. Ask whether a generic UI boilerplate is acceptable, and say so openly in the README either way. The git history already shows what predates kickoff. If the answer is no, the fallback is a fresh `create-next-app` and re-adding libraries by hand.
+## Hard rules (repo, verbatim in `spec/problem.md`)
 
-## Schedule
+1. **The project starts at the event.** In the rule's exact words: "**O projeto começa no evento.** O repositório é criado e o primeiro commit é feito depois das 10h do dia 28/11. Projetos com evidência de desenvolvimento anterior serão desclassificados. Bibliotecas, frameworks, APIs e modelos preexistentes podem ser usados. A lógica do projeto é construída no dia."
+2. **Unpublished project.** Nothing already shown at another hackathon, accelerator or demo day.
+3. **One delivery per team**, teams of up to 4, through the delivery form. Progressive deliveries are fine; the latest one before the deadline counts.
+4. **Deadline 17h30.** Anything later is ignored.
+5. **Public GitHub repo.** The judges review the code and the commit history. It may go private after the event closes.
+6. **Deploy is mandatory in every track.** By 17h30, a link to the working product, in whatever form suits the user (operations center, service, API, bot...). Someone outside the team must be able to test the main flow on their own computer with no help. Keep it up until judging ends. No working deploy, including "runs only on `localhost`", disqualifies. **A fixed result in the code presented as if it were live also disqualifies.**
+7. AI tools are allowed for building.
+8. One podium for both tracks, same criteria, same judges.
 
-Known: doors 09:00, problems for tracks 1 and 2 presented at the opening, teams formed at the start, building 10:00 to 16:30, top-five presentations afterwards, lunch and dinner provided, ends 21:00.
+Also: use public APIs, open data and the data the organizers provide; no scraping or misuse of third-party systems. Track 1 adds one more: trying to find the real dates of the anonymized Saturdays, or fetching their arrivals from the API, disqualifies the team (`spec/06-desafio-mobilidade.md`).
 
-Not published, capture at kickoff:
+### What came ready (the starter template)
 
-- Who the judges are (the criteria are answered: see "Judging rubric")
-- How to submit (form? repo link? deadline to the minute?)
-- Whether a deployed URL, a video or slides are required
-- Pitch length and format for the top five
-- Whether datasets, API credentials or AI credits are handed out (the registration form asked "Qual plano de IA você tem? Free / Pro / Max")
-- Whether the repo must be public
+Rule 1 allows preexisting libraries, frameworks, APIs and models, and requires the project logic to be built on the day. The mandatory README section **"O que veio pronto"** asks for "bibliotecas, templates e dados que não foram feitos no dia" (the Aberta rules say the same: "Liste no README tudo que não foi escrito no dia"). So a template that came ready is allowed as long as the README lists it.
+
+This repo does that: its first commit (`1fc5524`, "chore(template): ...") is the UI template (buttons, tokens, ui-sdk part styles, vgpu backdrops, page transitions, `/kit`, agent skills, and the pre-event notes in `spec/00` to `spec/04`), and `README.md` lists it under "O que veio pronto" with the libraries, data and model. Keep that list true as anything else that was not written today is added (assets, datasets, generated files).
+
+### Mandatory README content (repo)
+
+Nome do time, Integrantes, Trilha, Problema (quem tem a dor, como resolve hoje e quanto isso custa), Resumo, Arquitetura / abordagem (como os agentes atuam, onde entra a decisão humana, como a IA foi usada para construir), O que veio pronto, Deploy (link and an example for the judge: what to do, which input, where to check the result; demo login sent privately if needed), Vídeo demo (optional, up to 60 s, never a substitute for the deploy).
+
+## Judging rubric (official, repo)
+
+| #   | Criterion      | Weight | Central question (verbatim)                                                        |
+| --- | -------------- | ------ | ---------------------------------------------------------------------------------- |
+| 1   | Impacto Real   | 30     | O usuário usaria isso hoje para gerar impacto real?                                |
+| 2   | Fluxo Agêntico | 20     | Os agentes fazem o trabalho de verdade, com ferramentas, decisão e revisão humana? |
+| 3   | Produto        | 15     | O usuário consegue concluir a tarefa e entender o resultado?                       |
+| 4   | Engenharia     | 15     | Qual a qualidade técnica da solução e sua escalabilidade para produção?            |
+| 5   | Ideia          | 10     | Esquecendo o produto, quão inovadora e eficaz é a ideia?                           |
+| 6   | Apresentação   | 10     | O quão bem o protótipo e a história foram apresentados?                            |
+
+Each criterion is scored 1 to 5 and multiplied: Nota final = Impacto Real × 6 + Fluxo Agêntico × 4 + Produto × 3 + Engenharia × 3 + Ideia × 2 + Apresentação × 2 (max 100). Tie: highest Impacto Real wins. The 1-to-5 descriptors for each criterion are in `spec/problem.md`.
+
+- **Who the user is**, verbatim: "Na trilha Prefeitura do Rio é o cidadão e o servidor que opera o serviço."
+- **Produto** is judged by running the README's example in the named user's role; rule 6 decides eligibility first.
+- **Fluxo Agêntico 5**: "Agentes executam a tarefa de ponta a ponta; cada decisão é rastreável; sabem quando chamar o humano." **2**: a fixed prompt sequence; **1**: chat on top of a prompt.
+- **What counts as agentic** (repo table): the agent reads, queries, decides the next step and returns a checked result; several agents reviewing each other; asking for human confirmation on risky decisions **and recording the answer**; real tools. What does not: a Q&A chat, one summarizing call, a fixed prompt sequence, AI that only writes the screen's text.
+
+_Inference:_ half the score (Impacto Real + Fluxo Agêntico) rides on a named user who would use it today and on an agent that decides, checks and hands risky calls to a person who is recorded. A 3D map alone earns little in either.
 
 ## Who is behind it
 
@@ -54,48 +87,15 @@ Not published, capture at kickoff:
   - **Luca Cosivi**, founder: Head of Open Source at OpenZeppelin, co-founder of ETHSamba (Ethereum hackathons), founder of Bamba.
 - **Taicor**, "The AI Company of Rio": builds AI agents for Brazilian companies. Site tagline: "Agentes de IA que Funcionam. Rodando em Dias." Footer says "Powered by Claude".
   - **João Lisboa**, co-founder, Claude Community Ambassador in Brazil. Organized the Claude Impact Lab in Rio (see `03-rio-context.md`).
+- Track 1's problem owner: the Secretaria Municipal de Transportes (SMTR); it is Desafio 10 of the city's Desafio Rio 2025 open-innovation program (`spec/problem.md`).
 
 ## The 1565 Mural
 
-The registration form asked "Qual tema do Mural você quer resolver?" with these options, which are the organizers' own problem taxonomy:
+The registration form asked "Qual tema do Mural você quer resolver?" with these options, the organizers' own problem taxonomy: Trabalho e Dinheiro, Cidade e Dia a Dia, Burocracia e Governo, Saúde e Educação. 1565.io says the Mural holds 49 real Rio problems with 143 votes (`1565.io/social/#mural`, not captured). Relevant to the Aberta track only.
 
-- Trabalho e Dinheiro (work and money)
-- Cidade e Dia a Dia (city and daily life)
-- Burocracia e Governo (bureaucracy and government)
-- Saúde e Educação (health and education)
+## Original Luma description (pt-BR, pre-event; partly superseded)
 
-1565.io says the Mural holds 49 real Rio problems with 143 votes. The list itself is at `1565.io/social/#mural` (rendered client-side; not captured here). For the Aberta track, picking a highly voted Mural problem is an easy way to show "a real user".
-
-## Judging rubric (fact: slide "Como o júri avalia", photographed at the event)
-
-The photo cuts the right edge of three lines; `[…]` marks where.
-
-| Points | Criterion          | Question, as written                               |
-| ------ | ------------------ | -------------------------------------------------- |
-| 30     | **Impacto real**   | Quem vive o problema usaria a solução hoje[…]      |
-| 20     | **Fluxo agêntico** | O agente usa ferramentas e toma decisõe[s…]        |
-| 15     | **Produto**        | O usuário conclui a tarefa e entende o resultado?  |
-| 15     | **Engenharia**     | A solução é confiável e funciona em escala?        |
-| 10     | **Ideia**          | A abordagem traz algo novo e resolve o problema?   |
-| 10     | **Apresentação**   | O time mostra como o produto resolve o p[roblema…] |
-
-"Em caso de empate, vence quem tiver a maior nota em impacto real."
-
-What it means for the traffic project (_inference_): half the score is a named person who would use it today plus an agent that calls tools and decides. A 3D map on its own scores under Produto and Ideia only, 25 points at most. See `05-traffic-3d.md`.
-
-## What is likely to be rewarded (_inference_)
-
-**Superseded by the rubric below**, shown at the event; kept for context. Before it was shown:
-
-No criteria are published. Reading the copy and the hosts:
-
-- **It works.** "Saia com algo funcionando"; Taicor's pitch is agents that actually run. A narrow flow that completes end to end beats a broad mockup.
-- **The agent does the work.** "Um agente de IA no centro": the agent should take actions with tools, not decorate a form with a chat box.
-- **A named real user.** Say who uses it and what changes for them; if possible, show it to one during the day.
-- **Rio.** Both hosts frame everything around building for and in Rio.
-- **Could ship.** Taicor sells agents to companies and 1565 funds startups: a credible path to real use will land with both.
-
-## Original description (pt-BR)
+Kept for the record. Its "das 10h às 16h30" building window and its three tracks were replaced by the repo: delivery is 17h30 and there are two tracks.
 
 > BUILDERS DAY · Hackathon 1565 × Taicor
 > Sábado, 28 de novembro · 9h às 21h · Rio de Janeiro
