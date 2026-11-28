@@ -51,28 +51,28 @@ Capturas do deploy de produção (https://rioway.vercel.app) com dados ao vivo d
 
 Pergunta feita ao analista: "Onde a linha 474 está travada? Sugira onde alocar ônibus reserva."
 
-| 1. O painel, antes da pergunta | 2. O analista chamando as ferramentas |
-| :---: | :---: |
+|                                                                1. O painel, antes da pergunta                                                                |                                                                    2. O analista chamando as ferramentas                                                                    |
+| :----------------------------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
 | <img src="docs/screenshots/03-painel-mapa.webp" alt="Mapa 3D da cidade com a frota ao vivo, o enxame de agentes e o painel do analista aberto" width="100%"> | <img src="docs/screenshots/04-painel-agente-trabalhando.webp" alt="O analista trabalhando: cada chamada de ferramenta aparece como um passo, com o resultado" width="100%"> |
-| **3. As decisões, conferidas pelo revisor** | **4. "Ver no mapa" leva a câmera até a decisão** |
-| <img src="docs/screenshots/05-painel-propostas.webp" alt="Aba Decisões com dois cartões, prioridade, evidência e ressalva do revisor" width="100%"> | <img src="docs/screenshots/06-painel-ver-no-mapa.webp" alt="Mapa aproximado no trecho entre São Cristóvão e Botafogo, com os prédios em 3D" width="100%"> |
+|                                                         **3. As decisões, conferidas pelo revisor**                                                          |                                                              **4. "Ver no mapa" leva a câmera até a decisão**                                                               |
+|     <img src="docs/screenshots/05-painel-propostas.webp" alt="Aba Decisões com dois cartões, prioridade, evidência e ressalva do revisor" width="100%">      |          <img src="docs/screenshots/06-painel-ver-no-mapa.webp" alt="Mapa aproximado no trecho entre São Cristóvão e Botafogo, com os prédios em 3D" width="100%">          |
 
 ### Civil: onde está o meu ônibus
 
-| Busca pela linha | Seguindo um veículo |
-| :---: | :---: |
+|                                                              Busca pela linha                                                              |                                                                           Seguindo um veículo                                                                           |
+| :----------------------------------------------------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
 | <img src="docs/screenshots/08-mapa-busca.webp" alt="Busca por 474 com as linhas encontradas e quantos veículos estão na rua" width="100%"> | <img src="docs/screenshots/09-mapa-veiculo.webp" alt="Cartão do veículo da linha 474 com velocidade, bairro e idade do GPS, e o trajeto da linha no mapa" width="100%"> |
 
 ### No celular
 
-| Início | Busca | Veículo | Analista |
-| :---: | :---: | :---: | :---: |
+|                                             Início                                              |                                                Busca                                                |                                                          Veículo                                                          |                                                         Analista                                                          |
+| :---------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------------------: |
 | <img src="docs/screenshots/01-landing-mobile.webp" alt="Página inicial no celular" width="200"> | <img src="docs/screenshots/08-mapa-busca-mobile.webp" alt="Busca por linha no celular" width="200"> | <img src="docs/screenshots/09-mapa-veiculo-mobile.webp" alt="Cartão do veículo na folha inferior do celular" width="200"> | <img src="docs/screenshots/03-painel-mapa-mobile.webp" alt="Analista de mobilidade em tela cheia no celular" width="200"> |
 
 ### Tema claro
 
-| Início | Painel da Prefeitura |
-| :---: | :---: |
+|                                               Início                                               |                                             Painel da Prefeitura                                             |
+| :------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------: |
 | <img src="docs/screenshots/01-landing-light.webp" alt="Página inicial no tema claro" width="100%"> | <img src="docs/screenshots/03-painel-mapa-light.webp" alt="Painel da Prefeitura no tema claro" width="100%"> |
 
 ## Arquitetura e abordagem
