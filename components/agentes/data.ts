@@ -1,6 +1,7 @@
 // What each agent pulls and delivers, taken from the code: field names are the ones the engine
 // uses. Keep it true when the engine changes. Every local path is checked by data.test.ts.
 import { site } from "@/lib/site";
+import type { SwarmLevel } from "@/lib/swarm/types";
 import type { IconName } from "./icons";
 
 /** The branch each link points at. Move all to "main" once the work is merged there. */
@@ -18,7 +19,18 @@ export type Item = readonly [string, string];
 
 export type AgentInfo = {
   id: IconName;
+  /** The agent's level in the tree: the same four the map draws, in the same blues. */
+  level: SwarmLevel;
   name: string;
+  /** Who it reads, one level down, and the icon that stands for it. */
+  below: string;
+  belowIcon: IconName;
+  /** Set when the neighbour is an agent: it is drawn as the character, in that level's blue. */
+  belowLevel?: SwarmLevel;
+  aboveLevel?: SwarmLevel;
+  /** Who gets its answer, one level up. Absent while that link is not built. */
+  above?: string;
+  aboveIcon?: IconName;
   badge: string;
   question: string;
   model?: string;
@@ -37,7 +49,13 @@ const HIST = "Histórico de outros sábados";
 
 export const REGIONAL: AgentInfo = {
   id: "regional",
+  level: "regional",
   name: "Regional",
+  below: "Linhas da região",
+  belowIcon: "linha-onibus",
+  belowLevel: "linha",
+  above: "Aviso ao passageiro",
+  aboveIcon: "aviso",
   badge: "Triagem com IA",
   question: "O que vale avisar ao passageiro nesta região?",
   model: "claude-opus-5-5",
@@ -82,7 +100,14 @@ export const REGIONAL: AgentInfo = {
 
 export const ROTA: AgentInfo = {
   id: "rota",
+  level: "rota",
   name: "Rota",
+  below: "Linhas do corredor",
+  belowIcon: "linha-onibus",
+  belowLevel: "linha",
+  above: "Regional",
+  aboveIcon: "regional",
+  aboveLevel: "regional",
   badge: "Revisor com IA",
   question: "A lentidão é da rua inteira ou de uma linha só?",
   model: "claude-sonnet-5-5",
@@ -128,9 +153,16 @@ export const ROTA: AgentInfo = {
   ],
 };
 
-const LINHA_ONIBUS: AgentInfo = {
+export const LINHA_ONIBUS: AgentInfo = {
   id: "linha-onibus",
+  level: "linha",
   name: "Linha de ônibus",
+  below: "Ônibus da linha",
+  belowIcon: "onibus",
+  belowLevel: "veiculo",
+  above: "Rota e Regional",
+  aboveIcon: "rota",
+  aboveLevel: "rota",
   badge: "Revisor com IA",
   question: "O alerta que a regra levantou se sustenta nos dados?",
   model: "claude-haiku-5-5",
@@ -194,9 +226,15 @@ const LINHA_ONIBUS: AgentInfo = {
   ],
 };
 
-const ONIBUS: AgentInfo = {
+export const ONIBUS: AgentInfo = {
   id: "onibus",
+  level: "veiculo",
   name: "Ônibus",
+  below: "GPS do veículo",
+  belowIcon: "gps",
+  above: "Linha de ônibus",
+  aboveIcon: "linha-onibus",
+  aboveLevel: "linha",
   badge: "Motor de previsão",
   question: "O que está acontecendo com este ônibus, e quando ele chega?",
   sources: [GPS, PLANO, HIST],
@@ -236,9 +274,13 @@ const ONIBUS: AgentInfo = {
   ],
 };
 
-const LINHA_METRO: AgentInfo = {
+export const LINHA_METRO: AgentInfo = {
   id: "linha-metro",
+  level: "linha",
   name: "Linha de metrô",
+  below: "Trens simulados",
+  belowIcon: "metro",
+  belowLevel: "veiculo",
   badge: "Revisor com IA",
   question: "Os trens estão bem espaçados, e quando passa o próximo?",
   model: "claude-haiku-5-5",
@@ -296,12 +338,36 @@ const LINHA_METRO: AgentInfo = {
   ],
 };
 
-export const MODES = [
-  { value: "onibus", label: "Ônibus", agents: [LINHA_ONIBUS, ONIBUS] },
-  { value: "metro", label: "Linha de metrô", agents: [LINHA_METRO] },
-];
+/** The metro's level 4: no GPS, so each train is a position estimated from the timetable. */
+export const TREM: AgentInfo = {
+  id: "metro",
+  level: "veiculo",
+  name: "Trem",
+  badge: "Simulado",
+  question: "Onde está cada trem agora?",
+  below: "Horário publicado",
+  belowIcon: "fontes",
+  above: "Linha de metrô",
+  aboveIcon: "linha-metro",
+  aboveLevel: "linha",
+  sources: ["Horário e intervalo publicados sobre o MetrôRio", "Traçado real (OpenStreetMap)"],
+  data: [
+    {
+      title: "Cada trem (simulado)",
+      items: [
+        ["id", "trem"],
+        ["parado_s", "tempo parado"],
+      ],
+    },
+  ],
+  tools: [],
+  answers: ["Posição estimada"],
+  gates: ["A posição vem do horário, nunca de GPS"],
+  files: [mine("Simulação", "engine/simulado/metro.ts")],
+};
 
-export const AGENTS = [REGIONAL, ROTA, ...MODES.flatMap((m) => m.agents)];
+/** Every agent, top down. */
+export const AGENTS = [REGIONAL, ROTA, LINHA_ONIBUS, LINHA_METRO, ONIBUS, TREM];
 
 export type MetroSummary = { name: string; stations: number; headway: string };
 

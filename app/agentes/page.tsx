@@ -16,9 +16,9 @@ export default function AgentesPage() {
     <Page className="agents-screen">
       <div className="page-width agents-frame">
         <header className="flex flex-wrap items-baseline justify-between gap-2">
-          <h1 className="font-semibold text-xl tracking-tight sm:text-2xl">Agentes e dados</h1>
+          <h1 className="font-semibold text-xl tracking-tight sm:text-2xl">Agentes</h1>
           <div className="flex items-center gap-3">
-            <a href={site.repo} target="_blank" rel="noreferrer" className="agent-link">
+            <a href={site.repo} target="_blank" rel="noreferrer" className="ag-link">
               <span className="max-sm:sr-only">Código no </span>GitHub{" "}
               <span aria-hidden="true">↗</span>
               <span className="sr-only"> (abre em nova aba)</span>
