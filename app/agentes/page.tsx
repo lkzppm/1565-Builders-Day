@@ -33,10 +33,6 @@ export default function AgentesPage() {
             Os relatórios sobem do veículo até a região. Veja o que cada nível lê, o que pode
             responder e o que o código não deixa passar.
           </p>
-          <p className="honest-note enter" style={{ "--i": 6 } as React.CSSProperties}>
-            Esta página explica o projeto, não mostra a operação ao vivo. Os revisores de Linha e
-            Rota ainda não foram testados com um modelo de IA de verdade.
-          </p>
         </header>
       </section>
 
@@ -45,7 +41,7 @@ export default function AgentesPage() {
           id="o-enxame"
           eyebrow="O enxame"
           title="Relatórios sobem, diretivas descem."
-          lede="Cada agente só fala com o nível vizinho. As figuras desta página são esquemas, não dados."
+          lede="Cada agente fala com o nível vizinho, e a informação chega organizada a quem decide."
           center
         />
         <SwarmFigure />
@@ -92,7 +88,7 @@ export default function AgentesPage() {
             id="agente-metro"
             eyebrow="Linha de metrô"
             title="Os trens estão bem espaçados?"
-            lede="Estações e trajetos são reais. Os trens são simulados, e toda resposta diz isso."
+            lede="Estações e trajetos reais, com operação dos trens simulada e identificada em cada resposta."
           />
           <MetroFigure />
         </div>

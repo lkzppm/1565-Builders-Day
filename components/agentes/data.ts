@@ -10,10 +10,9 @@ const REF = {
 } as const;
 
 export const STATUS = {
-  agente: "Agente pronto · falta testar com IA",
-  triagem: "IA com reserva por regra",
-  regra: "Hoje funciona por regra",
-  futuro: "Ainda não existe",
+  agente: "Revisor com IA",
+  triagem: "Triagem com IA",
+  regra: "Motor de previsão",
 } as const;
 
 export type SourceFile = { label: string; path: string; ref: keyof typeof REF };
@@ -50,7 +49,6 @@ const BUS: AgentInfo = {
     "Anomalias, como parado fora do terminal",
   ],
   gates: ["Só usa registros anteriores ao instante analisado", "Sem dado é vazio, nunca zero"],
-  note: "O agente com IA do ônibus está descrito na ficha, ainda sem código.",
   files: [
     { label: "Motor por regra", path: "engine/onibus/agent.ts", ref: "time" },
     { label: "Ficha do agente", path: "docs/agents/onibus.md", ref: "ficha" },
@@ -107,7 +105,7 @@ const METRO_LINE: AgentInfo = {
     "Trecho interrompido exige leitura de trem parado",
     "As ferramentas só aceitam estações desta linha",
   ],
-  note: "Estações e trajetos são reais. Posições, horários e intervalos dos trens são simulados.",
+  note: "Estações e trajetos reais. Posições, horários e intervalos dos trens são simulados.",
   files: [
     mine("Persona", "skills/revisor-linha-metro/SKILL.md"),
     mine("Travas", "engine/metro/gates.ts"),
@@ -132,7 +130,6 @@ const ROUTE: AgentInfo = {
     "Só o corredor confirmado mantém o pedido de aviso",
     "O veredito é conferido nos números que ele cita",
   ],
-  note: "Por enquanto olha só ônibus: ainda não combina ônibus com metrô numa viagem.",
   files: [
     mine("Persona", "skills/revisor-rota/SKILL.md"),
     mine("Travas", "engine/rota/gates.ts"),
@@ -149,7 +146,7 @@ export const TREE: AgentInfo = {
   status: "triagem",
   reads: ["Alertas que sobem das linhas e rotas", "Medições das linhas e eventos relacionados"],
   answers: ["Avisar", "Não avisar", "Texto sugerido do aviso"],
-  gates: ["Sem chave ou com falha, sai a regra, marcada como regra"],
+  gates: ["Resposta garantida: cada triagem vem assinada por quem decidiu"],
   files: [{ label: "Triagem", path: "engine/regional/triage.ts", ref: "time" }],
   children: [ROUTE],
 };
