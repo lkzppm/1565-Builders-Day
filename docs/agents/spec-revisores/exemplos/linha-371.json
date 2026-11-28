@@ -1,0 +1,73 @@
+{
+  "agente": "linha:371:n2a4",
+  "nivel": "linha",
+  "tick": "2026-01-03T14:00:00Z",
+  "estado": "atencao",
+  "resumo": "Linha 371 sentido Praça da República: 14 veículo(s) ativos (plano pede 12), intervalo observado 1,7 min contra 7 min planejados; 2 evento(s) nos últimos 15 min: atraso.",
+  "metricas": {
+    "servico": "371",
+    "shape_id": "n2a4",
+    "sentido": "Praça da República",
+    "ponto_ref": "2032O00028C0",
+    "frota_ativa": 14,
+    "frota_planejada": 12,
+    "frota_falta": 0,
+    "headway_obs_s": 103,
+    "headway_plan_s": 420,
+    "cv_headway": 1.21,
+    "maior_intervalo_s": 993,
+    "espera_media_s": 387,
+    "passagens_ref_1h": 11,
+    "tempo_sentido_s": 4375,
+    "tempo_ciclo_s": 4813,
+    "cobertura": 0.54,
+    "veiculos_linha": 28,
+    "veiculos_sem_tracado": 13,
+    "n_plan": 12,
+    "cv": 1.21,
+    "ciclo_s": 4813
+  },
+  "eventos": [
+    {
+      "id_evento": "ev-e9f78dfc",
+      "detectado_em": "2026-01-03T13:56:00Z",
+      "tipo": "atraso",
+      "servico": "371",
+      "id_veiculo": "SA-03993",
+      "stop_id": "3079O00040C2",
+      "descricao": "Linha 371, sentido Praça da República: SA-03993 levou 13,4 min entre Padre Manso e Manuel Murtinho; o típico de sábado é 7,0 min (6 min a mais).",
+      "evidencia": "caso-adicional/gps.jsonl.gz: SA-03993 passou no ponto 3082O00018C0 às 13:40:16Z e no ponto 3079O00040C2 às 13:53:40Z (804 s em 8 trechos do traçado n2a4); soma das medianas históricas desses trechos (3 sábados) = 420 s; razão 1.91",
+      "confianca": 0.48,
+      "modelo_detector": "regra-atraso-trecho-v1"
+    },
+    {
+      "id_evento": "ev-d020e9c5",
+      "detectado_em": "2026-01-03T14:00:00Z",
+      "tipo": "atraso",
+      "servico": "371",
+      "id_veiculo": "SA-01096",
+      "stop_id": "3079O00040C2",
+      "descricao": "Linha 371, sentido Praça da República: SA-01096 levou 12,7 min entre Padre Manso e Manuel Murtinho; o típico de sábado é 7,0 min (6 min a mais). Outro veículo da linha (SA-03993) também atrasou neste trecho: provável retenção no corredor.",
+      "evidencia": "caso-adicional/gps.jsonl.gz: SA-01096 passou no ponto 3082O00018C0 às 13:46:33Z e no ponto 3079O00040C2 às 13:59:13Z (761 s em 8 trechos do traçado n2a4); soma das medianas históricas desses trechos (3 sábados) = 420 s; razão 1.81; atraso anterior no mesmo trecho: ev-e9f78dfc (SA-03993)",
+      "confianca": 0.6,
+      "modelo_detector": "regra-atraso-trecho-v1"
+    }
+  ],
+  "pedidos": [],
+  "filhos": [
+    "onibus:SA-01300",
+    "onibus:SA-00251",
+    "onibus:SA-01096",
+    "onibus:SA-03993",
+    "onibus:SA-00289",
+    "onibus:SA-00826",
+    "onibus:SA-03849",
+    "onibus:SA-03325",
+    "onibus:SA-01716",
+    "onibus:SA-01581",
+    "onibus:SA-00446",
+    "onibus:SA-02239",
+    "onibus:SA-00866",
+    "onibus:SA-03867"
+  ]
+}

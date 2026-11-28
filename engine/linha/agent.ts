@@ -78,6 +78,11 @@ export function relatorioLinha(linha: DadosLinha, sid: string, T: number, ctx: C
       passagens_ref_1h: conhecidas.length,
       tempo_sentido_s: tSentido, tempo_ciclo_s: ciclo,
       cobertura: round(frota.cobertura, 2), veiculos_linha: frota.total, veiculos_sem_tracado: frota.total - frota.comShape,
+      // Names the regional level reads (applyLineReports). It takes the max over both directions,
+      // so n_plan is for the whole line. n_ativa is left out on purpose: the regional count drops
+      // vehicles that never moved, this one does not, and overriding it could free a needed bus.
+      n_plan: plano && ciclo ? Math.ceil(ciclo / plano) : null,
+      cv: cv !== null ? round(cv, 2) : null, ciclo_s: ciclo,
     },
     eventos: ativosEv.map(({ shape: _s, chave: _c, det: _d, fato: _f, fonte: _o, ...e }) => e),
     pedidos,
