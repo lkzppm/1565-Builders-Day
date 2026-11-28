@@ -30,7 +30,7 @@ What the event requires of the product:
 
 ## Agent ownership
 
-Bus agent: Caio. Line and route reviewers: Tiago. Before touching `engine/linha/`, `engine/rota/` or their fichas, or when building against them, read `docs/agents/revisores.md` (pt-BR: ownership, bus interface, proposed method and safeguards; a proposal, not yet a contract).
+Bus agent: Caio. Line and route reviewers: Tiago. Before touching `engine/linha/`, `engine/rota/` or their fichas, or when building against them, read `docs/agents/revisores.md` (pt-BR: ownership, bus interface, proposed method and safeguards; a proposal, not yet a contract). When working on the reviewers, also read `docs/agents/revisores-guia.md` (full context, current state, next steps) and keep it up to date.
 
 ## Rules that bind every change
 

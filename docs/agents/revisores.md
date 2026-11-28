@@ -1,5 +1,7 @@
 # Revisores de Linha e de Rota: quem faz o quê e com qual método
 
+**Contexto completo e passo a passo:** [`revisores-guia.md`](revisores-guia.md). Leia os dois.
+
 **Status: proposta em refinamento (28/11).** Este documento ainda não é contrato. O que vale como contrato hoje são `docs/agents/TEMPLATE.md`, as fichas `linha.md`, `rota.md`, `onibus.md` e `engine/types.ts`. Mudanças neles dependem de acordo do time. O enunciado (`spec/problem.md`) está acima de tudo.
 
 ## 1. Responsáveis
@@ -10,9 +12,11 @@
 | Revisores de **Linha** e **Rota** (P2 e P3) | Tiago | A forma agêntica: técnica, método, comportamento, travas de segurança, revisão de erro e provas |
 | Demais frentes (Regional, runtime `engine/agentes/`, telas, deploy, README) | a combinar | Este documento não atribui |
 
-O código atual em `engine/linha/` e `engine/rota/` já existia quando esta divisão foi registrada. Combinar com o autor antes de alterar.
+Tiago é o responsável pela arquitetura de Linha e Rota: define sozinho e apresenta para revisão do time depois de pronta. Contratos compartilhados (`engine/types.ts`, `TEMPLATE.md`) continuam dependendo de acordo.
 
-**Para quem usa o Claude neste repositório:** antes de mexer em `engine/linha/`, `engine/rota/` ou nas fichas desses dois níveis, leia este documento e fale com o dono. Ao trabalhar no Agente Ônibus, veja a seção 3.
+O código atual em `engine/linha/` e `engine/rota/` já existia no repositório quando esta divisão foi registrada (commits de Pedro Brasil).
+
+**Para quem usa o Claude neste repositório:** antes de mexer em `engine/linha/`, `engine/rota/` ou nas fichas desses dois níveis, leia este documento e o guia, e fale com o dono. Ao trabalhar no Agente Ônibus, veja a seção 3.
 
 ## 2. A ideia
 
@@ -61,7 +65,7 @@ O método interno dos revisores é responsabilidade deste documento; o Agente Ô
 
 Técnica: Messages API do Claude em TypeScript, ferramentas com `strict: true`, saída em JSON com schema, validação de valores no código, `stop_reason` conferido antes de usar a resposta, sem `tool_choice` forçado. Fallback de recusa do servidor no Sonnet; o Haiku 5.5 não tem.
 
-**Dependência:** a SPEC deixa `engine/agentes/` (runtime e verificador) com o líder. Definir quem implementa as travas antes de codar.
+**Ponto de atenção:** a SPEC deixa `engine/agentes/` (runtime comum e verificador) com o líder. A arquitetura dos revisores pode ser definida agora; antes de escrever código nessa pasta, é preciso saber se já há outra pessoa nela, para não duplicar.
 
 ## 5. A refinar
 
