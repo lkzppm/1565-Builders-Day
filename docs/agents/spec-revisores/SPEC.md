@@ -26,7 +26,7 @@ Os detectores por regra geram candidatos (545 na primeira execução local) e pa
   - **success:** Resposta com número, veículo, linha, ponto ou id de evidência sem origem em ferramenta chamada no turno é reprovada.
 - **CAP-4**
   - **intent:** O nível continua entregando quando o agente não roda ou falha.
-  - **success:** Sem chave, com recusa, resposta cortada, tempo esgotado ou segunda reprovação, sai o relatório de regra marcado como `nao_revisado`.
+  - **success:** Sem chave, com recusa, resposta cortada, tempo esgotado ou segunda reprovação, sai o relatório de regra com as marcas da SPEC do time: `autor: "regra"` quando o agente não roda ou falha, `verificacao: "falhou"` na segunda reprovação, `atrasado` no estouro do tempo e, sem chave, o aviso "agentes desligados: relatório de regra".
 - **CAP-5**
   - **intent:** Quem avalia o projeto consegue ver o que cada revisor fez.
   - **success:** Cada chamada registra agente, tick, modelo, ferramentas e argumentos, latência, tokens, veredito e resultado do verificador.
@@ -36,6 +36,8 @@ Os detectores por regra geram candidatos (545 na primeira execução local) e pa
 
 ## Constraints
 
+- Regras da API (ferramentas `strict`, saída com schema, `stop_reason`, sem `tool_choice` forçado, fallback) e das marcas de relatório: `docs/SPEC.md` seção 3.
+- O engine não tem dependências; só `engine/agentes/` usa o SDK da Anthropic (`docs/SPEC.md` seção 3).
 - O código fixa o instante `T` e o escopo; o modelo não altera nenhum dos dois. Só entra dado disponível em `T`.
 - Número exibido é preenchido pelo código a partir das ferramentas.
 - O revisor julga por campos estruturados e leituras de ferramenta. `descricao`, `resumo` e `motivo` vindos de outro componente são dados não confiáveis, nunca instruções.

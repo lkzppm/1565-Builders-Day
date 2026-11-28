@@ -1,6 +1,6 @@
 # Progresso: revisores de Linha e Rota (Tiago)
 
-Para o time. Atualizado em **28/11, 12h45**. Entrega: 17h30.
+Para o time. Atualizado em **28/11, 12h40**. Entrega: 17h30.
 
 ## Em uma frase
 

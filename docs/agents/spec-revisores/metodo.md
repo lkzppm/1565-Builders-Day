@@ -45,7 +45,7 @@ O projeto já tem um padrão parecido no painel (`lib/agent/review.ts` na `main`
 | Ferramenta ou id fora do escopo                                              | chamada recusada                                           |
 | Instrução maliciosa em `descricao` ou `resumo`                               | não entra no contexto, ou não muda o veredito              |
 | Dado ausente                                                                 | `inconclusivo`                                             |
-| Sem chave, recusa, resposta cortada, tempo esgotado                          | relatório de regra `nao_revisado`                          |
+| Sem chave, recusa, resposta cortada, tempo esgotado                          | relatório de regra com as marcas da SPEC do time           |
 | Cerca de 20 candidatos julgados por uma pessoa, sem ver a resposta do agente | concordância, falsas confirmações e taxa de `inconclusivo` |
 
 Ler as três medidas juntas: um revisor que responde sempre `inconclusivo` não confirma nada falso e também não serve. Com cerca de 20 casos, o resultado é indicativo, não prova de acerto.
