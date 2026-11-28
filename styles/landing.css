@@ -63,8 +63,9 @@
     }
   }
 
-  /* A target the brief published, quoted and attributed. */
-  .meta-note {
+  /* A target the brief published, quoted and attributed; the benchmark's badge is the same pill. */
+  .meta-note,
+  .bench-badge {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
@@ -78,7 +79,8 @@
     text-wrap: pretty;
   }
 
-  .meta-note::before {
+  .meta-note::before,
+  .bench-badge::before {
     content: "";
     flex-shrink: 0;
     width: 0.375rem;
@@ -92,6 +94,333 @@
     font-size: 0.8125rem;
     text-align: center;
     text-wrap: balance;
+  }
+
+  .honest-note a {
+    color: var(--fg);
+    text-decoration: underline;
+    text-decoration-color: var(--line-strong);
+    text-underline-offset: 0.2em;
+  }
+
+  /* One measured run of the model-backed swarm, under the swarm figure: its scope, the finding
+     as the large card (ten readings as ten dots), three figures each with the split or the range
+     behind it, and the run's limits set apart. Levels wear the agent blues of the map. */
+  .bench-note {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    width: 100%;
+    max-width: 60rem;
+    margin-inline: auto;
+  }
+
+  .bench-head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+    text-align: center;
+  }
+
+  .bench-head .bench-badge {
+    margin-top: 0;
+  }
+
+  .bench-scope {
+    max-width: 44rem;
+    color: var(--fg-muted);
+    font-size: 0.875rem;
+    line-height: 1.55;
+    text-wrap: balance;
+  }
+
+  .bench-scope code {
+    padding: 0.1rem 0.35rem;
+    border-radius: 0.375rem;
+    background: var(--bg-raised);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+  }
+
+  .bench-hero,
+  .bench-cards > li {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg-raised);
+    box-shadow: var(--shadow-card);
+  }
+
+  .bench-hero {
+    display: grid;
+    gap: 1.5rem;
+    padding: clamp(1.25rem, 3vw, 2rem);
+  }
+
+  @media (min-width: 48rem) {
+    .bench-hero {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      align-items: center;
+      gap: 2.5rem;
+    }
+
+    .bench-hero-text {
+      padding-left: 2.5rem;
+      border-left: 1px solid var(--line);
+    }
+  }
+
+  .bench-hero-figure,
+  .bench-hero-text,
+  .bench-cards > li,
+  .bench-viz {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .bench-hero-figure {
+    gap: 0.75rem;
+  }
+
+  .bench-hero-text {
+    gap: 0.75rem;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+
+  .bench-value {
+    color: var(--fg);
+    font-size: 1.75rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+
+  .bench-hero .bench-value {
+    font-size: clamp(2.75rem, 7vw, 4rem);
+    letter-spacing: -0.035em;
+    line-height: 1;
+  }
+
+  .bench-hero .bench-value span {
+    color: var(--fg-muted);
+    font-size: 0.5em;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+
+  .bench-label {
+    color: var(--fg-muted);
+    font-size: 0.875rem;
+    line-height: 1.4;
+    text-wrap: pretty;
+  }
+
+  .bench-dots {
+    display: flex;
+    gap: 0.4rem;
+  }
+
+  .bench-dot {
+    width: 1.125rem;
+    height: 1.125rem;
+    border: 1.5px solid var(--line-strong);
+    border-radius: 999px;
+  }
+
+  .bench-dot[data-on] {
+    border-color: transparent;
+    background: var(--accent-2);
+  }
+
+  .bench-kicker {
+    color: var(--fg-muted);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .bench-axes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .bench-axes li {
+    padding: 0.3rem 0.75rem;
+    border: 1px solid color-mix(in oklab, var(--accent-2) 40%, transparent);
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--accent-2) 12%, transparent);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
+  .bench-aside {
+    color: var(--fg-muted);
+    font-size: 0.875rem;
+  }
+
+  .bench-cards {
+    display: grid;
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  @media (min-width: 48rem) {
+    .bench-cards {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  .bench-cards > li {
+    gap: 0.375rem;
+    padding: 1.25rem;
+  }
+
+  .bench-viz {
+    gap: 0.5rem;
+    padding-top: 1rem;
+  }
+
+  /* Side by side, each label keeps room for two lines, so the three bars sit on one line. */
+  @media (min-width: 48rem) {
+    .bench-cards .bench-label {
+      min-height: 2.8em;
+    }
+  }
+
+  .bench-bar {
+    display: flex;
+    gap: 2px;
+    height: 0.625rem;
+  }
+
+  .bench-seg {
+    min-width: 0.375rem;
+    border-radius: 2px;
+  }
+
+  .bench-seg:first-child {
+    border-radius: 999px 2px 2px 999px;
+  }
+
+  .bench-seg:last-child {
+    border-radius: 2px 999px 999px 2px;
+  }
+
+  :is(.bench-seg, .bench-swatch)[data-level="onibus"] {
+    background: var(--agent-veiculo);
+  }
+  :is(.bench-seg, .bench-swatch)[data-level="linha"] {
+    background: var(--agent-linha);
+  }
+  :is(.bench-seg, .bench-swatch)[data-level="regional"] {
+    background: var(--agent-regional);
+  }
+
+  .bench-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.875rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--fg);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bench-legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .bench-swatch {
+    flex-shrink: 0;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    box-shadow: 0 0 0 1px var(--line);
+  }
+
+  .bench-caption {
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+    line-height: 1.4;
+    text-wrap: pretty;
+  }
+
+  /* 0 to 120 s: the band is what a city reading took, the tick is the GPS interval. */
+  .bench-track {
+    position: relative;
+    height: 0.625rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--fg) 9%, transparent);
+  }
+
+  .bench-range {
+    position: absolute;
+    inset-block: 0;
+    border-radius: 999px;
+    background: var(--warning);
+  }
+
+  .bench-tick {
+    position: absolute;
+    top: -0.25rem;
+    bottom: -0.25rem;
+    width: 2px;
+    margin-left: -1px;
+    border-radius: 1px;
+    background: var(--fg);
+  }
+
+  .bench-scale {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
+  }
+
+  .bench-scale span:nth-child(2) {
+    position: absolute;
+    translate: -50% 0;
+    color: var(--fg);
+    font-weight: 600;
+  }
+
+  .bench-limits {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    padding: 0.25rem 0 0.25rem 1rem;
+    border-left: 2px solid var(--warning);
+    margin-top: 0.5rem;
+    color: var(--fg-muted);
+    font-size: 0.875rem;
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+
+  .bench-limits a {
+    color: var(--fg);
+    text-decoration: underline;
+    text-decoration-color: var(--line-strong);
+    text-underline-offset: 0.2em;
   }
 
   /* Vehicle parts: the hero's livery (hero-scene/palette.ts), mixed from the tokens. */
