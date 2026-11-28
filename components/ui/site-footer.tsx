@@ -51,6 +51,13 @@ export function SiteFooter() {
                 </Link>
               </li>
             ))}
+            {/* Not in NAV: the header has room for three links on a phone. */}
+            <li>
+              <Link href="/previsao" className="footer-link footer-nav-link">
+                Previsão
+                <span className="footer-hint">replay da chegada no ponto</span>
+              </Link>
+            </li>
           </ul>
         </nav>
 
