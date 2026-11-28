@@ -94,8 +94,11 @@ export type SwarmMetrics = {
   critical: number;
   attention: number;
   messages: Record<SwarmMessage["kind"], number> & { total: number };
-  /** Who wrote the agents' reports: a rule in code, or a model ("llm:<model>"). */
-  authors: { rules: number; models: number };
+  /**
+   * Who wrote the agents' reports: a rule in code, a model ("llm:<model>"), or a canned
+   * simulation of the model ("simulacao", AGENT_MODE=mock).
+   */
+  authors: { rules: number; models: number; simulated?: number };
 };
 
 export function swarmMetrics(swarm: Swarm | null): SwarmMetrics {
@@ -103,6 +106,7 @@ export function swarmMetrics(swarm: Swarm | null): SwarmMetrics {
     SWARM_LEVELS.map((level) => [level, { level, total: 0, awake: 0, critico: 0, atencao: 0 }]),
   );
   let models = 0;
+  let simulated = 0;
   let awake = 0;
   for (const agent of swarm?.agents ?? []) {
     const row = rows.get(agent.level);
@@ -115,6 +119,7 @@ export function swarmMetrics(swarm: Swarm | null): SwarmMetrics {
     if (agent.state === "critico") row.critico++;
     if (agent.state === "atencao") row.atencao++;
     if (agent.author.startsWith("llm:")) models++;
+    else if (agent.author === "simulacao") simulated++;
   }
   const levels = [...SWARM_LEVELS].reverse().map((level) => rows.get(level) as LevelRow);
   const upper = levels.filter((row) => row.level !== "veiculo");
@@ -131,7 +136,7 @@ export function swarmMetrics(swarm: Swarm | null): SwarmMetrics {
     critical: upper.reduce((sum, row) => sum + row.critico, 0),
     attention: upper.reduce((sum, row) => sum + row.atencao, 0),
     messages,
-    authors: { rules: total - models, models },
+    authors: { rules: total - models - simulated, models, simulated },
   };
 }
 
@@ -366,8 +371,12 @@ export function feedCount(shown: number, total: number): string {
 
 /** The honesty note: who wrote this reading's reports. */
 export function authorshipNote(authors: SwarmMetrics["authors"]): string {
+  const simulated = authors.simulated ?? 0;
+  if (simulated > 0 && authors.models === 0) {
+    return `${plural(simulated, "relatório", "relatórios")} de uma simulação sem modelo e ${formatCount(authors.rules)} por regras, sobre o GPS ao vivo.`;
+  }
   if (authors.models === 0) {
-    return "Relatórios escritos por regras sobre o GPS ao vivo. Os agentes LLM de cada nível entram com o motor do time.";
+    return "Relatórios escritos por regras sobre o GPS ao vivo. Quando o modelo lê o enxame, reescreve só as linhas e as regiões.";
   }
   return `${plural(authors.models, "relatório escrito", "relatórios escritos")} por agentes LLM e ${formatCount(authors.rules)} por regras, sobre o GPS ao vivo.`;
 }
