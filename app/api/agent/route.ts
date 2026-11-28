@@ -38,8 +38,9 @@ export async function POST(request: Request) {
         if (open) controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       };
       try {
-        if (mock) await runMock({ emit, read: pinSnapshot(), signal: request.signal });
-        else await runAgent(body.data.messages, emit, request.signal);
+        const read = pinSnapshot(new URL("/api/traffic", request.url).toString());
+        if (mock) await runMock({ emit, read, signal: request.signal });
+        else await runAgent(body.data.messages, emit, read, request.signal);
       } catch (error) {
         emit({ type: "error", message: describe(error) });
       }
@@ -58,10 +59,10 @@ export async function POST(request: Request) {
 async function runAgent(
   messages: z.infer<typeof Body>["messages"],
   emit: (event: AgentEvent) => void,
+  read: ReturnType<typeof pinSnapshot>,
   signal: AbortSignal,
 ) {
   const client = new Anthropic();
-  const read = pinSnapshot();
   await runRole({
     client,
     role: "analista",
