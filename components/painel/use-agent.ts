@@ -1,15 +1,22 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { AgentEvent, MapHighlight, Proposal } from "@/lib/agent/events";
+import type { AgentEvent, AgentId, MapHighlight, Proposal, Review } from "@/lib/agent/events";
 
 export type Step =
   | { kind: "thinking"; id: string; text: string }
   | { kind: "text"; id: string; text: string }
-  | { kind: "tool"; id: string; name: string; summary: string | null };
+  | { kind: "tool"; id: string; agent: AgentId; name: string; summary: string | null }
+  | { kind: "review"; id: string; titulo: string; revisao: Review };
 
 export type Decision = "pendente" | "aprovada" | "recusada";
-export type Turn = { question: string; steps: Step[]; error: string | null };
+export type Turn = {
+  question: string;
+  steps: Step[];
+  error: string | null;
+  /** A scripted run (AGENT_MOCK on the server), not the agents. */
+  simulated: boolean;
+};
 
 /** Runs the agent route and folds its event stream into what the panel draws. */
 export function useAgent(onHighlights: (highlights: MapHighlight[]) => void) {
@@ -28,6 +35,9 @@ export function useAgent(onHighlights: (highlights: MapHighlight[]) => void) {
 
   const apply = (event: AgentEvent) => {
     switch (event.type) {
+      case "simulated":
+        update((turn) => ({ ...turn, simulated: true }));
+        break;
       case "thinking":
       case "text":
         update((turn) => {
@@ -43,7 +53,10 @@ export function useAgent(onHighlights: (highlights: MapHighlight[]) => void) {
       case "tool_start":
         update((turn) => ({
           ...turn,
-          steps: [...turn.steps, { kind: "tool", id: event.id, name: event.name, summary: null }],
+          steps: [
+            ...turn.steps,
+            { kind: "tool", id: event.id, agent: event.agent, name: event.name, summary: null },
+          ],
         }));
         break;
       case "tool_end":
@@ -58,6 +71,20 @@ export function useAgent(onHighlights: (highlights: MapHighlight[]) => void) {
         break;
       case "map":
         onHighlights(event.highlights);
+        break;
+      case "review":
+        update((turn) => ({
+          ...turn,
+          steps: [
+            ...turn.steps,
+            {
+              kind: "review",
+              id: `review-${event.id}`,
+              titulo: event.titulo,
+              revisao: event.revisao,
+            },
+          ],
+        }));
         break;
       case "proposal":
         setProposals((all) => [...all, { ...event.proposal, decision: "pendente" }]);
@@ -82,7 +109,10 @@ export function useAgent(onHighlights: (highlights: MapHighlight[]) => void) {
           ]
         : [];
     });
-    turnsRef.current = [...turnsRef.current, { question, steps: [], error: null }];
+    turnsRef.current = [
+      ...turnsRef.current,
+      { question, steps: [], error: null, simulated: false },
+    ];
     setTurns(turnsRef.current);
     setRunning(true);
     const controller = new AbortController();
@@ -120,7 +150,10 @@ export function useAgent(onHighlights: (highlights: MapHighlight[]) => void) {
   // Folds a recorded event stream into a new turn through the same path as a live one. Only the
   // development fixture (demo-fixture.ts) calls it.
   const play = (question: string, events: AgentEvent[]) => {
-    turnsRef.current = [...turnsRef.current, { question, steps: [], error: null }];
+    turnsRef.current = [
+      ...turnsRef.current,
+      { question, steps: [], error: null, simulated: false },
+    ];
     setTurns(turnsRef.current);
     for (const event of events) apply(event);
   };

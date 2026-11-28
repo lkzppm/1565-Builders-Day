@@ -853,4 +853,52 @@
       -webkit-backdrop-filter: none;
     }
   }
+
+  /* The reviewer (lib/agent/review.ts): its steps sit one level in, under the decision they
+     check, and its verdict takes the state colors. */
+  .agent-simulated {
+    align-self: flex-start;
+    padding: 0.25rem 0.5rem;
+    border: 1px dashed var(--warning);
+    border-radius: 0.5rem;
+    color: var(--warning);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  .agent-steps [data-kind="review"] {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    padding: 0.5rem 0.625rem;
+    border-radius: 0.625rem;
+    background: var(--bg-raised);
+  }
+
+  .agent-steps :is([data-agent="revisor"], [data-kind="review"]) {
+    margin-left: 0.75rem;
+    border-left: 2px solid var(--accent-2);
+  }
+
+  [data-verdict="confirmada"] > :is(.agent-tool, strong) {
+    color: var(--success);
+  }
+
+  :is([data-verdict="ressalva"], [data-verdict="nao_revisada"]) > :is(.agent-tool, strong) {
+    color: var(--warning);
+  }
+
+  [data-verdict="reprovada"] > .agent-tool {
+    color: var(--danger);
+  }
+
+  .proposal-review {
+    padding-top: 0.375rem;
+    border-top: 1px solid var(--line);
+    font-size: 0.8125rem;
+  }
+
+  .proposal-review strong {
+    font-weight: 650;
+  }
 }

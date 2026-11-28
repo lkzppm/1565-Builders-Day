@@ -5,7 +5,8 @@ import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react
 import { Textarea } from "@ui-sdk/react/textarea";
 import { type Ref, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { type MapHighlight, PROPOSAL_TYPES, TOOL_LABELS } from "@/lib/agent/events";
+import { type MapHighlight, PROPOSAL_TYPES, TOOL_LABELS, VERDICTS } from "@/lib/agent/events";
+import { ROLES } from "@/lib/agent/roles";
 import type { useAgent } from "./use-agent";
 
 export type Agent = ReturnType<typeof useAgent>;
@@ -82,8 +83,9 @@ export function AgentPanel({
                 <p className="agent-empty-title">O que está travando o Rio agora?</p>
                 <p>
                   O analista lê o GPS de ônibus e BRT em tempo real, encontra onde a operação está
-                  travando e decide onde colocar ônibus reserva e agentes de trânsito. Cada decisão
-                  fica registrada aqui, com a evidência, para você acompanhar.
+                  travando e decide onde colocar ônibus reserva e agentes de trânsito. Um segundo
+                  agente, o revisor, refaz as consultas de cada decisão antes de ela ser registrada
+                  aqui, com a evidência e o parecer, para você acompanhar.
                 </p>
                 <Button variant="glow" arrow onClick={() => submit(FULL_ANALYSIS)}>
                   Analisar a cidade agora
@@ -103,17 +105,25 @@ export function AgentPanel({
               // biome-ignore lint/suspicious/noArrayIndexKey: turns are append-only.
               <article key={index} className="agent-turn">
                 <p className="agent-question">{turn.question}</p>
+                {turn.simulated ? (
+                  <p className="agent-simulated">
+                    Simulação: roteiro fixo sobre os dados ao vivo, sem chamadas ao modelo.
+                  </p>
+                ) : null}
                 <ol className="agent-steps">
                   {turn.steps.map((step) => (
                     <li
                       key={step.id}
                       data-kind={step.kind}
+                      data-agent={step.kind === "tool" ? step.agent : undefined}
+                      data-verdict={step.kind === "review" ? step.revisao.parecer : undefined}
                       data-done={step.kind !== "tool" || !!step.summary}
                     >
                       {step.kind === "tool" ? (
                         <>
                           <span className="agent-tool-mark" aria-hidden="true" />
                           <span className="agent-tool">
+                            {step.agent === "revisor" ? `${ROLES.revisor.label}: ` : ""}
                             {TOOL_LABELS[step.name] ?? step.name}
                             <span className="sr-only">
                               {step.summary ? ": feito" : ": rodando"}
@@ -122,6 +132,13 @@ export function AgentPanel({
                           {step.summary ? (
                             <span className="agent-result">{step.summary}</span>
                           ) : null}
+                        </>
+                      ) : step.kind === "review" ? (
+                        <>
+                          <span className="agent-tool">
+                            {VERDICTS[step.revisao.parecer]}: {step.titulo}
+                          </span>
+                          <span className="agent-result">{step.revisao.justificativa}</span>
                         </>
                       ) : (
                         step.text
@@ -205,14 +222,14 @@ function DecisionList({
       <div className="agent-empty">
         <p className="agent-empty-title">Nenhuma decisão ainda</p>
         <p>
-          Quando o analista decidir onde mover recursos, a decisão fica registrada aqui, com a
-          evidência que a sustenta.
+          Quando o analista decidir onde mover recursos e o revisor conferir a evidência, a decisão
+          fica registrada aqui, com o parecer junto.
         </p>
       </div>
     );
   }
   return (
-    <section className="agent-proposals" aria-label="Decisões do analista">
+    <section className="agent-proposals" aria-label="Decisões revisadas">
       <ul>
         {records.map((record) => (
           <li key={record.id} className="proposal">
@@ -232,6 +249,9 @@ function DecisionList({
             <p className="proposal-action">{record.acao}</p>
             <p className="proposal-evidence">
               <span>Evidência</span> {record.evidencia}
+            </p>
+            <p className="proposal-review" data-verdict={record.revisao.parecer}>
+              <strong>{VERDICTS[record.revisao.parecer]}.</strong> {record.revisao.justificativa}
             </p>
             <div className="proposal-actions">
               <span className="proposal-decision">

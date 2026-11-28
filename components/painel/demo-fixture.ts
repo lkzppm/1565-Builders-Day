@@ -50,6 +50,13 @@ function proposal(index: number, long: boolean): Proposal {
       : "Fixture: 18 veículos no trecho, 14 abaixo de 10 km/h nas últimas leituras.",
     lng: place.lng,
     lat: place.lat,
+    revisao:
+      index % 3 === 1
+        ? {
+            parecer: "ressalva",
+            justificativa: "Fixture: amostra pequena, vale confirmar por câmera.",
+          }
+        : { parecer: "confirmada", justificativa: "Fixture: os números conferem com a leitura." },
   };
 }
 
@@ -64,11 +71,11 @@ export function demoTurns(variant: DemoVariant): { question: string; events: Age
       delta:
         "Começo pelo panorama: quantos veículos estão na rua e onde a velocidade média está mais baixa. Depois comparo as linhas mais lentas com o que é normal para este horário.",
     },
-    { type: "tool_start", id: "t1", name: "panorama_da_cidade", input: {} },
+    { type: "tool_start", id: "t1", agent: "analista", name: "panorama_da_cidade", input: {} },
     { type: "tool_end", id: "t1", summary: "1.512 veículos, média de 17,8 km/h" },
-    { type: "tool_start", id: "t2", name: "pontos_de_lentidao", input: {} },
+    { type: "tool_start", id: "t2", agent: "analista", name: "pontos_de_lentidao", input: {} },
     { type: "tool_end", id: "t2", summary: "6 trechos abaixo de 10 km/h" },
-    { type: "tool_start", id: "t3", name: "situacao_das_linhas", input: {} },
+    { type: "tool_start", id: "t3", agent: "analista", name: "situacao_das_linhas", input: {} },
     {
       type: "tool_end",
       id: "t3",
@@ -90,7 +97,7 @@ export function demoTurns(variant: DemoVariant): { question: string; events: Age
       {
         question: "E o BRT Transoeste?",
         events: [
-          { type: "tool_start", id: "t4", name: "detalhe_da_linha", input: {} },
+          { type: "tool_start", id: "t4", agent: "analista", name: "detalhe_da_linha", input: {} },
           { type: "error", message: "Fixture: o agente parou no meio da análise (erro simulado)." },
         ],
       },
