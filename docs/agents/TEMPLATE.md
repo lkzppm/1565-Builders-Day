@@ -5,7 +5,7 @@ Todo agente do sistema (ônibus, linha, rota, regional) segue este contrato. Cop
 ## Hierarquia
 
 ```
-Regional  (área da cidade: aloca frota, tria alertas, chama o humano)
+Regional  (área da cidade: aloca frota, tria alertas, decide o aviso ao público)
    ▲ relatórios            ▼ diretivas
 Rota      (corredor/trecho compartilhado: trânsito, tempo por trecho, caminho A→B)
    ▲                       ▼
@@ -29,7 +29,7 @@ Cada nível é um **agente LLM** (SPEC seção 3, "Onde entra LLM"). O runtime `
 | **Entradas** | dados brutos do escopo + relatórios dos filhos |
 | **Ferramentas** | funções determinísticas que o agente pode chamar (código mede, agente decide), além de `consultar_filho` e `propor_diretiva` |
 | **Decisões próprias** | o que decide sozinho |
-| **Escala quando** | condição objetiva para subir ao pai ou ao humano. É também o **gatilho** que acorda o agente LLM no tick |
+| **Escala quando** | condição objetiva para subir ao pai. É também o **gatilho** que acorda o agente LLM no tick |
 | **Saídas** | relatório (schema abaixo) + artefatos (previsões, eventos, diretivas) |
 | **Cadência** | a cada tick de replay (1 min) / sob demanda |
 | **Métrica** | como saber se está bom (ex.: % dentro de 2 min) |
@@ -71,7 +71,7 @@ A resposta é o `Relatorio` do filho no mesmo tick. Se o filho já rodou no tick
 ```json
 { "de": "regional:zona-norte", "para": "linha:629:ida", "tick": "...",
   "acao": "segurar_no_ponto | injetar_veiculo | encurtar_viagem | avisar_publico",
-  "parametros": {}, "motivo": "...", "aprovado_por": "humano|auto" }
+  "parametros": {}, "motivo": "...", "aprovado_por": "auto" }
 ```
 
 ## Regras de implementação
@@ -80,5 +80,6 @@ A resposta é o `Relatorio` do filho no mesmo tick. Se o filho já rodou no tick
 - **Sempre há relatório.** Sem gatilho, sem chave ou com falha, o nível devolve o relatório de regra, com `autor: "regra"`.
 - **Só usa o que estava disponível.** Registro vale em `feita_em` se `datetime < feita_em` e `minuto_utc` é de minuto anterior.
 - **Evento é candidato, não fato.** Sempre com evidência e confiança.
-- **Tudo rastreável.** Cada relatório, diretiva e decisão humana é gravado (append-only) com tick e autor.
+- **Autônomo.** Nenhuma decisão espera aprovação humana. Quem segura um erro é o verificador em código; na dúvida, o agente não age e registra o motivo.
+- **Tudo rastreável.** Cada relatório, diretiva e decisão de agente é gravado (append-only) com tick e autor.
 - **Identificadores são texto** (`006` ≠ `6`).

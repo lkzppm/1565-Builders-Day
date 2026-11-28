@@ -20,6 +20,8 @@ Build, in 6h30, a prototype with AI agents that answers in real time: **when the
 
 Bonus: publish the result as a GTFS-realtime feed (Trip Updates, Vehicle Positions, Service Alerts).
 
+**Team decision (2026-11-28, 12:20): RioWay is autonomous.** The agents decide the public notice and the fleet directive without an operator approving anything; see `docs/SPEC.md`, section 0. This departs from Level 3 as the brief writes it (an operator accepts, rejects or adjusts, recorded in `decisoes.csv`). What to deliver for `decisoes.csv` is open decision 1 in `docs/SPEC.md`, section 10. Do not build an approval step or copy that promises one.
+
 **Users.** The rubric: "Na trilha Prefeitura do Rio é o cidadão e o servidor que opera o serviço." The brief's examples: a passenger picks line and stop and reads the predicted arrival at the simulated time; or, for operations, the judge examines an alert and decides whether it deserves a notice. **The Level 3 operator is a person on the team.** The PDF calls the operators' place the CCO (Centro de Controle Operacional).
 
 **"Different model" in triage.** The evaluator must not be the model that generated the event: another model, another vendor, or a **rule-based detector with a language model doing triage** all qualify. Record on each line which one was used. **The same model with another prompt does not qualify, and the team must say so in the README** if that is what it did.
@@ -270,4 +272,4 @@ Each guide also gives Level 2 reference counts, measured at the stop with most p
 
 ## 8. Fit with what this repo has (_inference_, 2026-11-28 10:45)
 
-Today `lib/traffic` reads the live GTFS-RT feed only and has no stops, shapes or schedule; `lib/agent` proposes resource allocation (reserve buses, traffic agents) from live speed and a 300 m same-line distance test for convoys. None of the three levels exists yet. The pieces worth keeping: the streaming tool-runner route and visible tool calls, the approve/decline UI, the citizen line picker. What the brief needs on top: a shape-based ETA over the dataset (Level 1 and both CSVs), a rule detector writing `eventos.csv`, a triage step on a different model with operator decisions recorded to `decisoes.csv`, and a replay clock.
+Today `lib/traffic` reads the live GTFS-RT feed only and has no stops, shapes or schedule; `lib/agent` proposes resource allocation (reserve buses, traffic agents) from live speed and a 300 m same-line distance test for convoys. None of the three levels exists yet. The pieces worth keeping: the streaming tool-runner route and visible tool calls, and the citizen line picker. The approve/decline UI goes, since the product became autonomous (section 1). What the brief needs on top: a shape-based ETA over the dataset (Level 1 and both CSVs), a rule detector writing `eventos.csv`, a triage step on a different model with operator decisions recorded to `decisoes.csv`, and a replay clock.

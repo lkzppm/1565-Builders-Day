@@ -8,6 +8,8 @@ Onde os nomes de arquivo das seções 3 a 6 divergirem desta seção, **vale est
 
 **Mudança das 11h35: cada nível é um agente LLM** (seção 3, "Onde entra LLM"). Os algoritmos da seção 4 viram ferramentas, gatilhos e relatório de regra desses agentes; não saem do código.
 
+**Mudança das 12h20: o sistema é autônomo, sem aprovação humana.** Aviso ao público e diretiva de frota são decididos pelo agente Regional e valem sem ninguém aprovar: revisão humana dá trabalho e tem baixa adesão na operação. As travas são de código (verificador, tetos de confiança, restrições da 4.4) e toda decisão fica no log. Isso se afasta do Nível 3 do enunciado, que pede um operador aceitando, rejeitando ou ajustando: ver a decisão em aberto nº 1 (seção 10). Código que ainda segue o desenho antigo e depende do dono do nível: `engine/types.ts` (`aprovado_por`), `engine/regional/allocate.ts` (diretivas `pendente`), `engine/regional/decisions.ts` (exige decisão humana) e `engine/regional/agent.ts` (`aguardando_humano`).
+
 | Caminho | O que é | Estado |
 | --- | --- | --- |
 | `engine/core.ts` | Leitura de GPS (.xz/.gz em stream) e GTFS, projeção no traçado, regra de disponibilidade (`availableAt`), trilhas por veículo, chegadas observadas | Pronto. Reproduz ~99,5% das chegadas oficiais nos 5 exemplos (`node engine/check-core.ts 629`) |
@@ -27,13 +29,13 @@ Preparar a máquina (cada pessoa): Node 26+, `xz`, baixar a pasta `mobilidade` d
 
 | Usuário | Dor hoje | O que entregamos |
 | --- | --- | --- |
-| **Operador do CCO da SMTR** | Atraso, comboio, buraco e desvio só são apurados horas depois; não há cruzamento GTFS x GPS em tempo real; não há sugestão de ação | Painel por região: alertas triados com evidência, proposta de realocação com ganho estimado, botão aceitar / rejeitar / ajustar, tudo registrado |
+| **Operador do CCO da SMTR** | Atraso, comboio, buraco e desvio só são apurados horas depois; não há cruzamento GTFS x GPS em tempo real; não há sugestão de ação | Painel por região: alertas triados com evidência, avisos e realocações já decididos pelos agentes, com ganho estimado e justificativa, tudo registrado. O operador acompanha e audita; não precisa aprovar nada |
 | **Passageiro** | No ponto, não sabe quando o próximo ônibus chega; apps mostram a tabela | Tela "ponto + linha" com ETA real, e "de A a B": qual linha/veículo pegar, com ETA e 1 baldeação |
 
 | Critério (peso) | Como pontuamos |
 | --- | --- |
-| Impacto Real (30) | Nota de previsão medida (% dentro de 2 min) acima de 46% nos dois casos; alerta em até 2 min; fluxo do operador utilizável como está |
-| Fluxo Agêntico (20) | 4 níveis de agentes LLM; cada um escolhe as próprias ferramentas e só fala com o pai e os filhos; verificador em código em todo nível; humano aprova diretiva de frota e aviso; log append-only de cada chamada |
+| Impacto Real (30) | Nota de previsão medida (% dentro de 2 min) acima de 46% nos dois casos; alerta em até 2 min; painel do operador utilizável como está |
+| Fluxo Agêntico (20) | 4 níveis de agentes LLM; cada um escolhe as próprias ferramentas e só fala com o pai e os filhos; verificador em código em todo nível; aviso e diretiva de frota decididos pelos agentes, sem aprovação humana; log append-only de cada chamada e de cada decisão |
 | Produto (15) | Dois fluxos testáveis sem ajuda (seção 9), horário simulado sempre visível |
 | Engenharia (15) | Mesmo engine no build e no deploy, regra de disponibilidade aplicada, testes nos 5 exemplos, dado sujo tratado (seção 4.0) |
 | Ideia (10) / Apresentação (10) | Hierarquia ônibus→linha→rota→regional; fecha o ciclo detectar → decidir → alocar; honestidade sobre o que é estimativa |
@@ -45,7 +47,7 @@ Preparar a máquina (cada pessoa): Node 26+, `xz`, baixar a pasta `mobilidade` d
 | Previsões caso principal (42.480 pedidos, **nenhum em branco**) | `entregas/previsoes-caso-principal.csv` | Sim | Ônibus |
 | Previsões caso adicional (226 pedidos, linha 371) | `entregas/previsoes-caso-adicional.csv` | Sim | Ônibus |
 | Eventos | `entregas/eventos.csv` | Pesa | Linha |
-| Decisões de triagem | `entregas/decisoes.csv` | Pesa | Regional |
+| Decisões de triagem | `entregas/decisoes.csv` | Pesa (ver decisão em aberto nº 1) | Regional |
 | Deploy público (Vercel) | link no README | Sim, sem ele desclassifica | Regional/UI |
 | README do time (campos do README geral + exemplo de teste) | `README.md` | Sim | líder |
 | Bônus GTFS-realtime | `/api/gtfs-rt/{trip-updates,vehicle-positions,alerts}` | Não (corte nº 1) | Rota |
@@ -54,7 +56,7 @@ Formatos (copiados de `referencias/modelo-*.csv`; UTC ISO com `Z`; identificador
 
 - Previsões: `feita_em,id_veiculo,stop_id,chegada_prevista`. Copiar as 3 chaves do arquivo de pedidos.
 - Eventos: `id_evento,detectado_em,tipo,servico,id_veiculo,stop_id,descricao,evidencia,confianca,modelo_detector`. `tipo` ∈ atraso, viagem_nao_saiu, desvio, comboio, buraco. `modelo_detector` = nome da regra, ex.: `regra-intervalo-v1`.
-- Decisões: `id_evento,avaliado_em,modelo_triagem,confianca_triagem,recomendacao,texto_sugerido,justificativa,decisao_humana,operador,decidido_em,texto_final`. `recomendacao` ∈ avisar, nao_avisar. `decisao_humana` ∈ aceitou, rejeitou, ajustou.
+- Decisões: `id_evento,avaliado_em,modelo_triagem,confianca_triagem,recomendacao,texto_sugerido,justificativa,decisao_humana,operador,decidido_em,texto_final`. `recomendacao` ∈ avisar, nao_avisar. `decisao_humana` ∈ aceitou, rejeitou, ajustou. As quatro últimas colunas são do modelo da organização; o produto, autônomo, não as preenche (decisão em aberto nº 1).
 
 ## 3. Arquitetura
 
@@ -85,7 +87,7 @@ app/(cco|passageiro)  UI com relógio simulado
 | Projeção no shape de cada registro | Pré-computada no build (campo `s` no replay) | não é exibida como cálculo ao vivo |
 | ETA, eventos, relatórios, rota A→B, alocação | **Calculados na requisição** pelo engine, a partir do replay filtrado por `tick` | resposta traz `calculado_em` (relógio real) e `tick` |
 | Agentes LLM (4 níveis) | **Chamadas reais** à API no tick, só para os escopos que acordaram | cada relatório mostra autor (modelo ou regra), latência e ferramentas chamadas |
-| Decisão humana | **Real**, feita pelo jurado/operador | gravada com `operador` e `decidido_em` |
+| Decisão do agente Regional (avisar ou não, diretiva de frota) | **Real**, tomada pelo modelo no tick, sem aprovação humana | gravada com modelo, confiança, justificativa e resultado do verificador |
 | Efeito de uma realocação | **Estimativa** (o replay não muda o passado) | rotulado "ganho estimado", nunca como resultado |
 
 Regra de disponibilidade em todo cálculo no tick `T`: só registros com `datetime < T` **e** `minuto_utc` de minuto anterior a `T`. Uma única função `disponiveis(replay, T)` em `engine/core/tempo.ts`; ninguém filtra por conta própria.
@@ -98,14 +100,14 @@ Decisão do time: os padrões que levam à melhor ação (comboio de terminal ou
 | --- | --- | --- | --- | --- |
 | Instâncias | 1 por `id_veiculo` | 1 por `servico+sentido` | 1 por corredor | 1 por região |
 | Modelo padrão (`AGENTE_MODELO_<NIVEL>`) | `claude-haiku-5-5`, effort `low` | `claude-haiku-5-5`, effort `medium` | `claude-sonnet-5-5`, effort `medium` | `claude-opus-5-5`, effort `medium` |
-| Decide | estado do veículo (terminal, parado de verdade, desvio, sinal ruim) e qual correção de ETA aplicar | quais candidatos a evento são reais, a confiança, o que pedir ao pai | se a lentidão é do corredor ou de uma linha, fundir alertas, o que pedir | triagem, aviso ao público, quais diretivas propor ao humano |
+| Decide | estado do veículo (terminal, parado de verdade, desvio, sinal ruim) e qual correção de ETA aplicar | quais candidatos a evento são reais, a confiança, o que pedir ao pai | se a lentidão é do corredor ou de uma linha, fundir alertas, o que pedir | triagem, aviso ao público, quais diretivas emitir |
 | Acorda quando | gatilho da ficha ("Escala quando") ou consulta da Linha | candidato ≥ 0,4, filho em `atencao`/`critico` ou consulta do pai | gatilho do corredor ou linha filha em `atencao` | todo tick |
 | Limite por chamada | 4 ferramentas, 10 s | 8 ferramentas, 20 s | 8 ferramentas, 20 s | 10 ferramentas, 30 s |
 
 **A hierarquia é imposta pelo código, não pelo prompt.** Cada agente recebe só as ferramentas de medição do próprio escopo e duas de comunicação:
 
 - `consultar_filho(id, pergunta)`: acorda o agente filho (se ele ainda não rodou no tick) e devolve o `Relatorio` dele. Só aceita ids que estão em `filhos` do escopo.
-- `propor_diretiva(para, acao, parametros, motivo)`: registra uma diretiva para um filho. Diretiva de frota e aviso ao público ficam `pendente` até o humano.
+- `propor_diretiva(para, acao, parametros, motivo)`: registra uma diretiva para um filho. Não há aprovação humana: diretiva de frota e aviso ao público passam pelo verificador em código e, aprovados, valem a partir do tick seguinte (`aprovado_por: "auto"`); reprovados, são descartados e ficam no log com o motivo.
 
 Não existe ferramenta para falar com o avô, com um irmão ou com outro escopo. O relatório final é a única coisa que sobe.
 
@@ -116,7 +118,7 @@ Não existe ferramenta para falar com o avô, com um irmão ou com outro escopo.
 3. **Regiões independentes.** Cada região é uma árvore separada: mais regiões = mais workers, sem coordenação entre eles. Corredor que cruza regiões fica na região com mais linhas nele.
 4. **Cache de prompt por nível.** Todos os agentes de um nível compartilham `system` e ferramentas byte a byte, com `cache_control`; escopo, tick e dados vão na mensagem do usuário. Cada instância paga cheia só a parte variável.
 5. **Lote offline mais barato.** Os CSVs de previsão rodam em lote às 11h10 pela Message Batches API (50% do preço): contexto do veículo pré-calculado pelas ferramentas, saída estruturada, sem loop de ferramentas.
-6. **Sobe no tick, desce na aprovação.** No tick: gatilhos → ônibus → linhas → rotas → regional; cada nível espera os filhos que acordaram. Diretiva aprovada pelo humano desce no tick seguinte.
+6. **Sobe no tick, desce no tick seguinte.** No tick: gatilhos → ônibus → linhas → rotas → regional; cada nível espera os filhos que acordaram. Diretiva que passou no verificador desce no tick seguinte, sem esperar ninguém.
 
 **O modelo nunca é a fonte do número.** ETA, headway, fator de trecho e ganho de alocação saem das ferramentas. A saída de todo agente é JSON estrito (`output_config.format` com o schema do `Relatorio`). O verificador do nível reprova número, veículo, linha ou ponto que não veio de uma ferramenta chamada naquele turno; reprovou, uma nova tentativa; reprovou de novo, relatório de regra com `verificacao: "falhou"`.
 
@@ -135,12 +137,12 @@ Não existe ferramenta para falar com o avô, com um irmão ou com outro escopo.
 | Rota | Conteúdo |
 | --- | --- |
 | `/` | Escolha: "Sou operador" / "Sou passageiro" + relógio simulado |
-| `/cco` e `/cco/[regiao]` | Mapa/lista de linhas por estado, fila de alertas triados, propostas de alocação, histórico de decisões, exportar `decisoes.csv` |
+| `/cco` e `/cco/[regiao]` | Mapa/lista de linhas por estado, alertas triados, avisos e diretivas emitidos pelos agentes, histórico de decisões com evidência |
 | `/ponto` | Linha + ponto → próximos ônibus com ETA e faixa de incerteza |
 | `/ir` | Origem + destino → até 3 opções com ETA e baldeação |
 | `/api/estado?tick=&regiao=` | relatórios dos 4 níveis no tick |
 | `/api/eta?tick=&stop_id=&servico=`, `/api/rota?tick=&de=&para=` | passageiro |
-| `/api/triagem` (POST), `/api/decisoes` (GET/POST) | regional |
+| `/api/triagem` (POST), `/api/decisoes` (GET, leitura do log) | regional |
 
 Cache Components está ligado: dado dependente de `tick` é lido em componente cliente via fetch, ou em server component dentro de `<Suspense>`. Ler `node_modules/next/dist/docs/` antes de escrever route handler.
 
@@ -215,7 +217,7 @@ Espera média de quem chega ao acaso, com intervalos `h_i`: `W = Σh_i² / (2·�
 
 Objetivo por região: minimizar `J = Σ_ℓ w_ℓ · (C_ℓ / (2·n_ℓ)) · (1 + CV_ℓ²)`.
 
-Ações candidatas, todas viram diretiva que **exige aprovação humana**:
+Ações candidatas, todas viram diretiva **automática**, sem aprovação humana, dentro das restrições abaixo:
 
 1. `segurar_no_ponto` (comboio): segurar o veículo de trás por `min(3 min, h̄/2 − intervalo atual)`. Ganho = redução de CV² recalculando os `h_i`. Não mexe em frota.
 2. `injetar_veiculo` (realocar 1 veículo de `d` para `r`): ganho `Δ = w_r·C_r/2·(1/n_r − 1/(n_r+1)) − w_d·C_d/2·(1/(n_d−1) − 1/n_d) − w_r·t_desloc/60`.
@@ -250,7 +252,7 @@ Respostas das APIs (calculadas no tick):
 //                "ferramentas":[{"nome":"consultar_linha","args":{}}], "verificacao":"ok|falhou" }
 ```
 
-Log append-only (`decisoes`): uma entrada por triagem e por decisão humana, com `tick`, `autor` e os campos de `decisoes.csv`. `id_evento` estável: `ev-<tipo>-<servico>-<id_veiculo|stop_id>-<tick HHMM>`; mesmo evento em ticks seguidos mantém o primeiro id (deduplicar por tipo+servico+alvo em 10 min).
+Log append-only (`decisoes`): uma entrada por triagem e por decisão do agente (aviso ou diretiva, emitida ou descartada), com `tick`, `autor` e os campos de `decisoes.csv`. `id_evento` estável: `ev-<tipo>-<servico>-<id_veiculo|stop_id>-<tick HHMM>`; mesmo evento em ticks seguidos mantém o primeiro id (deduplicar por tipo+servico+alvo em 10 min).
 
 ## 6. Divisão de trabalho e marcos
 
@@ -267,8 +269,8 @@ Log append-only (`decisoes`): uma entrada por triagem e por decisão humana, com
 | 12h30 | P1: fallback 78 s/ponto gera os **dois CSVs completos** e commitados (piso de 46%). P4: deploy "hello" no Vercel com relógio simulado |
 | 13h30 | P1: `trechos.json` + ETA H1/H2 medido nos 5 exemplos. P2: headway e comboio/buraco batendo com o guia da 629. P3: `replay/<regiao>.json` + `/api/eta`. Líder: `engine/agentes/` (runtime, roteamento pai e filho, verificador, log) com 1 agente de linha rodando ponta a ponta |
 | 14h30 | `/api/estado` devolve relatórios dos 4 níveis; `/ponto` usável; agentes Linha e Regional rodando no tick da demo, Ônibus e Rota acordando por gatilho; custo e latência por tick medidos |
-| 15h30 | Fluxo CCO completo no deploy: alerta → triagem → decisão gravada. Alocação gulosa com proposta. `/ir` com opção direta |
-| 16h15 | **Congela funcionalidade.** CSVs finais de previsão regenerados e medidos; `eventos.csv` gerado; uma pessoa do time opera a triagem de ≥ 20 eventos para `decisoes.csv` |
+| 15h30 | Fluxo CCO completo no deploy: alerta → triagem → decisão do agente gravada. Alocação gulosa com proposta. `/ir` com opção direta |
+| 16h15 | **Congela funcionalidade.** CSVs finais de previsão regenerados e medidos; `eventos.csv` gerado; `decisoes.csv` conforme a decisão em aberto nº 1 |
 | 16h45 | README completo com exemplo de teste; teste do deploy em aba anônima por alguém de fora do nível; `pnpm check` e `pnpm build` |
 | 17h10 | Envio do formulário (entrega progressiva: enviar também às 15h30 com o que houver) |
 | 17h10–17h30 | Só correção de bug do deploy; roteiro do pitch de 6 min |
@@ -280,8 +282,8 @@ Log append-only (`decisoes`): uma entrada por triagem e por decisão humana, com
 | Pedido em branco conta como erro | CSV de fallback commitado às 12h30; `build/entrega.ts` falha se faltar chave ou sobrar duplicada |
 | 1,8 M de registros em TS | Stream linha a linha, agrupar por veículo, guardar só os últimos 15 min por veículo para o ETA às 11h10 |
 | Artefato de replay grande demais para o deploy | Só sábado A, só 1 região na demo, coordenadas com 5 casas, alvo < 5 MB por arquivo |
-| Sem disco gravável no Vercel para decisões | Ver decisão em aberto nº 1; mínimo: `localStorage` + exportar CSV + `decisoes.csv` commitado |
-| LLM lento ou fora do ar na demo | Timeout de 20 s, resposta marcada "triagem indisponível, decida manualmente" (nunca texto fixo fingindo ser do modelo) |
+| Agente autônomo emite aviso ou diretiva errada | Verificador em código antes de valer; na dúvida o Regional não age (ficha, "Escala quando"); restrições da 4.4; no replay nada é despachado de verdade e o efeito aparece como estimativa; tudo no log |
+| LLM lento ou fora do ar na demo | Timeout de 20 s; vale o relatório de regra (`regra-fallback-v1`), dito como tal, e nenhum aviso ou diretiva sai naquele tick (nunca texto fixo fingindo ser do modelo) |
 | Projeção errada em shape que se cruza | Janela de busca por `s` anterior; teste com a 629 contra `chegadas-observadas.csv` |
 | `viagem_nao_saiu` com falso positivo | Confiança com teto 0,6 e triagem obrigatória |
 | Ganho de alocação contestado | Fórmula e proxy expostos na UI; rótulo "estimativa" |
@@ -303,20 +305,20 @@ Log append-only (`decisoes`): uma entrada por triagem e por decisão humana, com
 9. Fator ao vivo `r_j` de outros veículos (fica `r_v`).
 10. Alocação entre linhas (fica só `segurar_no_ponto`).
 
-Nunca cortar: os dois CSVs de previsão, deploy, relógio simulado visível, agentes LLM de Linha e Regional, decisão humana gravada.
+Nunca cortar: os dois CSVs de previsão, deploy, relógio simulado visível, agentes LLM de Linha e Regional, cada decisão dos agentes gravada no log.
 
 ## 9. Exemplo de teste para o README (rascunho)
 
 1. Abrir o deploy, clicar "Sou operador", região Zona Norte. O relógio simulado anda a partir de 10h20.
-2. Abrir o primeiro alerta: ver evidência, triagem do modelo e ferramentas consultadas. Clicar aceitar, rejeitar ou ajustar o texto. Conferir a linha em "Decisões" e baixar `decisoes.csv`.
-3. Abrir uma proposta de realocação, ver espera antes/depois e aprovar.
+2. Abrir o primeiro alerta: ver evidência, triagem do modelo, ferramentas consultadas e o que o agente decidiu (avisar ou não, e com que texto). Conferir a linha em "Decisões".
+3. Abrir uma realocação decidida pelo agente e ver a espera antes/depois (estimativa).
 4. "Sou passageiro": linha 371, escolher um ponto, ver os próximos ônibus; em "Ir", escolher origem e destino.
 
 ## 10. Decisões em aberto (com recomendação)
 
 | # | Decisão | Recomendação | Quem decide |
 | --- | --- | --- | --- |
-| 1 | Onde gravar decisões humanas no deploy (Vercel não tem disco gravável) | Vercel Blob ou KV se der em 20 min; senão `localStorage` + exportar CSV, e `entregas/decisoes.csv` commitado com as decisões que uma pessoa do time tomou | Regional |
+| 1 | `decisoes.csv` num sistema sem etapa humana. O Nível 3 do enunciado pede um operador que aceita, rejeita ou ajusta, com meta de 85% de concordância; o arquivo não é obrigatório, "mas pesa", e os jurados conferem que uma pessoa decidiu. A rubrica de Fluxo Agêntico também cita revisão humana | (a) Não entregar o arquivo e dizer no README que o sistema é autônomo por desenho; ou (b) uma pessoa do time audita ≥ 20 decisões **depois** de tomadas, só para medir a concordância, sem travar nada. Recomendado: (b), que mantém a autonomia sem abrir mão do Nível 3. Nunca preencher decisão humana que não aconteceu | time |
 | 2 | Modelo de cada nível | Ônibus e Linha `claude-haiku-5-5` (volume), Rota `claude-sonnet-5-5`, Regional `claude-opus-5-5` (triagem e diretivas); configurável por `AGENTE_MODELO_<NIVEL>`. Linha e Regional precisam ficar em modelos diferentes ("modelo diferente") | líder |
 | 3 | Região e dia da demo | Zona Norte, sábado A, 10h00 às 11h10 | líder |
 | 4 | Proxy de demanda | `3600 / headway planejado`, declarado na tela; multiplicar por nº de pontos só se sobrar tempo | Regional |
