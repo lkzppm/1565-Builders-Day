@@ -1,22 +1,31 @@
 import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { cityOverview, lineDetail, lineStatus, slowSpots } from "@/lib/traffic/analysis";
-import { getTrafficSnapshot } from "@/lib/traffic/snapshot";
-import type { AgentEvent, Proposal } from "./events";
+import type { TrafficSnapshot } from "@/lib/traffic/types";
+import type { AgentEvent, AgentId, ProposalDraft, Review } from "./events";
+import { proposalGate } from "./gate";
 
-type Emit = (event: AgentEvent) => void;
+export type ToolContext = {
+  /** Whose tool calls these are: the page shows each step under its agent. */
+  agent: AgentId;
+  /** Prefix that keeps step ids apart when several reviews run at once. */
+  scope: string;
+  emit: (event: AgentEvent) => void;
+  /** The run's reading of the fleet. Every agent in a run gets the same one, so their numbers agree. */
+  read: () => Promise<TrafficSnapshot>;
+};
 
-// One set of tools per request, so each call can report itself to that request's stream. Every
-// tool reads the same cached snapshot (lib/traffic/snapshot.ts): calls within a run agree.
-export function trafficTools(emit: Emit) {
+// Wraps a tool body so the page sees the call start and end, and a failure reaches the model as a
+// readable result it can recover from instead of ending the run.
+function tracer({ agent, scope, emit }: ToolContext) {
   let calls = 0;
-  // Wraps a tool body so the page sees the call start and end, and a failure reaches the model
-  // as a readable result it can recover from instead of ending the run.
-  const traced =
-    <Input>(name: string, body: (input: Input) => Promise<{ result: unknown; summary: string }>) =>
+  return <Input>(
+    name: string,
+    body: (input: Input) => Promise<{ result: unknown; summary: string }>,
+  ) =>
     async (input: Input) => {
-      const id = `${name}-${++calls}`;
-      emit({ type: "tool_start", id, name, input });
+      const id = `${scope}-${name}-${++calls}`;
+      emit({ type: "tool_start", id, agent, name, input });
       try {
         const { result, summary } = await body(input);
         emit({ type: "tool_end", id, summary });
@@ -29,7 +38,12 @@ export function trafficTools(emit: Emit) {
         });
       }
     };
+}
 
+/** The read-only tools. Both agents get them: the reviewer can redo any query the analyst made. */
+export function readTools(context: ToolContext) {
+  const traced = tracer(context);
+  const { read } = context;
   return [
     betaZodTool({
       name: "panorama_da_cidade",
@@ -38,7 +52,7 @@ export function trafficTools(emit: Emit) {
       inputSchema: z.object({}),
       eager_input_streaming: true,
       run: traced("panorama_da_cidade", async () => {
-        const result = cityOverview(await getTrafficSnapshot());
+        const result = cityOverview(await read());
         return {
           result,
           summary: `${result.cidade.veiculos} veículos, média de ${result.cidade.velocidade_media_kmh} km/h`,
@@ -60,7 +74,7 @@ export function trafficTools(emit: Emit) {
       }),
       eager_input_streaming: true,
       run: traced("pontos_de_lentidao", async ({ limite, minimo_de_veiculos }) => {
-        const result = slowSpots(await getTrafficSnapshot(), limite, minimo_de_veiculos);
+        const result = slowSpots(await read(), limite, minimo_de_veiculos);
         return { result, summary: `${result.length} pontos` };
       }),
     }),
@@ -74,7 +88,7 @@ export function trafficTools(emit: Emit) {
       }),
       eager_input_streaming: true,
       run: traced("situacao_das_linhas", async ({ ordenar_por, limite }) => {
-        const result = lineStatus(await getTrafficSnapshot(), ordenar_por, limite);
+        const result = lineStatus(await read(), ordenar_por, limite);
         return { result, summary: `${result.length} linhas, ${ordenar_por.replaceAll("_", " ")}` };
       }),
     }),
@@ -87,7 +101,7 @@ export function trafficTools(emit: Emit) {
       }),
       eager_input_streaming: true,
       run: traced("detalhe_da_linha", async ({ linha }) => {
-        const result = lineDetail(await getTrafficSnapshot(), linha);
+        const result = lineDetail(await read(), linha);
         if (!result) {
           return {
             result: { erro: `Nenhum veículo da linha ${linha} em operação agora.` },
@@ -97,6 +111,22 @@ export function trafficTools(emit: Emit) {
         return { result, summary: `Linha ${result.linha}: ${result.veiculos} veículos` };
       }),
     }),
+  ];
+}
+
+/**
+ * The analyst's tools: the read tools plus the two only it may use, marking the map and proposing.
+ * `review` is the reviewer: a proposal reaches the operator only after it has answered.
+ */
+export function analystTools(
+  context: ToolContext,
+  review: (id: string, draft: ProposalDraft) => Promise<Review>,
+) {
+  const traced = tracer(context);
+  const { emit } = context;
+  const gate = proposalGate();
+  return [
+    ...readTools(context),
     betaZodTool({
       name: "mostrar_no_mapa",
       description:
@@ -129,7 +159,7 @@ export function trafficTools(emit: Emit) {
     betaZodTool({
       name: "propor_acao",
       description:
-        "Registra uma decisão de alocação de recurso no painel, onde o operador a acompanha e audita. O envio à operação é simulado: nada é despachado de verdade. Use uma chamada por decisão, depois de ter evidência das outras ferramentas.",
+        "Envia uma decisão de alocação de recurso ao revisor e, se ele não a reprovar, registra-a no painel, onde o operador a acompanha e audita. O envio à operação é simulado: nada é despachado de verdade. Use uma chamada por decisão, depois de ter evidência das outras ferramentas. O resultado traz o id da decisão e o parecer do revisor.",
       inputSchema: z.object({
         tipo: z
           .enum(["reforco_de_frota", "agente_de_transito", "ajuste_de_intervalo", "comunicado"])
@@ -144,14 +174,39 @@ export function trafficTools(emit: Emit) {
         evidencia: z.string().max(400).describe("Os números das ferramentas que sustentam a ação"),
         lng: z.number().nullable().describe("Longitude do ponto, se houver um"),
         lat: z.number().nullable().describe("Latitude do ponto, se houver um"),
+        reapresenta: z
+          .string()
+          .nullable()
+          .describe("Id da proposta reprovada que esta corrige; null numa proposta nova"),
       }),
       eager_input_streaming: true,
-      run: traced("propor_acao", async (input) => {
-        const proposal: Proposal = { id: crypto.randomUUID(), ...input };
-        emit({ type: "proposal", proposal });
+      run: traced("propor_acao", async ({ reapresenta, ...draft }) => {
+        const admission = gate.admit(reapresenta);
+        if (!admission.ok) {
+          return {
+            result: { registrada: false, motivo: admission.motivo },
+            summary: `Não registrada: ${draft.titulo}`,
+          };
+        }
+        const id = crypto.randomUUID();
+        const revisao = await review(id, draft);
+        emit({ type: "review", id, titulo: draft.titulo, revisao });
+        if (revisao.parecer === "reprovada") {
+          gate.reject(id, admission.generation);
+          return {
+            result: { id, registrada: false, parecer_do_revisor: revisao },
+            summary: `Reprovada: ${draft.titulo}`,
+          };
+        }
+        emit({ type: "proposal", proposal: { id, ...draft, revisao } });
         return {
-          result: { registrada: true, situacao: "registrada no painel; envio à operação simulado" },
-          summary: input.titulo,
+          result: {
+            id,
+            registrada: true,
+            situacao: "registrada no painel; envio à operação simulado",
+            parecer_do_revisor: revisao,
+          },
+          summary: draft.titulo,
         };
       }),
     }),

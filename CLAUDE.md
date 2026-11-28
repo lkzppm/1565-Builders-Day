@@ -66,7 +66,7 @@ What the event requires of the product:
 | `components/map/models/`              | Mesh kit and the low-poly vehicle and agent character meshes (`/kit/modelos`)       |
 | `lib/swarm/`, `components/map/swarm/` | The agent tree built by rules from each reading, drawn as 3D characters             |
 | `lib/traffic/`, `app/api/traffic/`    | Live bus/BRT positions from SMTR; estimated metro trains; bus line paths            |
-| `lib/agent/`, `app/api/agent/`        | The allocation agent: prompt, tools, streaming Tool Runner route                    |
+| `lib/agent/`, `app/api/agent/`        | Allocation agents: analyst and reviewer roles, prompts, tools, streaming route      |
 | `components/painel/`, `app/painel/`   | Prefeitura screen: full-screen map, swarm column, floating analyst with decisions   |
 | `components/cidadao/`                 | Civil screen at `/mapa`: search a line, see its path, follow a vehicle              |
 | `components/kit/`                     | Demos for /kit, HueTuner, StackRow                                                  |

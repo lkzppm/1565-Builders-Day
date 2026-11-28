@@ -27,3 +27,22 @@ export function getTrafficSnapshot(): Promise<TrafficSnapshot> {
   });
   return request;
 }
+
+/**
+ * A reader that fetches once and keeps answering with that snapshot. An agent run lasts longer
+ * than the cache window: without this, two agents checking each other would read different fleets.
+ */
+export function pinSnapshot(): () => Promise<TrafficSnapshot> {
+  let pinned: Promise<TrafficSnapshot> | null = null;
+  return () => {
+    if (!pinned) {
+      const request = getTrafficSnapshot();
+      pinned = request;
+      // A failed fetch is not pinned: the next tool call tries again.
+      request.catch(() => {
+        if (pinned === request) pinned = null;
+      });
+    }
+    return pinned;
+  };
+}

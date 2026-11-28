@@ -16,26 +16,27 @@ _Custo em tempo e dinheiro: a preencher com os números do desafio._
 
 ## Resumo
 
-- **`/painel` (aba Prefeitura), para o servidor que opera o serviço:** a frota ao vivo no mapa 3D, o enxame de agentes desenhado sobre ele (um personagem por veículo, linha, corredor e região, cada um reportando ao seu superior) e um analista que consulta os dados, encontra onde a operação está travando, marca os pontos no mapa e registra cada decisão com a evidência que a sustenta. O operador acompanha e audita.
+- **`/painel` (aba Prefeitura), para o servidor que opera o serviço:** a frota ao vivo no mapa 3D, o enxame de agentes desenhado sobre ele (um personagem por veículo, linha, corredor e região, cada um reportando ao seu superior) e dois agentes de alocação: o analista consulta os dados, encontra onde a operação está travando, marca os pontos no mapa e toma decisões com a evidência que as sustenta; o revisor refaz as consultas de cada decisão e só deixa registrar a que confere. O operador acompanha e audita.
 - **`/mapa` (aba Civil), para o cidadão:** busca a linha e vê o trajeto dela e onde está cada veículo agora.
 
 ## Arquitetura e abordagem
 
 - **Dados:** os feeds GTFS-Realtime da SMTR são lidos no servidor (`lib/traffic`), normalizados e agregados numa grade de 400 m. `/api/traffic` entrega a leitura ao navegador com cache de 15 segundos.
-- **Agente:** Claude Opus 5.5 com o Tool Runner do SDK da Anthropic, em `app/api/agent/route.ts`. Ele escolhe sozinho quais ferramentas chamar e em que ordem, e cada chamada aparece no painel enquanto acontece.
-- **Sistema autônomo:** o analista decide e registra; não há etapa de aprovação. Cada decisão fica na aba "Decisões" com a evidência, para o operador auditar. O envio à operação é simulado.
+- **Agentes:** dois papéis sobre o Claude Opus 5.5 e o Tool Runner do SDK da Anthropic (`lib/agent`, rota em `app/api/agent/route.ts`). O **analista** escolhe sozinho quais ferramentas chamar e em que ordem, e decide. O **revisor** recebe cada decisão sem o raciocínio do analista, refaz as consultas com as quatro ferramentas de leitura e devolve um parecer: confirmada, com ressalva ou reprovada. Cada chamada dos dois aparece no painel enquanto acontece.
+- **Sem disputa entre agentes:** cada papel tem a palavra final sobre uma coisa só (`lib/agent/roles.ts`). Os dados valem mais que a opinião de qualquer agente e o parecer do revisor vale mais que a decisão do analista. Os dois leem a mesma leitura da frota, fixada no início da análise, para não divergirem por causa de dados que mudaram no meio. Uma decisão reprovada pode voltar corrigida uma vez, e cada análise tem um teto de oito revisões.
+- **Sistema autônomo:** não há etapa de aprovação humana; o revisor é a conferência. Decisão reprovada não é registrada, mas fica na trilha com o motivo. As outras ficam na aba "Decisões", com a evidência e o parecer, para o operador auditar. O envio à operação é simulado.
 - **Enxame no mapa:** a cada leitura do GPS, `lib/swarm` monta a árvore veículo → linha → corredor → região com as regras do `docs/SPEC.md` (comboio, veículo parado, linha lenta, corredor lento) e o mapa a desenha com personagens 3D, relatórios subindo e consultas e diretivas descendo.
 - **Mapa:** MapLibre GL com prédios em 3D do OpenStreetMap e camadas deck.gl. Ônibus, BRT e metrô são modelos 3D feitos em código (`components/map/models`), com um seletor de camadas (Ônibus, Metrô, Agentes) e o trajeto de cada linha do GTFS da SMTR.
 - **IA na construção:** o código foi escrito com o Claude Code, com revisão do time.
 
-| Ferramenta do agente  | O que faz                                                                 |
+| Ferramenta            | O que faz                                                                 |
 | --------------------- | ------------------------------------------------------------------------- |
 | `panorama_da_cidade`  | Veículos, velocidade média e parcela lenta na cidade, por modo e por zona |
 | `pontos_de_lentidao`  | Quadras de 400 m onde vários veículos estão lentos ao mesmo tempo         |
 | `situacao_das_linhas` | Ranking das linhas: mais lentas, mais veículos, mais comboios             |
 | `detalhe_da_linha`    | Cada veículo de uma linha: onde está, sentido, velocidade                 |
 | `mostrar_no_mapa`     | Marca lugares no mapa 3D do operador e leva a câmera até eles             |
-| `propor_acao`         | Registra uma decisão, com a evidência, para o operador acompanhar         |
+| `propor_acao`         | Envia uma decisão ao revisor e, se ele não reprovar, registra no painel   |
 
 ## O que veio pronto
 
@@ -52,7 +53,7 @@ A lógica do projeto (dados, mapa, agente, painéis) foi escrita no evento, a pa
 
 https://rioway.vercel.app
 
-**Para testar:** abra `/painel`, clique em "Analisar a cidade agora" e acompanhe o agente consultar a frota, marcar os pontos no mapa e registrar decisões na aba "Decisões". Ligue e desligue as camadas Ônibus, Metrô e Agentes na base do mapa e aproxime para ver os veículos e os agentes em 3D. Depois abra `/mapa`, digite uma linha (por exemplo `474`) e siga um veículo.
+**Para testar:** abra `/painel`, clique em "Analisar a cidade agora" e acompanhe o analista consultar a frota e marcar os pontos no mapa, e o revisor conferir cada decisão. Leia o parecer do revisor em cada cartão da aba "Decisões". Ligue e desligue as camadas Ônibus, Metrô e Agentes na base do mapa e aproxime para ver os veículos e os agentes em 3D. Depois abra `/mapa`, digite uma linha (por exemplo `474`) e siga um veículo.
 
 ## O que é real e o que é simulado
 
@@ -60,7 +61,7 @@ https://rioway.vercel.app
 
 - Posições e velocidades: feeds da SMTR (`dados.mobilidade.rio`), sem chave, lidos a cada 15 a 20 segundos. A descrição da API não traz termo de licença; a fonte é citada como a organização pede: "SMTR, Prefeitura do Rio de Janeiro".
 - Nomes e trajetos das linhas: GTFS estático da SMTR. O trajeto é o planejado, não o percorrido.
-- O agente: chamadas reais ao modelo, ferramentas reais sobre os dados ao vivo.
+- Os agentes: chamadas reais ao modelo, ferramentas reais sobre os dados ao vivo. O revisor é uma segunda execução do modelo, com prompt e ferramentas próprios, não uma regra fixa.
 
 **Simulado ou limitado**
 
@@ -85,5 +86,7 @@ pnpm dev                     # http://localhost:3000
 | `pnpm dev`   | Servidor de desenvolvimento               |
 | `pnpm check` | Biome, TypeScript, Vitest, validação WGSL |
 | `pnpm build` | Build de produção                         |
+
+Para mexer no painel sem gastar créditos da API, rode com `AGENT_MOCK=1` em `.env.local`: a rota do agente passa a repetir um roteiro fixo (passos, raciocínio e pareceres prontos) sobre os dados reais da frota, sem chamar o modelo. O painel marca a rodada como "Simulação", e a variável é ignorada no deploy de produção.
 
 RioWay é um protótipo de hackathon e não é um serviço oficial da Prefeitura do Rio.
