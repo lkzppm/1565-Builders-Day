@@ -1,6 +1,6 @@
 # Progresso: agentes de Linha e Rota (Tiago)
 
-Atualizado em **28/11, 13h14**. Entrega: 17h30.
+Atualizado em **28/11, 13h23**. Entrega: 17h30.
 
 ## Minha função
 
@@ -14,6 +14,18 @@ Receber o que o Ônibus e o Metrô medem, julgar o que é problema real na linha
 | **Pedro** (Regional) | `n_plan`, `cv` e `ciclo_s` chegam, testado na linha 371; `n_ativa` falta combinar                                                                                                |
 | **Lucas** (tela)     | só a [tabela de conversão](spec-revisores/conexao.md); o mapa usa GPS ao vivo e os agentes, o replay                                                                             |
 
+## Linha de ônibus: pronta para plugar
+
+| Peça | Arquivo |
+| --- | --- |
+| Persona (prompt), feita com o BMad Workflow Builder | `skills/revisor-linha/SKILL.md` |
+| Definição: requisição, ferramenta e verificação | `engine/linha/agente.ts` |
+| Dados do Ônibus | `engine/linha/conexao.ts` |
+| Travas | `engine/linha/gates.ts` |
+| Saída para o mapa | `engine/linha/mapa.ts` |
+
+Testada com saídas reais e **modelo simulado**. Falta o motor que chama o modelo, que não é parte do meu trabalho. [Como plugar](spec-revisores/conexao.md).
+
 ## Meus agentes
 
 | Agente          | Situação                                                                            |
@@ -26,9 +38,11 @@ Metrô: Caio trouxe estações e traçados reais. Posição e horário dos trens
 
 ## Próximo
 
-1. Personas e prompts da Linha de ônibus.
-2. Chamada ao modelo (`engine/agentes/` não existe).
-3. Mais tarde: BMad Builder para os agentes e workflows.
+1. Quick wins.
+2. Com o código de Caio: completar a persona e a interpretação dos dados.
+3. Rota e Linha de metrô, no mesmo formato.
+
+**Preciso do time:** quem faz o motor (`engine/agentes/`)? Sem ele nenhum agente chama o modelo.
 
 ## Avisos ao time
 

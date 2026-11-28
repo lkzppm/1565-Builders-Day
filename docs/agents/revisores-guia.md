@@ -89,3 +89,4 @@ Acrescentar ao fim, com horário; não apagar entradas antigas.
 - 28/11, 12h53: criados `engine/linha/conexao.ts` e `gates.ts` com testes e [`conexao.md`](spec-revisores/conexao.md). Saída do modelo sem texto livre. Rota fora da primeira conexão (proposta).
 - 28/11, 12h57: Tiago definiu o foco só nos seus agentes (Linha e Rota, ônibus e metrô), progresso sempre atualizado para o time e poucos tokens. Construção espera o contexto de Caio. O dataset não tem metrô.
 - 28/11, 13h14: encaixe com o contexto de Caio (pergunta ao Ônibus e diagnóstico) e com o Regional (`n_plan`, `cv`, `ciclo_s`). Enunciado mudou às 11h03–11h12 (entregas em CSV opcionais), conferido no repositório dos organizadores.
+- 28/11, 13h23: Tiago definiu que o motor não é dele. Criados a skill `revisor-linha` (BMad Builder 2.2.2), `engine/linha/agente.ts` e `mapa.ts`, com teste de um caso com modelo simulado.

@@ -46,7 +46,7 @@ O teste de ids cobre uma linha num instante. A validação de campos (`errosDoOn
 | `Swarm.tick`        | `tick`                                   | engine: texto ISO; mapa: segundos Unix                                                                                                                                          |
 | `SwarmMessage`      | `pedidos` (sobem)                        | consultas virão do registro do agente; `pedidos[].acao` hoje é texto livre que começa pelo nome da ação                                                                         |
 
-A função de conversão pertence a `lib/swarm/`, que é de Lucas.
+A conversão está em `engine/linha/mapa.ts` (`paraMapa`), que usa os tipos de `lib/swarm/types.ts` sem alterar arquivos de Lucas. Ela devolve a linha, os ônibus com posição, as consultas feitas e o relatório que sobe. Quem chama informa o `pai`. Testada com os exemplos reais; **nenhuma tela chama essa função ainda**, e o mapa precisa do modo replay.
 
 ## Linha → Regional (código de Pedro)
 
@@ -86,6 +86,12 @@ A função de conversão pertence a `lib/swarm/`, que é de Lucas.
 4. Conferir `stop_reason`: em `tool_use` executa a ferramenta; a resposta final passa por `verificar`.
 5. Reprovou: uma nova tentativa com o texto do erro. Falhou de novo, recusou ou estourou: `envelopeDeRegra`. O Haiku 5.5 não tem fallback de recusa no servidor.
 
+## Plugar o agente (`engine/linha/agente.ts`)
+
+O motor usa `DEFINICAO`: `requisicao(linha, candidato)` monta a primeira chamada à Messages API; `executar(ferramentas, nome, entrada)` roda o `tool_use`; `verificar(texto, stop_reason, candidato, ferramentas.emitidas)` confere a resposta final. Depois: `aplicarPareceres` e `paraMapa`. O prompt é o corpo de `skills/revisor-linha/SKILL.md`. O teste `agente.test.ts` percorre um caso com o **modelo simulado**.
+
 ## Antes do deploy
+
+O prompt é lido do disco: no Next.js, incluir `skills/revisor-linha/SKILL.md` em `outputFileTracingIncludes` da rota que rodar o agente.
 
 `data/` não vai para o Git. O que lê `data/cache/` funciona no computador e falha na Vercel. Falta gerar e versionar um arquivo compacto por linha ou instante, como a SPEC prevê.
