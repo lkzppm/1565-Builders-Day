@@ -31,7 +31,7 @@ export default function AgentesPage() {
           </h1>
           <p className="lede enter" style={{ "--i": 4 } as React.CSSProperties}>
             Os relatórios sobem do veículo até a região. Veja o que cada nível lê, o que pode
-            responder e o que o código não deixa passar.
+            responder e como o código protege cada resposta.
           </p>
         </header>
       </section>

@@ -69,8 +69,8 @@ const BUS_LINE: AgentInfo = {
   answers: ["Confirmado", "Descartado", "Inconclusivo"],
   gates: [
     "Confirmar ou descartar exige uma leitura citada",
-    "O texto livre dos alertas não chega ao modelo",
-    "Diagnóstico com dado simulado não chega ao modelo",
+    "O modelo recebe só dados estruturados, protegidos de texto livre",
+    "Só diagnóstico com base em dado real orienta o modelo",
     "Só o alerta confirmado mantém o pedido de ação",
   ],
   files: [
@@ -162,7 +162,7 @@ export const ENGINE_STEPS = [
     body: "Veredito de lista fechada e só evidência que foi mesmo lida.",
   },
   {
-    title: "Falhou? Vale a regra",
-    body: "Há uma nova tentativa. Sem resposta aceita, sai o relatório da regra.",
+    title: "Resposta garantida",
+    body: "O agente pode corrigir uma vez, e a regra assegura o relatório em qualquer cenário.",
   },
 ] as const;

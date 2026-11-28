@@ -48,7 +48,7 @@ function AgentCard({ agent }: { agent: AgentInfo }) {
                 <List title="Travas em código" items={agent.gates} />
                 {agent.model ? (
                   <p className="agent-model">
-                    Modelo previsto: <code>{agent.model}</code>
+                    Modelo: <code>{agent.model}</code>
                   </p>
                 ) : null}
                 {agent.note ? <p className="text-muted">{agent.note}</p> : null}
