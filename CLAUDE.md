@@ -28,6 +28,10 @@ What the event requires of the product:
 - Any Claude API or agent code: load the `claude-api` skill first. Default model `claude-opus-5-5`. Keys only in `.env.local`, server side.
 - City or health data: synthetic records only, and an approval step before the agent acts on a person's data.
 
+## Agent ownership
+
+Bus agent: Caio. Line and route reviewers: Tiago. Before touching `engine/linha/`, `engine/rota/` or their fichas, or when building against them, read `docs/agents/revisores.md` (pt-BR: ownership, bus interface, proposed method and safeguards; a proposal, not yet a contract).
+
 ## Rules that bind every change
 
 - **Libraries: read the installed docs first.** Next.js: `node_modules/next/dist/docs/` (the block above). ui-sdk: follow the `ui-sdk` skill and read `node_modules/@ui-sdk/react/docs/llms.txt` plus the page of each component you use. vgpu: follow the `vgpu` skill, start with `pnpm exec vgpu docs cat getting-started.md`.
