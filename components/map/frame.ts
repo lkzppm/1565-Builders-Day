@@ -1,8 +1,6 @@
 import type { MapColors } from "./map-style";
 
-/** The layers a person can switch on and off over the map. */
-export const MAP_LAYERS = ["onibus", "metro", "agentes"] as const;
-export type MapLayerId = (typeof MAP_LAYERS)[number];
+export { MAP_LAYERS, type MapLayerId } from "@/lib/traffic/view";
 
 /** What every animated layer is handed on each frame the map draws. */
 export type MapFrame = {

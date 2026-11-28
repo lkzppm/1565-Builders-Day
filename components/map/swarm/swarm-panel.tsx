@@ -239,7 +239,11 @@ function PanelHead({ tick }: { tick: number | null }) {
   );
 }
 
-/** The silhouette of each level's character, in miniature: antenna, cap, visor, crown. */
+/**
+ * The agent character in miniature, the same for every level as on the map: antenna, head with
+ * two eyes (holes, so they show the surface behind; CSS fills them white on the two dark blues),
+ * and the dome. The data-level stays for CSS.
+ */
 function LevelGlyph({ level }: { level: SwarmLevel }) {
   return (
     <svg
@@ -250,36 +254,13 @@ function LevelGlyph({ level }: { level: SwarmLevel }) {
       height="16"
       aria-hidden="true"
     >
-      {level === "veiculo" && (
-        <>
-          <line x1="8" y1="1.5" x2="8" y2="4.5" />
-          <circle cx="8" cy="1.6" r="1.1" data-fill="" />
-          <circle cx="8" cy="9.5" r="4.6" />
-          <rect x="5" y="8" width="6" height="3" rx="1" data-fill="" />
-        </>
-      )}
-      {level === "linha" && (
-        <>
-          <path d="M4 5.5h8l-.6-3.2H4.6Z" data-fill="" />
-          <path d="M3 5.5h10" />
-          <circle cx="8" cy="10" r="4" />
-          <rect x="5.5" y="9" width="5" height="2.4" rx="1" data-fill="" />
-        </>
-      )}
-      {level === "rota" && (
-        <>
-          <path d="M5.5 4.5 4.5 1.5M10.5 4.5l1-3" />
-          <rect x="2.5" y="5" width="11" height="9" rx="3.5" />
-          <rect x="4" y="8" width="8" height="2.6" rx="1.3" data-fill="" />
-        </>
-      )}
-      {level === "regional" && (
-        <>
-          <path d="M3.5 6 3 1.8l2.6 2.4L8 1l2.4 3.2L13 1.8 12.5 6Z" data-fill="" />
-          <rect x="2.5" y="6" width="11" height="8.5" rx="3.5" />
-          <rect x="4.5" y="8.5" width="7" height="2.6" rx="1.2" data-fill="" />
-        </>
-      )}
+      <path
+        data-fill=""
+        fillRule="evenodd"
+        d="M7.1 2.4V1.5a.9.9 0 0 1 1.8 0v.9ZM5.45 2.4h5.1a1.7 1.7 0 0 1 1.7 1.7v2.5a1.7 1.7 0 0 1-1.7 1.7h-5.1a1.7 1.7 0 0 1-1.7-1.7V4.1a1.7 1.7 0 0 1 1.7-1.7ZM5.6 5.35a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0ZM8.8 5.35a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0ZM2.9 15.4h10.2a1.7 1.7 0 0 0 1.7-1.7A6.8 4.8 0 0 0 1.2 13.7a1.7 1.7 0 0 0 1.7 1.7Z"
+      />
+      <circle data-eye="" cx="6.4" cy="5.35" r="0.8" />
+      <circle data-eye="" cx="9.6" cy="5.35" r="0.8" />
     </svg>
   );
 }

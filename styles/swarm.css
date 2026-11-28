@@ -79,6 +79,33 @@
     color: var(--fg-muted);
   }
 
+  /* The same blue as the character on the map, so the list doubles as its legend. */
+  .swarm-glyph[data-level="veiculo"] {
+    color: var(--agent-veiculo);
+  }
+
+  .swarm-glyph[data-level="linha"] {
+    color: var(--agent-linha);
+  }
+
+  .swarm-glyph[data-level="rota"] {
+    color: var(--agent-rota);
+  }
+
+  .swarm-glyph[data-level="regional"] {
+    color: var(--agent-regional);
+  }
+
+  /* The eyes are holes; on the two deepest blues they are filled white, as on the map. */
+  .swarm-glyph [data-eye] {
+    fill: none;
+    stroke: none;
+  }
+
+  .swarm-glyph:is([data-level="rota"], [data-level="regional"]) [data-eye] {
+    fill: var(--paper);
+  }
+
   .swarm-glyph [data-fill] {
     fill: currentColor;
     stroke: none;

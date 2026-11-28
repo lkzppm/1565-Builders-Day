@@ -52,6 +52,10 @@ const PLACES: Place[] = [
   { name: "Vargem Grande", zone: "Zona Oeste", lng: -43.49, lat: -22.98 },
 ];
 
+/** The neighborhoods above, for the citizen search. */
+export const NEIGHBORHOODS: readonly Place[] = PLACES;
+export type { Place };
+
 const COS = Math.cos((22.9 * Math.PI) / 180);
 
 export function nearestPlace(lng: number, lat: number): { name: string; zone: Zone } {

@@ -30,7 +30,8 @@ export type VehicleKind = "bus" | "brt";
 // A vehicle seen from the side, front to the right, standing on y (the road) and centred on x:
 // the hero's city bus (cyan) or articulated BRT (navy), with its dark window band, the light
 // livery stripe, a roof unit and dark wheels. `ghost` draws the dashed outline of a vehicle
-// that should be there and is not.
+// that should be there and is not. The body is a group of its own (.v-body, classes in `body`)
+// so it can squash and pitch on its wheels while the wheels stay on the road.
 export function Vehicle({
   x,
   y,
@@ -38,6 +39,7 @@ export function Vehicle({
   kind = "bus",
   ghost,
   className,
+  body,
   style,
 }: {
   x: number;
@@ -46,6 +48,7 @@ export function Vehicle({
   kind?: VehicleKind;
   ghost?: boolean;
   className?: string;
+  body?: string;
   style?: CSSProperties;
 }) {
   const h = w * (kind === "brt" ? 0.2 : 0.27);
@@ -69,7 +72,7 @@ export function Vehicle({
       </g>
     );
   }
-  const body = kind === "brt" ? "fill-accent" : "fill-accent-2";
+  const paint = kind === "brt" ? "fill-accent" : "fill-accent-2";
   // The BRT is two bodies and an accordion joint; the bus is one body.
   const parts: [number, number][] =
     kind === "brt"
@@ -84,57 +87,59 @@ export function Vehicle({
       : [left + w * 0.2, left + w * 0.8];
   return (
     <g className={className} style={style}>
-      {kind === "brt" ? (
+      <g className={body ? `v-body ${body}` : "v-body"}>
+        {kind === "brt" ? (
+          <rect
+            x={n(left + w * 0.425)}
+            y={n(top + h * 0.1)}
+            width={n(w * 0.05)}
+            height={n(h * 0.8)}
+            className="v-joint"
+          />
+        ) : null}
+        {parts.map(([px0, pw], k) => (
+          <g key={px0}>
+            <rect
+              x={n(px0)}
+              y={n(top)}
+              width={n(pw)}
+              height={n(h)}
+              rx={n(h * 0.18)}
+              className={paint}
+            />
+            <rect
+              x={n(px0 + pw * 0.05)}
+              y={n(top + h * 0.15)}
+              width={n(pw * (k === parts.length - 1 ? 0.945 : 0.9))}
+              height={n(h * 0.36)}
+              rx={n(h * 0.06)}
+              className="v-glass"
+            />
+            <rect
+              x={n(px0 + pw * 0.02)}
+              y={n(top + h * 0.66)}
+              width={n(pw * 0.96)}
+              height={n(Math.max(1, h * 0.07))}
+              className="v-livery"
+            />
+            <rect
+              x={n(px0 + pw * 0.34)}
+              y={n(top - h * 0.1)}
+              width={n(pw * 0.32)}
+              height={n(h * 0.12)}
+              rx={n(h * 0.04)}
+              className="v-roof"
+            />
+          </g>
+        ))}
         <rect
-          x={n(left + w * 0.425)}
-          y={n(top + h * 0.1)}
-          width={n(w * 0.05)}
-          height={n(h * 0.8)}
-          className="v-joint"
+          x={n(left + w - Math.max(1.2, w * 0.018))}
+          y={n(bottom - h * 0.3)}
+          width={n(Math.max(1.2, w * 0.018))}
+          height={n(h * 0.12)}
+          className="v-lamp"
         />
-      ) : null}
-      {parts.map(([px0, pw], k) => (
-        <g key={px0}>
-          <rect
-            x={n(px0)}
-            y={n(top)}
-            width={n(pw)}
-            height={n(h)}
-            rx={n(h * 0.18)}
-            className={body}
-          />
-          <rect
-            x={n(px0 + pw * 0.05)}
-            y={n(top + h * 0.15)}
-            width={n(pw * (k === parts.length - 1 ? 0.945 : 0.9))}
-            height={n(h * 0.36)}
-            rx={n(h * 0.06)}
-            className="v-glass"
-          />
-          <rect
-            x={n(px0 + pw * 0.02)}
-            y={n(top + h * 0.66)}
-            width={n(pw * 0.96)}
-            height={n(Math.max(1, h * 0.07))}
-            className="v-livery"
-          />
-          <rect
-            x={n(px0 + pw * 0.34)}
-            y={n(top - h * 0.1)}
-            width={n(pw * 0.32)}
-            height={n(h * 0.12)}
-            rx={n(h * 0.04)}
-            className="v-roof"
-          />
-        </g>
-      ))}
-      <rect
-        x={n(left + w - Math.max(1.2, w * 0.018))}
-        y={n(bottom - h * 0.3)}
-        width={n(Math.max(1.2, w * 0.018))}
-        height={n(h * 0.12)}
-        className="v-lamp"
-      />
+      </g>
       {wheels.map((cx) => (
         <g key={cx}>
           <circle cx={n(cx)} cy={n(y - r)} r={n(r)} className="v-tire" />

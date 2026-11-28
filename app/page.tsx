@@ -9,12 +9,12 @@ import { Page } from "@/components/ui/page";
 // (components/landing/*-figure.tsx) whose still frame already tells the story.
 export default function HomePage() {
   return (
-    <Page>
+    <Page className="landing-page">
       <section className="hero">
         <HeroBackdrop className="absolute inset-0" />
         <HeroScene className="hero-scene" />
         <div className="hero-scrim" />
-        <div className="page-width relative z-10 flex flex-col items-start gap-7 py-20">
+        <div className="page-width relative z-10 flex flex-col items-start gap-7 pt-24 pb-6 sm:py-20">
           <RioWayTitle />
           <div className="flex flex-col gap-4">
             <p className="hero-tagline enter" style={{ "--i": 11 } as React.CSSProperties}>
@@ -26,11 +26,14 @@ export default function HomePage() {
               passageiro.
             </p>
           </div>
-          <div className="enter flex flex-wrap gap-4" style={{ "--i": 15 } as React.CSSProperties}>
-            <ButtonLink href="/painel" variant="glow" size="lg" arrow>
+          <div
+            className="enter flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:gap-4"
+            style={{ "--i": 15 } as React.CSSProperties}
+          >
+            <ButtonLink href="/painel" variant="glow" size="lg" arrow className="w-full sm:w-auto">
               Abrir o painel do operador
             </ButtonLink>
-            <ButtonLink href="/mapa" variant="secondary" size="lg">
+            <ButtonLink href="/mapa" variant="secondary" size="lg" className="w-full sm:w-auto">
               Acompanhar uma linha
             </ButtonLink>
           </div>

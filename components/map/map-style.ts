@@ -20,12 +20,25 @@ const TOKENS = {
   brt: "var(--accent)",
   accent: "var(--accent)",
   accent2: "var(--accent-2)",
+  agentVeiculo: "var(--agent-veiculo)",
+  agentLinha: "var(--agent-linha)",
+  agentRota: "var(--agent-rota)",
+  agentRegional: "var(--agent-regional)",
   fg: "var(--fg)",
+  fgMuted: "var(--fg-muted)",
+  // The ring around the person's dot: light on both themes, as a location dot is.
+  locationRing: "light-dark(var(--bg), var(--fg))",
   raised: "var(--bg-raised)",
   bg: "var(--bg)",
+  paper: "var(--paper)",
   L1: "var(--metro-1)",
   L2: "var(--metro-2)",
   L4: "var(--metro-4)",
+  regionCentro: "var(--region-centro)",
+  regionZonaSul: "var(--region-zona-sul)",
+  regionZonaNorte: "var(--region-zona-norte)",
+  regionBarra: "var(--region-barra)",
+  regionZonaOeste: "var(--region-zona-oeste)",
 } as const;
 
 export type MapColors = Record<keyof typeof TOKENS, Rgb>;

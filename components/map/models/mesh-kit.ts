@@ -204,6 +204,115 @@ export function sphere(
   return convex(points, faces, placement);
 }
 
+/**
+ * A solid of revolution around the z axis, stretched to an elliptical footprint: domes, capsules,
+ * pills. `profile` lists [scale, z] from the bottom up; each ring is an ellipse of radii
+ * [radii[0] * scale, radii[1] * scale] at height z, and a scale of 0 closes the solid at one point.
+ * An open end gets a flat cap. The profile must outline a convex solid (the scale never dips and
+ * rises again), since the kit winds faces from the solid's center. Its base center stands on `at`.
+ */
+export function lathe(
+  profile: readonly (readonly [number, number])[],
+  {
+    radii = [1, 1],
+    segments = 12,
+    ...placement
+  }: Placement & { radii?: readonly [number, number]; segments?: number } = {},
+): MapMesh {
+  const points: Vec3[] = [];
+  // Ring k's points, one per segment, or a single point where the scale is 0.
+  const rings: number[][] = [];
+  for (const [scale, z] of profile) {
+    if (scale === 0) {
+      rings.push([points.length]);
+      points.push([0, 0, z]);
+      continue;
+    }
+    const ring: number[] = [];
+    for (let i = 0; i < segments; i++) {
+      const angle = (i / segments) * Math.PI * 2;
+      ring.push(points.length);
+      points.push([Math.cos(angle) * radii[0] * scale, Math.sin(angle) * radii[1] * scale, z]);
+    }
+    rings.push(ring);
+  }
+  const faces: number[][] = [];
+  for (let k = 0; k < rings.length - 1; k++) {
+    const [low, high] = [rings[k], rings[k + 1]];
+    for (let i = 0; i < segments; i++) {
+      const j = (i + 1) % segments;
+      if (low.length === 1) faces.push([low[0], high[i], high[j]]);
+      else if (high.length === 1) faces.push([low[i], low[j], high[0]]);
+      else faces.push([low[i], low[j], high[j], high[i]]);
+    }
+  }
+  if (rings[0].length > 1) faces.push(rings[0]);
+  if (rings[rings.length - 1].length > 1) faces.push(rings[rings.length - 1]);
+  return convex(points, faces, placement);
+}
+
+/**
+ * A box of [width (x), length (y), height (z)] with every edge rounded, centered on `at`: the
+ * Minkowski sum of a smaller box and an ellipsoid. `radius` rounds the vertical edges (seen from
+ * above), `radiusZ` the top and bottom ones (seen from the front or side; 0 keeps them square).
+ * `segments` and `rings` are the steps of each rounded corner around and over the top.
+ */
+export function roundedBox(
+  size: Vec3,
+  radius: number,
+  {
+    radiusZ = radius,
+    segments = 2,
+    rings = 2,
+    ...placement
+  }: Placement & { radiusZ?: number; segments?: number; rings?: number } = {},
+): MapMesh {
+  const [hx, hy, hz] = [size[0] / 2 - radius, size[1] / 2 - radius, size[2] / 2 - radiusZ];
+  // Each ring is [reach, z]: how far it stands out from the inner box sideways, and its height.
+  const levels: [number, number][] = [];
+  const steps = radiusZ > 0 ? rings : 0;
+  for (let j = 0; j <= steps; j++) {
+    const polar = steps ? (j / steps) * (Math.PI / 2) : Math.PI / 2;
+    levels.push([Math.sin(polar), hz + Math.cos(polar) * radiusZ]);
+  }
+  for (let j = steps; j >= 0; j--) {
+    const polar = steps ? (j / steps) * (Math.PI / 2) : Math.PI / 2;
+    levels.push([Math.sin(polar), -hz - Math.cos(polar) * radiusZ]);
+  }
+  // Around each ring: an arc per corner, its ends repeated so the flat sides come out as quads.
+  const corners: [number, number][] = [
+    [1, 1],
+    [-1, 1],
+    [-1, -1],
+    [1, -1],
+  ];
+  const around = 4 * (segments + 1);
+  const points: Vec3[] = [];
+  for (const [reach, z] of levels) {
+    corners.forEach(([sx, sy], q) => {
+      for (let i = 0; i <= segments; i++) {
+        const angle = ((q + i / segments) * Math.PI) / 2;
+        points.push([
+          sx * hx + Math.cos(angle) * radius * reach,
+          sy * hy + Math.sin(angle) * radius * reach,
+          z,
+        ]);
+      }
+    });
+  }
+  const faces: number[][] = [];
+  for (let k = 0; k < levels.length - 1; k++) {
+    for (let i = 0; i < around; i++) {
+      const j = (i + 1) % around;
+      const [a, b] = [k * around, (k + 1) * around];
+      faces.push([a + i, a + j, b + j, b + i]);
+    }
+  }
+  const ring = (k: number) => [...Array(around).keys()].map((i) => k * around + i);
+  faces.push(ring(0), ring(levels.length - 1));
+  return convex(points, faces, placement);
+}
+
 export type Transform = {
   /** Applied first. A negative factor mirrors; the faces are re-wound to keep looking outward. */
   scale?: number | Vec3;

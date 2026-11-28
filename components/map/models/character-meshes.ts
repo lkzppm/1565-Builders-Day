@@ -1,173 +1,125 @@
 import type { SwarmLevel } from "@/lib/swarm/types";
-import {
-  bounds,
-  box,
-  cylinder,
-  type MapMesh,
-  merge,
-  sphere,
-  taperedBox,
-  transform,
-  type Vec3,
-} from "./mesh-kit";
+import { bounds, cylinder, lathe, type MapMesh, merge, roundedBox, transform } from "./mesh-kit";
 
-// One small family of robots, one per rank of the agent tree. They share a face (a dark plate
-// with two lit eyes, looking down +Y) so they read as one crew, and each rank adds what tells it
-// apart from far away: one antenna for a vehicle's helper, a cap for a line's conductor, a visor,
-// headset and two antennae for a corridor's coordinator, a crown of antennae for a region's chief.
+// One character for every rank of the agent tree: a short antenna, a rounded head with two round
+// eyes, floating over a wide dome. Rank reads from the size the layer gives each level (and from
+// where it floats), so the silhouette stays the same and the swarm reads as one crew.
 //
-// Shades follow the mesh kit: body 1 takes the instance tint (the agent's state color), the face
-// plate stays dark at 0.15 whatever the tint, the eyes are 1 so they light up on the plate, and
-// trims (feet, cap, ear cups) sit in between. Every detail stands out of the surface under it by
-// at least 2 percent of the height, so no two faces share a plane and nothing flickers.
+// Proportions come from a flat front-view glyph, in units of the model's height: dome 0.45 tall
+// and 0.90 wide with rounded bottom corners, a 0.04 gap, head 0.40 tall and 0.565 wide, antenna
+// 0.11 above the head. Depths (dome 0.6, head 0.4) are chosen so the figure still has a body when
+// the camera looks down at 45 to 60 degrees.
+//
+// Shades follow the mesh kit: the head and antenna are 1 and take the agent's rank color in full,
+// the dome is a step darker so head and body stay two parts when they overlap on screen, and the
+// eyes stay dark at 0.1 whatever the tint. Dark eyes on a tinted head keep the whole figure the
+// rank color, which is what has to read at 10 px; a dark face plate would turn the head black
+// from the front. On the dark blues of the upper ranks dark eyes vanish, so the layer draws
+// characterEyes() over them in white.
 
-const BODY = 1;
-const PLATE = 0.15;
-const EYE = 1;
-const TRIM = 0.4;
+const HEAD = 1;
+const DOME = 0.78;
+const EYE = 0.1;
 
-const mirrored = (at: Vec3): [Vec3, Vec3] => [at, [-at[0], at[1], at[2]]];
+const DOME_HEIGHT = 0.452;
+const DOME_CORNER = 0.113;
+const GAP = 0.04;
+const HEAD_SIZE = [0.565, 0.4, 0.395] as const;
+const HEAD_CORNER = 0.11;
+const ANTENNA_RISE = 0.113;
+const ANTENNA_RADIUS = 0.055;
+const EYE_RADIUS = 0.048;
+const EYE_SPREAD = 0.0925;
 
-/** Two copies of a part, one each side of the YZ plane. */
-const pair = (make: (at: Vec3) => MapMesh, at: Vec3) => merge(...mirrored(at).map(make));
-
-/** The shared face: a dark plate on the front of the head and two lit eyes on the plate. */
-function face(plate: Vec3, plateAt: Vec3, eye: Vec3, eyeSpread: number) {
-  const front = plateAt[1] + plate[1] / 2;
-  return merge(
-    box(plate, { at: plateAt, shade: PLATE }),
-    pair(
-      (at) => box(eye, { at, shade: EYE }),
-      [eyeSpread, front + eye[1] / 2 - 0.01, plateAt[2] + 0.01],
-    ),
-  );
-}
-
-/** A thin mast with a tip, leaning \`lean\` degrees outward, its foot at \`at\`. */
-function antenna(
-  at: Vec3,
-  {
-    length,
-    lean = 0,
-    turn = 0,
-    segments = 6,
-    tip,
-  }: { length: number; lean?: number; turn?: number; segments?: number; tip: MapMesh },
-) {
-  const mast = cylinder(0.014, length, { at: [0, 0, length / 2], segments });
-  const top = transform(tip, { translate: [0, 0, length] });
-  return transform(merge(mast, top), { rotate: [0, lean, turn], translate: at });
-}
-
-/** Scaled and moved so the model is exactly one unit tall and stands on z = 0. */
-function stand(mesh: MapMesh): MapMesh {
-  const { min, max } = bounds(mesh);
-  const scale = 1 / (max[2] - min[2]);
-  return transform(mesh, { scale, translate: [0, 0, -min[2] * scale] });
-}
-
-/** Vehicle helper: small and round, one antenna. */
-function helper(): MapMesh {
-  return merge(
-    pair((at) => box([0.1, 0.14, 0.06], { at, shade: TRIM }), [0.08, 0.02, 0.03]),
-    sphere([0.2, 0.17, 0.2], { at: [0, 0, 0.26], shade: BODY }),
-    pair(
-      (at) => sphere([0.05, 0.05, 0.09], { at, segments: 6, rings: 4, shade: BODY }),
-      [0.21, 0, 0.27],
-    ),
-    sphere(0.2, { at: [0, 0, 0.64], shade: BODY }),
-    face([0.26, 0.08, 0.16], [0, 0.185, 0.65], [0.05, 0.04, 0.06], 0.06),
-    antenna([0, 0, 0.82], {
-      length: 0.1,
-      tip: sphere(0.045, { at: [0, 0, 0.035], segments: 6, rings: 4, shade: BODY }),
-    }),
-  );
-}
-
-/** Line conductor: taller and slimmer, a peaked cap with a lit badge. */
-function conductor(): MapMesh {
-  return merge(
-    pair((at) => box([0.09, 0.14, 0.05], { at, shade: TRIM }), [0.07, 0.02, 0.025]),
-    pair((at) => box([0.07, 0.07, 0.2], { at, shade: BODY }), [0.07, 0, 0.15]),
-    taperedBox([0.3, 0.2], [0.24, 0.16], 0.3, { at: [0, 0, 0.22], shade: BODY }),
-    pair((at) => box([0.06, 0.07, 0.24], { at, shade: BODY }), [0.18, 0, 0.38]),
-    sphere(0.15, { at: [0, 0, 0.66], shade: BODY }),
-    face([0.2, 0.07, 0.12], [0, 0.14, 0.64], [0.04, 0.04, 0.05], 0.045),
-    cylinder(0.16, 0.1, { at: [0, 0, 0.82], radiusEnd: 0.17, segments: 10, shade: TRIM }),
-    box([0.26, 0.14, 0.025], { at: [0, 0.13, 0.76], shade: TRIM }),
-    box([0.06, 0.04, 0.045], { at: [0, 0.17, 0.83], shade: EYE }),
-  );
-}
-
-/** Corridor coordinator: broad shoulders, a visor, a headset and two antennae. */
-function coordinator(): MapMesh {
-  const tip = sphere(0.04, { at: [0, 0, 0.03], segments: 6, rings: 4, shade: BODY });
-  return merge(
-    pair((at) => box([0.12, 0.16, 0.06], { at, shade: TRIM }), [0.12, 0.02, 0.03]),
-    pair((at) => box([0.1, 0.1, 0.14], { at, shade: BODY }), [0.12, 0, 0.12]),
-    taperedBox([0.44, 0.26], [0.56, 0.28], 0.32, { at: [0, 0, 0.17], shade: BODY }),
-    pair((at) => box([0.09, 0.1, 0.26], { at, shade: BODY }), [0.32, 0, 0.34]),
-    sphere([0.2, 0.17, 0.15], { at: [0, 0, 0.64], shade: BODY }),
-    face([0.32, 0.08, 0.1], [0, 0.155, 0.655], [0.06, 0.04, 0.04], 0.07),
-    pair(
-      (at) => cylinder(0.06, 0.06, { at, axis: "x", segments: 8, shade: TRIM }),
-      [0.215, 0, 0.64],
-    ),
-    box([0.02, 0.12, 0.02], { at: [0.215, 0.09, 0.59], shade: TRIM }),
-    antenna([0.08, 0, 0.74], { length: 0.16, lean: 18, tip }),
-    antenna([-0.08, 0, 0.74], { length: 0.16, lean: -18, tip }),
-  );
-}
-
-/** Regional chief: the biggest presence, a lit chest panel and a crown of antennae. */
-function chief(): MapMesh {
-  const jewel = sphere(0.035, { at: [0, 0, 0.02], segments: 4, rings: 2, shade: EYE });
-  const crown: MapMesh[] = [];
-  for (let i = 0; i < 5; i++) {
-    // Five masts around the top of the head, the middle one straight ahead of the face.
-    const angle = (90 + (i - 2) * 50) * (Math.PI / 180);
-    const at: Vec3 = [Math.cos(angle) * 0.1, Math.sin(angle) * 0.09, 0.8];
-    crown.push(
-      antenna(at, {
-        length: 0.12,
-        lean: 22,
-        turn: (angle * 180) / Math.PI,
-        segments: 4,
-        tip: jewel,
-      }),
-    );
+/** The dome: flat base, rounded bottom corners, then a half ellipse up to the crown. */
+function dome(): MapMesh {
+  const radius = 0.45;
+  const base = 1 - DOME_CORNER / radius;
+  const profile: [number, number][] = [
+    [base, 0],
+    [base + (1 - base) * Math.SQRT1_2, DOME_CORNER * (1 - Math.SQRT1_2)],
+    [1, DOME_CORNER],
+  ];
+  const rise = DOME_HEIGHT - DOME_CORNER;
+  for (const degrees of [30, 55, 75]) {
+    const angle = (degrees * Math.PI) / 180;
+    profile.push([Math.cos(angle), DOME_CORNER + Math.sin(angle) * rise]);
   }
-  return merge(
-    pair((at) => box([0.14, 0.18, 0.07], { at, shade: TRIM }), [0.13, 0.02, 0.035]),
-    sphere([0.3, 0.25, 0.27], { at: [0, 0, 0.33], shade: BODY }),
-    box([0.2, 0.08, 0.1], { at: [0, 0.24, 0.36], shade: PLATE }),
-    box([0.08, 0.04, 0.04], { at: [0, 0.29, 0.36], shade: EYE }),
-    pair((at) => box([0.08, 0.1, 0.22], { at, shade: BODY }), [0.32, 0, 0.33]),
-    sphere([0.2, 0.18, 0.15], { at: [0, 0, 0.7], shade: BODY }),
-    face([0.28, 0.08, 0.12], [0, 0.165, 0.7], [0.05, 0.04, 0.05], 0.065),
-    cylinder(0.14, 0.04, { at: [0, 0, 0.82], segments: 10, shade: TRIM }),
-    ...crown,
+  profile.push([0, DOME_HEIGHT]);
+  return lathe(profile, { radii: [radius, 0.3], segments: 14, shade: DOME });
+}
+
+/** A capsule standing on the head, its foot sunk into it, its top fully round. */
+function antenna(top: number): MapMesh {
+  const r = ANTENNA_RADIUS;
+  const shoulder = top + ANTENNA_RISE - r;
+  return lathe(
+    [
+      [1, top - 0.04],
+      [1, shoulder],
+      [Math.SQRT1_2, shoulder + r * Math.SQRT1_2],
+      [0, top + ANTENNA_RISE],
+    ],
+    { radii: [r, r], segments: 8, shade: HEAD },
   );
 }
 
-const BUILD: Record<SwarmLevel, () => MapMesh> = {
-  veiculo: helper,
-  linha: conductor,
-  rota: coordinator,
-  regional: chief,
-};
+const HEAD_CENTER = DOME_HEIGHT + GAP + HEAD_SIZE[2] / 2;
+
+/** The two eyes on the face. They stand a little out of it, so no two faces share a plane. */
+function eyes(shade: number, radius = EYE_RADIUS, length = 0.03): MapMesh {
+  const eye = (x: number) =>
+    cylinder(radius, length, {
+      axis: "y",
+      segments: 8,
+      at: [x, HEAD_SIZE[1] / 2, HEAD_CENTER],
+      shade,
+    });
+  return merge(eye(EYE_SPREAD), eye(-EYE_SPREAD));
+}
+
+function character(): MapMesh {
+  return merge(
+    dome(),
+    roundedBox(HEAD_SIZE, HEAD_CORNER, { at: [0, 0, HEAD_CENTER], shade: HEAD }),
+    eyes(EYE),
+    antenna(HEAD_CENTER + HEAD_SIZE[2] / 2),
+  );
+}
+
+/** The scale and lift that make the character exactly one unit tall, standing on z = 0. */
+function standing(): { scale: number; translate: [number, number, number] } {
+  const { min, max } = bounds(character());
+  const scale = 1 / (max[2] - min[2]);
+  return { scale, translate: [0, 0, -min[2] * scale] };
+}
+
+function stand(mesh: MapMesh): MapMesh {
+  return transform(mesh, standing());
+}
 
 const cache = new Map<SwarmLevel, MapMesh>();
 
 /**
  * The character that stands for an agent of this level, in mesh-kit model space: one unit tall,
- * feet on z = 0, looking down +Y. The layer scales it.
+ * feet on z = 0, looking down +Y. Every level shares the shape; the layer scales it by rank.
  */
 export function characterMesh(level: SwarmLevel): MapMesh {
   let mesh = cache.get(level);
   if (!mesh) {
-    mesh = stand(BUILD[level]());
+    mesh = stand(character());
     cache.set(level, mesh);
   }
   return mesh;
+}
+
+let eyesCache: MapMesh | null = null;
+
+/**
+ * The character's eyes alone, placed as on characterMesh() and a touch larger, so a layer drawn
+ * with the same pose covers the dark eyes. Shade 1: they take the layer's color in full.
+ */
+export function characterEyes(): MapMesh {
+  eyesCache ??= stand(eyes(1, EYE_RADIUS * 1.1, 0.05));
+  return eyesCache;
 }

@@ -2,7 +2,9 @@
  * The landing's explainer (components/landing/explainer.tsx and its figures). Tokens only.
  *
  * Figures are server-rendered SVG whose markup is the still frame, drawn to be the informative
- * one. Motion is CSS, of transform and opacity only, in two kinds:
+ * one. Motion is CSS, of the individual transform properties (translate, scale, rotate, which
+ * compose, so a vehicle can travel on one group and squash on its body group) and opacity only,
+ * in two kinds:
  * - entrances, class "en" plus "en-<name>", with their delay in --d: they play once, when the
  *   figure's Stage (components/landing/stage.tsx) gets data-run, and only if it was armed (below
  *   the fold at mount), so nothing visible ever blinks out;
@@ -276,32 +278,101 @@
 
   /* Motion ------------------------------------------------------------------------------- */
 
+  /* The figures' physical curves, next to the UI curves of tokens.css. */
+  :root {
+    /* Sine in-out: one swing between two extremes; a run of them reads as a damped wobble. */
+    --ease-swing: cubic-bezier(0.37, 0, 0.63, 1);
+    /* Quadratic in: constant acceleration from rest (pulling away, a fall). */
+    --ease-launch: cubic-bezier(0.33, 0, 0.67, 0.33);
+    /* Quadratic out: constant deceleration to a stop (braking). */
+    --ease-brake: cubic-bezier(0.33, 0.67, 0.67, 1);
+    /* A damped spring (damping ratio 0.6): one overshoot of about 9%, settled at the end. */
+    --ease-spring: linear(
+      0,
+      0.032 2.5%,
+      0.114 5%,
+      0.227 7.5%,
+      0.355 10%,
+      0.488 12.5%,
+      0.615 15%,
+      0.731 17.5%,
+      0.831 20%,
+      0.914 22.5%,
+      0.98 25%,
+      1.028 27.5%,
+      1.062 30%,
+      1.083 32.5%,
+      1.093 35%,
+      1.095 37.5%,
+      1.09 40%,
+      1.07 45%,
+      1.045 50%,
+      1.023 55%,
+      1.006 60%,
+      0.996 65%,
+      0.992 70%,
+      0.991 75%,
+      0.993 80%,
+      0.996 87.5%,
+      1
+    );
+  }
+
   @media (prefers-reduced-motion: no-preference) {
-    /* Pieces that scale or turn do it about their own box. */
+    /* Pieces that scale or turn do it about their own box: what stands on something (a node on
+     * its row, a vehicle or its body on the road, the board on its pole, a flag, a hand on its
+     * clock) about the point where it touches, the rest about its centre. A message's squash
+     * keeps the SVG default, its own origin, which is the glyph's centre; a GPS fix gets the
+     * centre of its ring inline. */
     .fig-stage
       :is(
         .en-pop,
         .en-grow,
         .en-grow-x,
-        .en-grow-y,
+        .en-pole,
         .en-drop,
+        .en-stamp,
         .lp-bump,
         .lp-halo,
         .lp-flag,
+        .lp-mark,
         .lp-detour-tilt,
-        .lp-clock
+        .lp-clock,
+        .lp-bus-hop,
+        .lp-bus-take,
+        .lp-board,
+        .lp-snap,
+        .lp-alert-flag,
+        .lp-perk,
+        .v-body
       ) {
       transform-box: fill-box;
       transform-origin: center;
     }
+    .fig-stage
+      :is(
+        .en-pop,
+        .en-pole,
+        .en-drop,
+        .lp-flag,
+        .lp-detour-tilt,
+        .lp-clock,
+        .lp-bus-hop,
+        .lp-bus-take,
+        .lp-board,
+        .lp-perk,
+        .v-body
+      ) {
+      transform-origin: center bottom;
+    }
     .fig-stage .en-grow-x {
       transform-origin: left center;
     }
-    .fig-stage .en-grow-y {
-      transform-origin: center bottom;
+    .fig-stage :is(.lp-fix, .lp-hop, .lp-hop-squash, .lp-travel) {
+      transform-box: view-box;
     }
-    .fig-stage .lp-clock {
-      transform-origin: center bottom;
+    .fig-stage :is(.lp-hop, .lp-hop-squash, .lp-travel) {
+      transform-origin: 0 0;
     }
 
     .fig-stage[data-armed]:not([data-run]) :is(.en, .lp) {
@@ -319,10 +390,14 @@
     .fig-stage[data-armed][data-run] .en-rise {
       animation-name: en-rise;
     }
+    .fig-stage[data-armed][data-run] .en-lift {
+      animation-name: en-lift;
+      animation-duration: var(--en-dur, 0.75s);
+      animation-timing-function: var(--ease-spring);
+    }
     .fig-stage[data-armed][data-run] .en-pop {
       animation-name: en-pop;
-      animation-duration: var(--en-dur, 0.55s);
-      animation-timing-function: var(--ease-back);
+      animation-duration: var(--en-dur, 0.62s);
     }
     .fig-stage[data-armed][data-run] .en-grow {
       animation-name: en-grow;
@@ -330,12 +405,17 @@
     .fig-stage[data-armed][data-run] .en-grow-x {
       animation-name: en-grow-x;
     }
-    .fig-stage[data-armed][data-run] .en-grow-y {
-      animation-name: en-grow-y;
+    .fig-stage[data-armed][data-run] .en-pole {
+      animation-name: en-pole;
+      animation-duration: 0.9s;
     }
     .fig-stage[data-armed][data-run] .en-drop {
       animation-name: en-drop;
-      animation-timing-function: var(--ease-back);
+      animation-duration: 0.8s;
+    }
+    .fig-stage[data-armed][data-run] .en-stamp {
+      animation-name: en-stamp;
+      animation-duration: 0.5s;
     }
 
     .fig-stage[data-run] .lp {
@@ -349,6 +429,30 @@
     .fig-stage[data-run][data-live] .lp {
       animation-play-state: running;
     }
+    /* Bodies, wobbles and settles swing between their poses. */
+    .fig-stage[data-run]
+      :is(
+        .lp-travel,
+        .lp-hop-squash,
+        .lp-bump,
+        .lp-bus-hop,
+        .lp-bus-take,
+        .lp-board,
+        .lp-eta-body,
+        .lp-lag-body,
+        .lp-detour-body,
+        .lp-convoy-front,
+        .lp-convoy-rear-body,
+        .lp-arrive-body,
+        .lp-alert-flag,
+        .lp-perk
+      ) {
+      animation-timing-function: var(--ease-swing);
+    }
+    /* Constant motion: a conveyor, an even cruise. */
+    .fig-stage[data-run] :is(.lp-gap, .lp-convoy, .lp-detour-x) {
+      animation-timing-function: linear;
+    }
 
     .fig-stage[data-run] .lp-travel {
       animation-name: lp-travel;
@@ -356,12 +460,21 @@
     .fig-stage[data-run] .lp-hop {
       animation-name: lp-hop;
     }
+    .fig-stage[data-run] .lp-hop-squash {
+      animation-name: lp-hop-squash;
+    }
     .fig-stage[data-run] .lp-bump {
       animation-name: lp-bump;
     }
     .fig-stage[data-run] .lp-halo {
       animation-name: lp-halo;
       animation-timing-function: var(--ease-out);
+    }
+    .fig-stage[data-run] .lp-bus-hop {
+      animation-name: lp-bus-hop;
+    }
+    .fig-stage[data-run] .lp-bus-take {
+      animation-name: lp-bus-take;
     }
     .fig-stage[data-run] .lp-fix {
       animation-name: lp-fix;
@@ -371,6 +484,12 @@
     }
     .fig-stage[data-run] .lp-eta-bus {
       animation-name: lp-eta-bus;
+    }
+    .fig-stage[data-run] .lp-eta-body {
+      animation-name: lp-eta-body;
+    }
+    .fig-stage[data-run] .lp-board {
+      animation-name: lp-board;
     }
     .fig-stage[data-run] .lp-eta-t0 {
       animation-name: lp-eta-t0;
@@ -399,12 +518,14 @@
     .fig-stage[data-run] .lp-lag-real {
       animation-name: lp-lag-real;
     }
+    .fig-stage[data-run] .lp-lag-body {
+      animation-name: lp-lag-body;
+    }
     .fig-stage[data-run] .lp-blink {
       animation-name: lp-blink;
     }
     .fig-stage[data-run] .lp-clock {
       animation-name: lp-clock;
-      animation-timing-function: steps(12, end);
     }
     .fig-stage[data-run] .lp-detour-x {
       animation-name: lp-detour-x;
@@ -415,8 +536,20 @@
     .fig-stage[data-run] .lp-detour-tilt {
       animation-name: lp-detour-tilt;
     }
+    .fig-stage[data-run] .lp-detour-body {
+      animation-name: lp-detour-body;
+    }
     .fig-stage[data-run] .lp-convoy {
       animation-name: lp-convoy;
+    }
+    .fig-stage[data-run] .lp-convoy-rear {
+      animation-name: lp-convoy-rear;
+    }
+    .fig-stage[data-run] .lp-convoy-rear-body {
+      animation-name: lp-convoy-rear-body;
+    }
+    .fig-stage[data-run] .lp-convoy-front {
+      animation-name: lp-convoy-front;
     }
     .fig-stage[data-run] .lp-gap {
       animation-name: lp-gap;
@@ -424,8 +557,17 @@
     .fig-stage[data-run] .lp-alert {
       animation-name: lp-alert;
     }
+    .fig-stage[data-run] .lp-alert-flag {
+      animation-name: lp-alert-flag;
+    }
     .fig-stage[data-run] .lp-arrive {
       animation-name: lp-arrive;
+    }
+    .fig-stage[data-run] .lp-arrive-body {
+      animation-name: lp-arrive-body;
+    }
+    .fig-stage[data-run] .lp-perk {
+      animation-name: lp-perk;
     }
   }
 }
@@ -441,111 +583,250 @@
 @keyframes en-rise {
   from {
     opacity: 0;
-    transform: translateY(var(--en-y, 16px));
+    translate: 0 var(--en-y, 16px);
   }
 }
 
-@keyframes en-pop {
+/* A card rising into place and settling on a spring (timing: --ease-spring). */
+@keyframes en-lift {
   from {
     opacity: 0;
-    transform: scale(0.6);
+    translate: 0 var(--en-y, 18px);
   }
-  35% {
+}
+
+/* A piece landing on its row: it falls a little, stretched, squashes where it touches down
+ * (origin: its bottom), rebounds and settles. Volume is kept: scale x times y stays near 1. */
+@keyframes en-pop {
+  0% {
+    opacity: 0;
+    translate: 0 var(--en-drop, -10px);
+    scale: 0.84 1.14;
+    animation-timing-function: var(--ease-launch);
+  }
+  14% {
     opacity: 1;
   }
-  to {
+  32% {
+    translate: 0 0;
+    scale: 0.9 1.1;
+    animation-timing-function: var(--ease-out);
+  }
+  46% {
+    scale: 1.13 0.88;
+    animation-timing-function: var(--ease-swing);
+  }
+  64% {
+    scale: 0.96 1.04;
+  }
+  82% {
+    scale: 1.015 0.985;
+  }
+  100% {
     opacity: 1;
-    transform: scale(1);
+    translate: 0 0;
+    scale: 1;
   }
 }
 
 @keyframes en-grow {
   from {
-    transform: scale(0);
+    scale: 0;
   }
 }
 
 @keyframes en-grow-x {
   from {
-    transform: scaleX(0);
+    scale: 0 1;
   }
 }
 
-@keyframes en-grow-y {
-  from {
-    transform: scaleY(0);
+/* The pole rises, then gives under the board as it lands (en-drop, 0.18 s later). */
+@keyframes en-pole {
+  0% {
+    scale: 1 0;
+    animation-timing-function: var(--ease-out);
+  }
+  40%,
+  52% {
+    scale: 1 1;
+    animation-timing-function: var(--ease-swing);
+  }
+  63% {
+    scale: 1 0.97;
+  }
+  77% {
+    scale: 1 1.01;
+  }
+  100% {
+    scale: 1 1;
   }
 }
 
+/* The board falls onto its pole, squashes on it (origin: its bottom), sinks with the pole,
+ * rebounds and settles. */
 @keyframes en-drop {
-  from {
+  0% {
     opacity: 0;
-    transform: translateY(-18px) scale(0.94);
+    translate: 0 -28px;
+    scale: 0.95 1.06;
+    animation-timing-function: var(--ease-launch);
   }
-  40% {
+  14% {
     opacity: 1;
   }
-  to {
+  36% {
+    translate: 0 0;
+    scale: 0.97 1.04;
+    animation-timing-function: var(--ease-out);
+  }
+  48% {
+    translate: 0 2px;
+    scale: 1.06 0.94;
+    animation-timing-function: var(--ease-swing);
+  }
+  64% {
+    translate: 0 -2px;
+    scale: 0.98 1.02;
+  }
+  80% {
+    translate: 0 0;
+    scale: 1.01 0.99;
+  }
+  100% {
     opacity: 1;
-    transform: none;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+/* A rubber stamp: it comes down large, hits, and bounces back to size. */
+@keyframes en-stamp {
+  0% {
+    opacity: 0;
+    scale: 1.6;
+    animation-timing-function: var(--ease-launch);
+  }
+  30% {
+    opacity: 1;
+    scale: 0.86;
+    animation-timing-function: var(--ease-swing);
+  }
+  55% {
+    scale: 1.06;
+  }
+  78% {
+    scale: 0.98;
+  }
+  100% {
+    opacity: 1;
+    scale: 1;
   }
 }
 
 /* Swarm ------------------------------------------------------------------------------------ */
 
-/* A faint report riding an edge: it appears at the child, rises, and fades at the parent. */
+/* A faint report riding an edge: it grows out of the child, rises, and shrinks into the parent. */
 @keyframes lp-travel {
   0% {
     opacity: 0;
-    transform: translate(var(--lp-x0), var(--lp-y0));
+    translate: var(--lp-x0) var(--lp-y0);
+    scale: 0.5;
   }
   12% {
     opacity: 1;
+    scale: 1;
+  }
+  50% {
+    scale: 1;
   }
   58% {
     opacity: 1;
-    transform: translate(var(--lp-x1), var(--lp-y1));
+    translate: var(--lp-x1) var(--lp-y1);
+    scale: 0.8;
   }
-  68%,
+  66%,
   100% {
     opacity: 0;
-    transform: translate(var(--lp-x1), var(--lp-y1));
+    translate: var(--lp-x1) var(--lp-y1);
+    scale: 0.3;
   }
 }
 
-/* One hop of the relay (period 9 s): 0.6 s along one edge, then gone until the next round. */
+/* One hop of the relay (period 9 s): 0.6 s along one edge, then gone until the next round. It
+ * lands on a level surface (the bottom of a node, the top of a bus), so its impact squash is in
+ * screen axes: flat and wide. */
 @keyframes lp-hop {
   0% {
     opacity: 0;
-    transform: translate(var(--lp-x0), var(--lp-y0));
+    translate: var(--lp-x0) var(--lp-y0);
+    scale: 1;
   }
-  1.2% {
+  1% {
     opacity: 1;
+  }
+  5.7% {
+    scale: 1;
+    animation-timing-function: var(--ease-out);
   }
   6.7% {
     opacity: 1;
-    transform: translate(var(--lp-x1), var(--lp-y1));
+    translate: var(--lp-x1) var(--lp-y1);
+    scale: 1.4 0.68;
+    animation-timing-function: var(--ease-swing);
   }
-  8.5%,
+  7.8%,
   100% {
     opacity: 0;
-    transform: translate(var(--lp-x1), var(--lp-y1));
+    translate: var(--lp-x1) var(--lp-y1);
+    scale: 1.15 0.88;
   }
 }
 
-/* An agent receiving a message. */
-@keyframes lp-bump {
+/* The same hop's shape in flight, on a group turned to the edge (x is the direction of travel):
+ * it pops out of the sender and stretches as it speeds through the middle of the edge (lp-hop's
+ * in-out curve), back to round as it slows into the agent it reaches. */
+@keyframes lp-hop-squash {
   0% {
-    transform: scale(1);
+    scale: 0.5;
     animation-timing-function: var(--ease-out);
   }
-  2.2% {
-    transform: scale(1.09);
-    animation-timing-function: var(--ease-in-out);
+  1% {
+    scale: 1.12 0.9;
   }
-  9%,
+  2.1% {
+    scale: 1;
+  }
+  3.35% {
+    scale: 1.45 0.72;
+  }
+  5.7%,
   100% {
-    transform: scale(1);
+    scale: 1;
+  }
+}
+
+/* An agent taking a message: it squashes and wobbles like jelly, a few swings, settling. */
+@keyframes lp-bump {
+  0% {
+    scale: 1;
+    animation-timing-function: var(--ease-out);
+  }
+  1.4% {
+    scale: 1.08 0.93;
+  }
+  3.2% {
+    scale: 0.96 1.05;
+  }
+  5% {
+    scale: 1.025 0.98;
+  }
+  6.8% {
+    scale: 0.99 1.01;
+  }
+  8.5%,
+  100% {
+    scale: 1;
   }
 }
 
@@ -553,48 +834,154 @@
 @keyframes lp-halo {
   0% {
     opacity: 0;
-    transform: scale(0.7);
+    scale: 0.7;
   }
   3% {
     opacity: 0.9;
-    transform: scale(1);
+    scale: 1;
   }
-  13%,
+  13% {
+    opacity: 0;
+    scale: 1.3;
+  }
+  14%,
   100% {
     opacity: 0;
-    transform: scale(1.3);
+    scale: 0.7;
+  }
+}
+
+/* The bus that sees the problem hops, like the hero's pin: it crouches, springs up stretched,
+ * falls stretched, lands squashed on the road (origin: its wheels) and settles. */
+@keyframes lp-bus-hop {
+  0% {
+    translate: 0 0;
+    scale: 1;
+    animation-timing-function: var(--ease-out);
+  }
+  1.3% {
+    translate: 0 0;
+    scale: 1.12 0.87;
+    animation-timing-function: var(--ease-out);
+  }
+  2.4% {
+    scale: 0.9 1.12;
+  }
+  4.2% {
+    translate: 0 -9px;
+    scale: 1;
+    animation-timing-function: var(--ease-launch);
+  }
+  5.6% {
+    scale: 0.93 1.08;
+  }
+  6.1% {
+    translate: 0 0;
+    scale: 0.93 1.08;
+    animation-timing-function: var(--ease-out);
+  }
+  7% {
+    scale: 1.14 0.86;
+  }
+  8.2% {
+    scale: 0.97 1.03;
+  }
+  9.4% {
+    scale: 1.01 0.99;
+  }
+  10.6%,
+  100% {
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+/* The bus that gets the answer gives under it as it lands, and springs back. */
+@keyframes lp-bus-take {
+  0% {
+    scale: 1;
+    animation-timing-function: var(--ease-out);
+  }
+  1.2% {
+    scale: 1.12 0.87;
+  }
+  2.6% {
+    scale: 0.95 1.05;
+  }
+  4% {
+    scale: 1.02 0.98;
+  }
+  5.4%,
+  100% {
+    scale: 1;
   }
 }
 
 /* ETA -------------------------------------------------------------------------------------- */
 
-/* A GPS fix: the noisy ring shows, then fades. */
+/* A GPS fix: the noisy ring pops up about its centre, holds, then fades. */
 @keyframes lp-fix {
   0% {
     opacity: 0;
+    scale: 0.5;
+    animation-timing-function: var(--ease-out);
   }
-  3%,
+  2.5% {
+    opacity: 1;
+    scale: 1.15;
+    animation-timing-function: var(--ease-swing);
+  }
+  4.5% {
+    scale: 0.95;
+  }
+  6.5% {
+    scale: 1;
+  }
   20% {
     opacity: 1;
   }
   30%,
   100% {
     opacity: 0;
+    scale: 1;
   }
 }
 
-/* The same fix dropping from where the GPS put it onto the route shape. */
+/* The same fix falling from where the GPS put it onto the route shape: it stretches as it falls,
+ * squashes flat on the line, and settles. */
 @keyframes lp-snap {
   0% {
     opacity: 0;
-    transform: translateY(var(--lp-dy));
+    translate: 0 var(--lp-dy);
+    scale: 0.4;
+    animation-timing-function: var(--ease-out);
   }
-  3% {
+  2.5% {
     opacity: 1;
-    transform: translateY(var(--lp-dy));
+    scale: 1;
   }
-  9% {
-    transform: translateY(0);
+  4.5% {
+    translate: 0 var(--lp-dy);
+    scale: 1;
+    animation-timing-function: var(--ease-launch);
+  }
+  7% {
+    translate: 0 0;
+    scale: 0.78 1.28;
+    animation-timing-function: var(--ease-out);
+  }
+  8.4% {
+    scale: 1.38 0.68;
+    animation-timing-function: var(--ease-swing);
+  }
+  10.2% {
+    scale: 0.9 1.1;
+  }
+  12% {
+    scale: 1.03 0.97;
+  }
+  13.8% {
+    scale: 1;
   }
   26% {
     opacity: 1;
@@ -602,202 +989,530 @@
   36%,
   100% {
     opacity: 0;
-    transform: translateY(0);
+    translate: 0 0;
+    scale: 1;
   }
 }
 
-/* The bus, drawn at x 430: in from beyond the panel's edge, dwelling at the stops at 220 and 370, arriving at
- * the next stop (520) at 74% and leaving off-screen. Legs match LEGS in eta-figure.tsx. */
+/* The bus, drawn at x 430: in from beyond the panel's edge, dwelling at the stops at 220 and 370,
+ * arriving at the next stop (520) at 74% and leaving off-screen. These are TRACK in
+ * eta-figure.tsx: cruise (linear), brake (quadratic out), launch (quadratic in). */
 @keyframes lp-eta-bus {
   0% {
-    transform: translateX(-560px);
+    translate: -560px 0;
+    animation-timing-function: linear;
+  }
+  11% {
+    translate: -310px 0;
+    animation-timing-function: var(--ease-brake);
   }
   18%,
   26% {
-    transform: translateX(-230px);
+    translate: -230px 0;
+    animation-timing-function: var(--ease-launch);
+  }
+  30% {
+    translate: -204px 0;
+    animation-timing-function: linear;
+  }
+  37% {
+    translate: -113px 0;
+    animation-timing-function: var(--ease-brake);
   }
   42%,
   50% {
-    transform: translateX(-80px);
+    translate: -80px 0;
+    animation-timing-function: var(--ease-launch);
+  }
+  55% {
+    translate: -59px 0;
+    animation-timing-function: linear;
+  }
+  67% {
+    translate: 41px 0;
+    animation-timing-function: var(--ease-brake);
   }
   74%,
   88% {
-    transform: translateX(70px);
+    translate: 70px 0;
+    animation-timing-function: var(--ease-launch);
   }
   100% {
-    transform: translateX(330px);
+    translate: 330px 0;
   }
 }
 
-/* The board's countdown: each reading rises in, holds, and leaves upward. */
+/* The bus body on its wheels, keyed to lp-eta-bus (origin: the bottom of the body). Cruising it
+ * runs slightly long; braking it dives, and at the stop it bunches forward (front anchored),
+ * rocks back and settles; before pulling away it gathers back (rear anchored), then squats and
+ * stretches out as it launches. */
+@keyframes lp-eta-body {
+  0%,
+  11% {
+    scale: 1.03 0.97;
+    rotate: -0.5deg;
+    translate: 0 0;
+  }
+  14.5% {
+    scale: 1 1;
+    rotate: 1.5deg;
+    translate: 0 0;
+  }
+  18% {
+    scale: 0.94 1.06;
+    rotate: 2.5deg;
+    translate: 3% 0;
+    animation-timing-function: var(--ease-out);
+  }
+  20.5% {
+    scale: 1.03 0.97;
+    rotate: -1deg;
+    translate: -1.5% 0;
+  }
+  22.5% {
+    scale: 0.99 1.01;
+    rotate: 0.4deg;
+    translate: 0.5% 0;
+  }
+  24%,
+  24.6% {
+    scale: 1;
+    rotate: 0deg;
+    translate: 0 0;
+    animation-timing-function: var(--ease-out);
+  }
+  25.9% {
+    scale: 0.95 1.05;
+    rotate: 1deg;
+    translate: -2.5% 0;
+    animation-timing-function: var(--ease-out);
+  }
+  28.2% {
+    scale: 1.07 0.93;
+    rotate: -2deg;
+    translate: 3.5% 0;
+  }
+  30.5%,
+  37% {
+    scale: 1.03 0.97;
+    rotate: -0.5deg;
+    translate: 0 0;
+  }
+  39.5% {
+    scale: 1 1;
+    rotate: 1.5deg;
+    translate: 0 0;
+  }
+  42% {
+    scale: 0.94 1.06;
+    rotate: 2.5deg;
+    translate: 3% 0;
+    animation-timing-function: var(--ease-out);
+  }
+  44.5% {
+    scale: 1.03 0.97;
+    rotate: -1deg;
+    translate: -1.5% 0;
+  }
+  46.5% {
+    scale: 0.99 1.01;
+    rotate: 0.4deg;
+    translate: 0.5% 0;
+  }
+  48%,
+  48.6% {
+    scale: 1;
+    rotate: 0deg;
+    translate: 0 0;
+    animation-timing-function: var(--ease-out);
+  }
+  49.9% {
+    scale: 0.95 1.05;
+    rotate: 1deg;
+    translate: -2.5% 0;
+    animation-timing-function: var(--ease-out);
+  }
+  52.2% {
+    scale: 1.07 0.93;
+    rotate: -2deg;
+    translate: 3.5% 0;
+  }
+  55.5%,
+  67% {
+    scale: 1.03 0.97;
+    rotate: -0.5deg;
+    translate: 0 0;
+  }
+  70.5% {
+    scale: 1 1;
+    rotate: 1.5deg;
+    translate: 0 0;
+  }
+  74% {
+    scale: 0.94 1.06;
+    rotate: 2.5deg;
+    translate: 3% 0;
+    animation-timing-function: var(--ease-out);
+  }
+  76.5% {
+    scale: 1.03 0.97;
+    rotate: -1deg;
+    translate: -1.5% 0;
+  }
+  78.5% {
+    scale: 0.99 1.01;
+    rotate: 0.4deg;
+    translate: 0.5% 0;
+  }
+  80%,
+  86.6% {
+    scale: 1;
+    rotate: 0deg;
+    translate: 0 0;
+    animation-timing-function: var(--ease-out);
+  }
+  87.9% {
+    scale: 0.95 1.05;
+    rotate: 1deg;
+    translate: -2.5% 0;
+    animation-timing-function: var(--ease-out);
+  }
+  90.5% {
+    scale: 1.07 0.93;
+    rotate: -2deg;
+    translate: 3.5% 0;
+  }
+  100% {
+    scale: 1.03 0.97;
+    rotate: -0.5deg;
+    translate: 0 0;
+  }
+}
+
+/* The board gives a little (origin: the pole) as each new reading lands, more as the bus arrives. */
+@keyframes lp-board {
+  0%,
+  18% {
+    scale: 1;
+    animation-timing-function: var(--ease-out);
+  }
+  19% {
+    scale: 1.035 0.965;
+  }
+  20.5% {
+    scale: 0.985 1.015;
+  }
+  22%,
+  42% {
+    scale: 1;
+    animation-timing-function: var(--ease-out);
+  }
+  43% {
+    scale: 1.035 0.965;
+  }
+  44.5% {
+    scale: 0.985 1.015;
+  }
+  46%,
+  62% {
+    scale: 1;
+    animation-timing-function: var(--ease-out);
+  }
+  63% {
+    scale: 1.035 0.965;
+  }
+  64.5% {
+    scale: 0.985 1.015;
+  }
+  66%,
+  74% {
+    scale: 1;
+    animation-timing-function: var(--ease-out);
+  }
+  75.2% {
+    scale: 1.06 0.94;
+  }
+  77.2% {
+    scale: 0.97 1.03;
+  }
+  79% {
+    scale: 1.01 0.99;
+  }
+  81%,
+  95% {
+    scale: 1;
+    animation-timing-function: var(--ease-out);
+  }
+  96% {
+    scale: 1.035 0.965;
+  }
+  97.5% {
+    scale: 0.985 1.015;
+  }
+  99%,
+  100% {
+    scale: 1;
+  }
+}
+
+/* The board's countdown, seen through a window: each reading rolls up into it on a spring, holds,
+ * and leaves through its top. */
 @keyframes lp-eta-t0 {
   0%,
   17% {
     opacity: 1;
-    transform: translateY(0);
+    translate: 0 0;
   }
   19%,
-  94% {
+  94.9% {
     opacity: 0;
-    transform: translateY(-10px);
+    translate: 0 -18px;
   }
   95% {
     opacity: 0;
-    transform: translateY(10px);
+    translate: 0 18px;
+    animation-timing-function: var(--ease-spring);
   }
   98%,
   100% {
     opacity: 1;
-    transform: translateY(0);
+    translate: 0 0;
   }
 }
 @keyframes lp-eta-t1 {
   0%,
   17% {
     opacity: 0;
-    transform: translateY(10px);
+    translate: 0 18px;
+    animation-timing-function: var(--ease-spring);
   }
-  19%,
+  19.5%,
   41% {
     opacity: 1;
-    transform: translateY(0);
+    translate: 0 0;
   }
   43%,
   100% {
     opacity: 0;
-    transform: translateY(-10px);
+    translate: 0 -18px;
   }
 }
 @keyframes lp-eta-t2 {
   0%,
   41% {
     opacity: 0;
-    transform: translateY(10px);
+    translate: 0 18px;
+    animation-timing-function: var(--ease-spring);
   }
-  43%,
+  43.5%,
   61% {
     opacity: 1;
-    transform: translateY(0);
+    translate: 0 0;
   }
   63%,
   100% {
     opacity: 0;
-    transform: translateY(-10px);
+    translate: 0 -18px;
   }
 }
 @keyframes lp-eta-t3 {
   0%,
   61% {
     opacity: 0;
-    transform: translateY(10px);
+    translate: 0 18px;
+    animation-timing-function: var(--ease-spring);
   }
-  63%,
+  63.5%,
   73% {
     opacity: 1;
-    transform: translateY(0);
+    translate: 0 0;
   }
   75%,
   100% {
     opacity: 0;
-    transform: translateY(-10px);
+    translate: 0 -18px;
   }
 }
 @keyframes lp-eta-t4 {
   0%,
   73% {
     opacity: 0;
-    transform: translateY(10px);
+    translate: 0 18px;
+    animation-timing-function: var(--ease-spring);
   }
-  75%,
+  75.5%,
   93% {
     opacity: 1;
-    transform: translateY(0);
+    translate: 0 0;
   }
   95%,
   100% {
     opacity: 0;
-    transform: translateY(-10px);
+    translate: 0 -18px;
   }
 }
 
 /* Events ----------------------------------------------------------------------------------- */
 
-/* The detector's flag: pops once the situation has formed, holds, and goes. */
+/* The detector's flag: it drops in stretched, squashes where it lands (origin: its bottom),
+ * wobbles to rest, holds, swells a little and shrinks away. */
 @keyframes lp-flag {
   0%,
-  60% {
+  58% {
     opacity: 0;
-    transform: scale(0.4);
-    animation-timing-function: var(--ease-back);
+    translate: 0 -8px;
+    scale: 0.8 1.15;
+    animation-timing-function: var(--ease-launch);
   }
-  65% {
+  61% {
     opacity: 1;
-    transform: scale(1);
+    translate: 0 0;
+    scale: 0.9 1.1;
+    animation-timing-function: var(--ease-out);
+  }
+  63% {
+    scale: 1.15 0.85;
+    animation-timing-function: var(--ease-swing);
+  }
+  65.5% {
+    scale: 0.95 1.05;
+  }
+  68% {
+    scale: 1.02 0.98;
+  }
+  70%,
+  86% {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+    animation-timing-function: var(--ease-out);
   }
   88% {
-    opacity: 1;
-    transform: scale(1);
+    scale: 1.12;
+    animation-timing-function: var(--ease-launch);
   }
-  93%,
+  92%,
   100% {
     opacity: 0;
-    transform: scale(1);
+    translate: 0 0;
+    scale: 0.5;
   }
 }
 
-/* What the detector measured (a bracket, a missing bus): drawn just before the flag. */
+/* What the detector measured (a bracket, a missing bus): it pops in on a spring just before
+ * the flag, and fades. */
 @keyframes lp-mark {
   0%,
   54% {
     opacity: 0;
+    scale: 0.7;
+    animation-timing-function: var(--ease-spring);
   }
-  59%,
-  88% {
+  60%,
+  82% {
     opacity: 1;
+    scale: 1;
   }
-  93%,
+  87%,
   100% {
     opacity: 0;
+    scale: 0.9;
   }
 }
 
+/* atraso. The plan comes in fast and brakes to its mark; the real bus comes in slower and brakes
+ * short of it; the plan moves on first, then the bus pulls away. Both start and end beyond the
+ * lane's ends, where the mask hides them. */
 @keyframes lp-lag-plan {
   0% {
-    opacity: 0;
-    transform: translateX(-250px);
+    translate: -360px 0;
+    animation-timing-function: linear;
   }
-  4% {
-    opacity: 1;
+  35% {
+    translate: -64px 0;
+    animation-timing-function: var(--ease-brake);
   }
-  58%,
-  90% {
-    opacity: 1;
-    transform: translateX(0);
+  50%,
+  82% {
+    translate: 0 0;
+    animation-timing-function: var(--ease-launch);
   }
   96%,
   100% {
-    opacity: 0;
-    transform: translateX(0);
+    translate: 180px 0;
   }
 }
 
 @keyframes lp-lag-real {
   0% {
-    opacity: 0;
-    transform: translateX(-150px);
+    translate: -260px 0;
+    animation-timing-function: linear;
   }
-  4% {
-    opacity: 1;
+  40% {
+    translate: -48px 0;
+    animation-timing-function: var(--ease-brake);
   }
   58%,
-  90% {
-    opacity: 1;
-    transform: translateX(0);
+  86% {
+    translate: 0 0;
+    animation-timing-function: var(--ease-launch);
   }
-  96%,
   100% {
-    opacity: 0;
-    transform: translateX(0);
+    translate: 280px 0;
+  }
+}
+
+@keyframes lp-lag-body {
+  0%,
+  40% {
+    scale: 1.03 0.97;
+    rotate: -0.5deg;
+    translate: 0 0;
+  }
+  49% {
+    scale: 1 1;
+    rotate: 1.5deg;
+    translate: 0 0;
+  }
+  58% {
+    scale: 0.94 1.06;
+    rotate: 2.5deg;
+    translate: 3% 0;
+    animation-timing-function: var(--ease-out);
+  }
+  61.5% {
+    scale: 1.03 0.97;
+    rotate: -1deg;
+    translate: -1.5% 0;
+  }
+  64.5% {
+    scale: 0.99 1.01;
+    rotate: 0.4deg;
+    translate: 0.5% 0;
+  }
+  67%,
+  84.2% {
+    scale: 1;
+    rotate: 0deg;
+    translate: 0 0;
+    animation-timing-function: var(--ease-out);
+  }
+  85.9% {
+    scale: 0.95 1.05;
+    rotate: 1deg;
+    translate: -2.5% 0;
+    animation-timing-function: var(--ease-out);
+  }
+  89% {
+    scale: 1.07 0.93;
+    rotate: -2deg;
+    translate: 3.5% 0;
+  }
+  94%,
+  100% {
+    scale: 1.03 0.97;
+    rotate: -0.5deg;
+    translate: 0 0;
   }
 }
 
@@ -821,155 +1536,466 @@
   }
 }
 
+/* The clock's hand: twelve ticks a turn, each snapping on a spring over the first half of its
+ * beat, then holding. */
 @keyframes lp-clock {
-  to {
-    transform: rotate(1turn);
+  0% {
+    rotate: 0deg;
+    animation-timing-function: var(--ease-spring);
+  }
+  4.583% {
+    rotate: 30deg;
+  }
+  8.333% {
+    rotate: 30deg;
+    animation-timing-function: var(--ease-spring);
+  }
+  12.917% {
+    rotate: 60deg;
+  }
+  16.667% {
+    rotate: 60deg;
+    animation-timing-function: var(--ease-spring);
+  }
+  21.25% {
+    rotate: 90deg;
+  }
+  25% {
+    rotate: 90deg;
+    animation-timing-function: var(--ease-spring);
+  }
+  29.583% {
+    rotate: 120deg;
+  }
+  33.333% {
+    rotate: 120deg;
+    animation-timing-function: var(--ease-spring);
+  }
+  37.917% {
+    rotate: 150deg;
+  }
+  41.667% {
+    rotate: 150deg;
+    animation-timing-function: var(--ease-spring);
+  }
+  46.25% {
+    rotate: 180deg;
+  }
+  50% {
+    rotate: 180deg;
+    animation-timing-function: var(--ease-spring);
+  }
+  54.583% {
+    rotate: 210deg;
+  }
+  58.333% {
+    rotate: 210deg;
+    animation-timing-function: var(--ease-spring);
+  }
+  62.917% {
+    rotate: 240deg;
+  }
+  66.667% {
+    rotate: 240deg;
+    animation-timing-function: var(--ease-spring);
+  }
+  71.25% {
+    rotate: 270deg;
+  }
+  75% {
+    rotate: 270deg;
+    animation-timing-function: var(--ease-spring);
+  }
+  79.583% {
+    rotate: 300deg;
+  }
+  83.333% {
+    rotate: 300deg;
+    animation-timing-function: var(--ease-spring);
+  }
+  87.917% {
+    rotate: 330deg;
+  }
+  91.667% {
+    rotate: 330deg;
+    animation-timing-function: var(--ease-spring);
+  }
+  96.25% {
+    rotate: 360deg;
+  }
+  100% {
+    rotate: 360deg;
   }
 }
 
-/* The detour, as three motions on nested groups (along, off the route, tilt) so the path is
- * smooth: the bus is drawn on top of the detour at x 220. The off-route legs sit where the
- * along-motion crosses x 108 to 188 and 252 to 332 (computed for the ease-in-out curve). */
+/* desvio, as nested groups: along the lane at an even speed, off the route and back, tilt. The
+ * bus is drawn on top of the detour at x 220 and runs from -30 to 470, so it is at x 108, 188,
+ * 252 and 332 (where the dashed path bends) at 27.6%, 43.6%, 56.4% and 72.4%. Each bend of the
+ * path is cubic-bezier(0.4, 0, 0.6, 1) in x, so the same curve in time follows it exactly; its
+ * slope rises and falls like a quadratic, which is the tilt's curve. */
 @keyframes lp-detour-x {
   0% {
-    opacity: 0;
-    transform: translateX(-160px);
+    translate: -250px 0;
   }
-  4% {
-    opacity: 1;
-    transform: translateX(-160px);
-  }
-  86% {
-    opacity: 1;
-    transform: translateX(160px);
-  }
-  92%,
   100% {
-    opacity: 0;
-    transform: translateX(160px);
+    translate: 250px 0;
   }
 }
 
 @keyframes lp-detour-y {
   0%,
-  33.6% {
-    transform: translateY(32px);
+  27.6% {
+    translate: 0 32px;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
   }
-  41.6%,
-  45.1% {
-    transform: translateY(0);
+  43.6%,
+  56.4% {
+    translate: 0 0;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
   }
-  53.9%,
+  72.4%,
   100% {
-    transform: translateY(32px);
+    translate: 0 32px;
   }
 }
 
 @keyframes lp-detour-tilt {
   0%,
-  33.6% {
-    transform: rotate(0);
+  27.6% {
+    rotate: 0deg;
+    animation-timing-function: var(--ease-brake);
   }
-  37.6% {
-    transform: rotate(-14deg);
+  35.6% {
+    rotate: -13deg;
+    animation-timing-function: var(--ease-launch);
   }
-  41.6%,
-  45.1% {
-    transform: rotate(0);
+  43.6%,
+  56.4% {
+    rotate: 0deg;
+    animation-timing-function: var(--ease-brake);
   }
-  49.5% {
-    transform: rotate(14deg);
+  64.4% {
+    rotate: 13deg;
+    animation-timing-function: var(--ease-launch);
   }
-  53.9%,
+  72.4%,
   100% {
-    transform: rotate(0);
+    rotate: 0deg;
   }
 }
 
+/* The body compresses where the path bends up out of a dip and lightens over each crest; it
+ * lands back on the route with the biggest squash. */
+@keyframes lp-detour-body {
+  0%,
+  26% {
+    scale: 1;
+  }
+  29% {
+    scale: 1.05 0.95;
+  }
+  32.5%,
+  41.5% {
+    scale: 1;
+  }
+  44% {
+    scale: 0.97 1.03;
+  }
+  47%,
+  54% {
+    scale: 1;
+  }
+  57% {
+    scale: 0.97 1.03;
+  }
+  60%,
+  71% {
+    scale: 1;
+  }
+  73.5% {
+    scale: 1.07 0.93;
+  }
+  76.5% {
+    scale: 0.98 1.02;
+  }
+  79.5%,
+  100% {
+    scale: 1;
+  }
+}
+
+/* comboio. The pair crosses the lane at an even speed, from beyond one end to beyond the other.
+ * The bus behind starts at a normal spacing, pulls away, brakes onto the tail of the one ahead
+ * (at 50%, the still frame) and stays there; the one ahead lurches as it is reached. */
 @keyframes lp-convoy {
   0% {
-    opacity: 0;
-    transform: translateX(-150px);
+    translate: -300px 0;
   }
-  5% {
-    opacity: 1;
-  }
-  60% {
-    transform: translateX(0);
-  }
-  88% {
-    opacity: 1;
-    transform: translateX(24px);
-  }
-  95%,
   100% {
-    opacity: 0;
-    transform: translateX(24px);
+    translate: 300px 0;
   }
 }
 
-@keyframes lp-gap {
-  0% {
-    opacity: 0;
-    transform: translateX(-36px);
+@keyframes lp-convoy-rear {
+  0%,
+  24% {
+    translate: -40px 0;
+    animation-timing-function: var(--ease-launch);
   }
-  6% {
-    opacity: 1;
+  44% {
+    translate: -9px 0;
+    animation-timing-function: var(--ease-brake);
+  }
+  50%,
+  100% {
+    translate: 0 0;
+  }
+}
+
+@keyframes lp-convoy-rear-body {
+  0%,
+  22.5% {
+    scale: 1;
+    rotate: 0deg;
+    translate: 0 0;
+    animation-timing-function: var(--ease-out);
+  }
+  24.3% {
+    scale: 0.95 1.05;
+    rotate: 1deg;
+    translate: -2.5% 0;
+    animation-timing-function: var(--ease-out);
+  }
+  27.5% {
+    scale: 1.07 0.93;
+    rotate: -2deg;
+    translate: 3.5% 0;
+  }
+  33%,
+  44% {
+    scale: 1.03 0.97;
+    rotate: -0.5deg;
+    translate: 0 0;
+  }
+  47% {
+    scale: 1 1;
+    rotate: 1.5deg;
+    translate: 0 0;
+  }
+  50% {
+    scale: 0.94 1.06;
+    rotate: 2.5deg;
+    translate: 3% 0;
+    animation-timing-function: var(--ease-out);
+  }
+  53% {
+    scale: 1.03 0.97;
+    rotate: -1deg;
+    translate: -1.5% 0;
+  }
+  56% {
+    scale: 0.99 1.01;
+    rotate: 0.4deg;
+    translate: 0.5% 0;
+  }
+  59%,
+  100% {
+    scale: 1;
+    rotate: 0deg;
+    translate: 0 0;
+  }
+}
+
+@keyframes lp-convoy-front {
+  0%,
+  50% {
+    scale: 1;
+    rotate: 0deg;
+    translate: 0 0;
+    animation-timing-function: var(--ease-out);
+  }
+  52% {
+    scale: 1.04 0.96;
+    rotate: -1.5deg;
+    translate: 2% 0;
+  }
+  55% {
+    scale: 0.98 1.02;
+    rotate: 0.5deg;
+    translate: -0.5% 0;
   }
   58% {
-    transform: translateX(0);
+    scale: 1.01 0.99;
+    rotate: 0deg;
+    translate: 0 0;
   }
-  90% {
-    opacity: 1;
-    transform: translateX(16px);
-  }
-  96%,
+  61%,
   100% {
-    opacity: 0;
-    transform: translateX(16px);
+    scale: 1;
+    rotate: 0deg;
+    translate: 0 0;
+  }
+}
+
+/* buraco: the row runs on by one repeat per period; with its second copy, the last frame is the
+ * first. */
+@keyframes lp-gap {
+  0% {
+    translate: 0 0;
+  }
+  100% {
+    translate: 424px 0;
   }
 }
 
 /* Doors ------------------------------------------------------------------------------------ */
 
+/* The operator's alert drops in on a spring, holds, and leaves the way it came. */
 @keyframes lp-alert {
   0% {
     opacity: 0;
-    transform: translateY(-6px);
+    translate: 0 -10px;
+    animation-timing-function: var(--ease-spring);
   }
-  8%,
+  9%,
   80% {
     opacity: 1;
-    transform: translateY(0);
+    translate: 0 0;
   }
-  90%,
+  86%,
   100% {
     opacity: 0;
-    transform: translateY(0);
+    translate: 0 -6px;
   }
 }
 
-@keyframes lp-arrive {
-  0% {
-    opacity: 0;
-    transform: translateX(-140px);
+/* Its flag pops a beat after the alert lands (follow-through). */
+@keyframes lp-alert-flag {
+  0%,
+  3% {
+    scale: 0.4;
     animation-timing-function: var(--ease-out);
   }
-  8% {
-    opacity: 1;
+  6% {
+    scale: 1.25;
+  }
+  8.5% {
+    scale: 0.92;
+  }
+  11% {
+    scale: 1.04;
+  }
+  13.5%,
+  100% {
+    scale: 1;
+  }
+}
+
+/* The passenger's bus: in from beyond the scene's edge, braking into the stop, dwelling, pulling
+ * away and out past the other edge (the scene's box clips it). */
+@keyframes lp-arrive {
+  0% {
+    translate: -190px 0;
+    animation-timing-function: linear;
+  }
+  25% {
+    translate: -44px 0;
+    animation-timing-function: var(--ease-brake);
   }
   40%,
-  74% {
-    opacity: 1;
-    transform: translateX(0);
+  75% {
+    translate: 0 0;
+    animation-timing-function: var(--ease-launch);
   }
-  90% {
-    opacity: 1;
-    transform: translateX(160px);
-  }
-  96%,
   100% {
-    opacity: 0;
-    transform: translateX(160px);
+    translate: 200px 0;
+  }
+}
+
+@keyframes lp-arrive-body {
+  0%,
+  25% {
+    scale: 1.03 0.97;
+    rotate: -0.5deg;
+    translate: 0 0;
+  }
+  32.5% {
+    scale: 1 1;
+    rotate: 1.5deg;
+    translate: 0 0;
+  }
+  40% {
+    scale: 0.94 1.06;
+    rotate: 2.5deg;
+    translate: 3% 0;
+    animation-timing-function: var(--ease-out);
+  }
+  44% {
+    scale: 1.03 0.97;
+    rotate: -1deg;
+    translate: -1.5% 0;
+  }
+  47.5% {
+    scale: 0.99 1.01;
+    rotate: 0.4deg;
+    translate: 0.5% 0;
+  }
+  51%,
+  73% {
+    scale: 1;
+    rotate: 0deg;
+    translate: 0 0;
+    animation-timing-function: var(--ease-out);
+  }
+  74.9% {
+    scale: 0.95 1.05;
+    rotate: 1deg;
+    translate: -2.5% 0;
+    animation-timing-function: var(--ease-out);
+  }
+  78.5% {
+    scale: 1.07 0.93;
+    rotate: -2deg;
+    translate: 3.5% 0;
+  }
+  88%,
+  100% {
+    scale: 1.03 0.97;
+    rotate: -0.5deg;
+    translate: 0 0;
+  }
+}
+
+/* The passenger perks up as the bus stops (origin: the feet). */
+@keyframes lp-perk {
+  0%,
+  40.5% {
+    scale: 1;
+    animation-timing-function: var(--ease-out);
+  }
+  42.5% {
+    scale: 0.95 1.06;
+  }
+  45% {
+    scale: 1.04 0.96;
+  }
+  47.5% {
+    scale: 0.99 1.01;
+  }
+  50%,
+  100% {
+    scale: 1;
+  }
+}
+
+/* The landing scrolls with no scrollbar in view: the page still scrolls by wheel, touch and
+ * keyboard. Only while the landing is the route shown (data-away: components/ui/page-main.tsx). */
+@layer components {
+  html:has(.landing-page:not([data-away])) {
+    scrollbar-width: none;
+  }
+
+  html:has(.landing-page:not([data-away]))::-webkit-scrollbar {
+    display: none;
   }
 }

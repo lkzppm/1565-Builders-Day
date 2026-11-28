@@ -10,48 +10,131 @@ import Link from "next/link";
 import { PREFEITURA_LOGO } from "@/components/landing/images";
 import { NAV, site } from "@/lib/site";
 import { buttonClass } from "./button";
-import { LogoMark } from "./icons";
+import { InfoIcon, LogoMark } from "./icons";
 import { Wordmark } from "./site-header";
 
-// RioWay first. The Prefeitura's logo appears only beside the line that says why: RioWay was
-// built for the Prefeitura do Rio track of the hackathon, and is not a city service.
+/** What each nav link opens, said once more in words under its label. */
+const NAV_HINT: Record<string, string> = {
+  "/": "o que é o RioWay",
+  "/painel": "painel do operador",
+  "/mapa": "mapa do passageiro",
+};
+
+// RioWay first: the brand and its question, then where to go, the project and where the data
+// comes from. The Prefeitura's logo appears only beside the line that says why: RioWay was built
+// for the Prefeitura do Rio track of the hackathon, and is not a city service. The wave along the
+// top edge is the one in the logo, the calçadão's.
 export function SiteFooter() {
   return (
-    <footer className="border-line border-t">
-      <div className="page-width flex flex-col gap-6 py-10 text-sm">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <Link href="/" className="brand" aria-label={`${site.name}, início`}>
+    <footer className="site-footer">
+      <div className="footer-wave" aria-hidden="true" />
+      <div className="page-width footer-grid">
+        <div className="footer-brand">
+          <Link href="/" className="brand footer-brand-link" aria-label={`${site.name}, início`}>
             <LogoMark className="brand-mark" />
             <Wordmark />
           </Link>
-          <nav aria-label="Rodapé" className="flex flex-wrap gap-5">
-            {NAV.map((link) => (
-              <Link key={link.href} href={link.href} className="footer-link">
-                {link.label}
-              </Link>
-            ))}
-            <a href="/CREDITS.md" className="footer-link">
-              Créditos e licenças
-            </a>
-          </nav>
-        </div>
-        <div className="flex flex-wrap items-center gap-4">
-          <span className="logo-plate">
-            <Image
-              src={PREFEITURA_LOGO.src}
-              alt="Logomarca da Prefeitura do Rio"
-              width={34}
-              height={44}
-            />
-          </span>
+          <p className="footer-tagline">{site.tagline}</p>
           <p className="text-muted">
-            <span className="block font-medium text-fg">{site.track}</span>
-            Dados: SMTR, Prefeitura do Rio de Janeiro.
+            Agentes autônomos leem o GPS da frota e o plano da SMTR para prever a chegada no ponto.
           </p>
         </div>
-        <p className="text-muted">{site.disclaimer}</p>
+
+        <nav aria-label="Rodapé" className="footer-col">
+          <h2 className="footer-heading">Navegar</h2>
+          <ul className="footer-list">
+            {NAV.map((link) => (
+              <li key={link.href}>
+                <Link href={link.href} className="footer-link footer-nav-link">
+                  {link.label}
+                  <span className="footer-hint">{NAV_HINT[link.href]}</span>
+                </Link>
+              </li>
+            ))}
+            {/* Not in NAV: the header has room for three links on a phone. */}
+            <li>
+              <Link href="/previsao" className="footer-link footer-nav-link">
+                Previsão
+                <span className="footer-hint">replay da chegada no ponto</span>
+              </Link>
+            </li>
+          </ul>
+        </nav>
+
+        <div className="footer-col">
+          <h2 className="footer-heading">Projeto</h2>
+          <ul className="footer-list">
+            <li>
+              <a href={site.repo} target="_blank" rel="noreferrer" className="footer-link">
+                Código no GitHub
+                <ExternalIcon />
+              </a>
+            </li>
+            <li>
+              <a href="/CREDITS.md" className="footer-link">
+                Créditos e licenças
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <div className="footer-col">
+          <h2 className="footer-heading">Dados</h2>
+          <ul className="footer-list text-muted">
+            <li>Ônibus e BRT: GPS da SMTR, Prefeitura do Rio de Janeiro</li>
+            <li>
+              Mapa e metrô:{" "}
+              <a
+                href="https://www.openstreetmap.org/copyright"
+                target="_blank"
+                rel="noreferrer"
+                className="footer-link"
+              >
+                © colaboradores do{" "}
+                <span className="whitespace-nowrap">
+                  OpenStreetMap
+                  <ExternalIcon />
+                </span>
+              </a>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div className="page-width">
+        <div className="footer-base">
+          <div className="flex items-center gap-4">
+            <span className="logo-plate">
+              <Image
+                src={PREFEITURA_LOGO.src}
+                alt="Logomarca da Prefeitura do Rio"
+                width={34}
+                height={44}
+              />
+            </span>
+            <p className="text-balance font-medium">{site.track}</p>
+          </div>
+          <p className="footer-disclaimer">{site.disclaimer}</p>
+        </div>
       </div>
     </footer>
+  );
+}
+
+function ExternalIcon() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+      className="footer-external"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M6 4h6v6M12 4 4.5 11.5" />
+    </svg>
   );
 }
 
@@ -63,7 +146,7 @@ export function SiteAbout() {
       <PopoverTrigger
         className={buttonClass({ variant: "quiet", size: "sm" }, "site-about-trigger")}
       >
-        <InfoIcon />
+        <InfoIcon className="size-4" />
         Sobre
       </PopoverTrigger>
       <PopoverContent side="top" align="start" sideOffset={8} className="site-about">
@@ -82,17 +165,17 @@ export function SiteAbout() {
   );
 }
 
-function InfoIcon() {
+// What "Sobre" says, for a popover that already explains the data (the map legend).
+export function SiteAboutBody() {
   return (
-    <svg
-      viewBox="0 0 16 16"
-      aria-hidden="true"
-      className="size-4"
-      fill="none"
-      stroke="currentColor"
-    >
-      <circle cx="8" cy="8" r="6.25" strokeWidth="1.5" />
-      <path d="M8 7.25v3.5M8 5.25h.01" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
+    <>
+      <p className="site-about-text">
+        <span className="block font-medium text-fg">{site.track}</span>
+        {site.disclaimer}
+      </p>
+      <a href="/CREDITS.md" className="footer-link site-about-link">
+        Créditos e licenças
+      </a>
+    </>
   );
 }
