@@ -13,11 +13,12 @@ import type { LocationState, Place } from "@/lib/cidadao/types";
 import type { SearchIndex, SearchResult } from "@/lib/search";
 import {
   ADDRESS_NONE,
-  ADDRESS_SEARCH,
   AddressCredit,
   AddressRows,
+  addressValue,
   isAddressValue,
   placeOfAddress,
+  splitRoom,
   useAddressSearch,
 } from "./address-search";
 import { focusCenter, kindTag } from "./search-state";
@@ -122,9 +123,11 @@ export function OriginBar({
   // The origin's own label is not a query: the list then starts from the suggestions.
   const typed = query === (from?.label ?? "") ? "" : query;
   const address = useAddressSearch(typed);
-  // The two fixed rows, and the address row when it is offered, count against the cap.
-  const room = Math.max(1, limit - 2 - (address.offered ? 1 : 0));
-  const results = useMemo(() => placeResults(index, typed, room), [index, typed, room]);
+  // The two fixed rows count against the cap; places and addresses share the rest.
+  const available = Math.max(1, limit - 2);
+  const places = useMemo(() => placeResults(index, typed, available), [index, typed, available]);
+  const split = splitRoom(available, places.length, address.rows.length);
+  const results = places.slice(0, split.index);
 
   // Only a highlight the keyboard moved counts for Enter: otherwise Enter on typed text takes the
   // first place, not the fixed "Minha localização" row the list starts with.
@@ -135,11 +138,6 @@ export function OriginBar({
   }, [focusRequest]);
 
   function choose(value: string) {
-    if (value === ADDRESS_SEARCH) {
-      address.run();
-      setOpen(true);
-      return;
-    }
     setOpen(false);
     if (value === GPS) return onUseLocation();
     if (value === MAP || value === ADDRESS_NONE) return onPickOnMap();
@@ -154,7 +152,6 @@ export function OriginBar({
       value={query}
       onValueChange={(next, details) => {
         if (details.item) return choose(details.item.value);
-        address.cancel();
         setQuery(next);
       }}
       open={open}
@@ -183,13 +180,19 @@ export function OriginBar({
           onFocus={(event) => event.currentTarget.select()}
           onKeyDown={(event) => {
             if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-            // Nothing the app knows matches: Enter confirms an address search instead.
+            const first = address.rows[0];
             const target =
               keyboardHighlight.current ??
-              (typed ? (results[0]?.id ?? (address.offered ? ADDRESS_SEARCH : null)) : null);
-            if (!target) return;
-            event.preventDefault();
-            choose(target);
+              (typed ? (results[0]?.id ?? (first ? addressValue(first) : null)) : null);
+            if (target) {
+              event.preventDefault();
+              choose(target);
+            } else if (typed && address.offered) {
+              // Nothing at all: one more try, with the slower last-resort source allowed.
+              event.preventDefault();
+              address.confirm();
+              setOpen(true);
+            }
           }}
         />
         <Button
@@ -248,7 +251,7 @@ export function OriginBar({
               </span>
             </AutocompleteItem>
           ))}
-          <AddressRows search={address} />
+          <AddressRows search={address} max={split.address} />
         </AutocompleteList>
         <AddressCredit search={address} />
       </AutocompleteContent>
