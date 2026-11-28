@@ -117,9 +117,17 @@ export function useAgent(onHighlights: (highlights: MapHighlight[]) => void) {
     }
   };
 
+  // Folds a recorded event stream into a new turn through the same path as a live one. Only the
+  // development fixture (demo-fixture.ts) calls it.
+  const play = (question: string, events: AgentEvent[]) => {
+    turnsRef.current = [...turnsRef.current, { question, steps: [], error: null }];
+    setTurns(turnsRef.current);
+    for (const event of events) apply(event);
+  };
+
   const stop = () => abort.current?.abort();
   const decide = (id: string, decision: Decision) =>
     setProposals((all) => all.map((item) => (item.id === id ? { ...item, decision } : item)));
 
-  return { turns, proposals, running, ask, stop, decide };
+  return { turns, proposals, running, ask, stop, decide, play };
 }

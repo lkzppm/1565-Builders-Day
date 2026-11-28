@@ -5,13 +5,13 @@ import { Page } from "@/components/ui/page";
 export const metadata: Metadata = {
   title: "Civil",
   description:
-    "Busque uma linha e veja em 3D, em tempo real, onde estão os ônibus, os BRTs e o metrô do Rio.",
+    "Visão civil: busque uma linha e veja em 3D onde estão agora os ônibus e os BRTs do Rio, pelo GPS, e onde o metrô deve estar pela grade horária.",
 };
 
-export default function CitizenPage() {
+export default function CivilPage() {
   return (
-    <Page className="flex flex-1 flex-col">
-      <h1 className="sr-only">Onde está o meu ônibus</h1>
+    <Page className="map-screen">
+      <h1 className="sr-only">Civil: onde está o meu ônibus</h1>
       <CitizenView />
     </Page>
   );

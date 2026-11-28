@@ -1,67 +1,450 @@
-/* The Prefeitura screen (components/painel): the map with the analyst over it. */
+/* The Prefeitura screen (components/painel): the city column and the analyst over the map. */
 @layer components {
-  /* The prefeitura dashboard: map beside the agent. */
-  .dashboard {
-    display: grid;
-    flex: 1;
-    grid-template-columns: minmax(0, 1fr) minmax(22rem, 28rem);
-    min-height: min(52rem, 100dvh);
+  /* The city column takes the side the analyst is not on. It reappears there with a fade: a
+     surface this big sliding across the map would cross the analyst on its way. */
+  .dashboard[data-analyst-side="left"] .traffic-overlay {
+    right: 1rem;
+    bottom: 10rem;
+    left: auto;
+    animation: column-arrive-right 220ms var(--ease-out);
   }
 
-  @media (max-width: 60rem) {
-    .dashboard {
-      grid-template-columns: minmax(0, 1fr);
+  .dashboard[data-analyst-side="right"] .traffic-overlay {
+    animation: column-arrive-left 220ms var(--ease-out);
+  }
+
+  @keyframes column-arrive-right {
+    from {
+      opacity: 0;
     }
   }
 
-  .agent-panel {
+  @keyframes column-arrive-left {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* The header's call to action leads here: on this screen it would point at itself. */
+  html:has(.dashboard) .header-cta {
+    display: none;
+  }
+
+  /* Enxame de agentes: a fold in the city column. Open, it takes the column's remaining height
+     and its message feed scrolls inside. */
+  .traffic-overlay > .swarm-surface {
+    flex: 0 0 auto;
+    gap: 0.5rem;
+    padding-block: 0.375rem;
+  }
+
+  .traffic-overlay > .swarm-surface[data-open] {
+    flex: 1 1 0;
+    min-height: 14rem;
+    padding-bottom: 1rem;
+  }
+
+  .traffic-overlay > .swarm-surface[data-open] {
+    overflow: hidden;
+  }
+
+  .swarm-surface .swarm-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    color: var(--fg);
+  }
+
+  /* The feed takes what the column has left and scrolls; on a short screen the whole fold does. */
+  .swarm-surface .swarm-feed {
+    min-height: 6rem;
+  }
+
+  .swarm-surface .swarm-body > .swarm-panel {
+    flex: 1;
+  }
+
+  /* The fold's trigger already names the swarm; the panel's own title would say it twice. */
+  .swarm-surface .swarm-head h2 {
+    display: none;
+  }
+
+  .swarm-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 2.75rem;
+    font-size: 0.875rem;
+    font-weight: 650;
+    letter-spacing: -0.005em;
+  }
+
+  .swarm-chevron {
+    width: 1rem;
+    height: 1rem;
+    color: var(--fg-muted);
+    transition: transform 200ms var(--ease-out);
+  }
+
+  .swarm-surface[data-open] .swarm-chevron {
+    transform: rotate(180deg);
+  }
+
+  .swarm-body[data-starting-style] {
+    opacity: 0;
+  }
+
+  .swarm-body {
+    transition: opacity 180ms var(--ease-out);
+  }
+
+  /* The analyst, floating: a corner-anchored frame that the drag and the springs move with
+     transform only. */
+  .analyst-float {
+    --analyst-top: 5rem;
+    --analyst-side: 1rem;
+    position: fixed;
+    z-index: 30;
+    animation: analyst-arrive 240ms var(--ease-out);
+  }
+
+  .analyst-float[data-corner$="left"] {
+    left: var(--analyst-side);
+  }
+
+  .analyst-float[data-corner$="right"] {
+    right: var(--analyst-side);
+  }
+
+  .analyst-float[data-corner^="top"] {
+    top: var(--analyst-top);
+  }
+
+  .analyst-float[data-corner^="bottom"] {
+    bottom: var(--analyst-bottom, 1rem);
+  }
+
+  @keyframes analyst-arrive {
+    from {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+
+  /* The biggest surface over the map reads as the thickest material: more opaque (it carries
+     long text), stronger blur, deeper shadow. What sits inside it is solid, never more glass. */
+  .analyst-window {
+    position: relative;
     display: flex;
     flex-direction: column;
-    gap: 1rem;
-    max-height: 100dvh;
-    padding: 5rem 1rem 1rem;
-    border-left: 1px solid var(--line);
-    background: var(--bg);
+    width: min(26rem, calc(100vw - 2rem));
+    height: min(46rem, calc(100dvh - var(--analyst-top) - var(--analyst-bottom, 1rem)));
+    border: 1px solid var(--line);
+    border-radius: 1.25rem;
+    background: color-mix(in oklab, var(--bg) 84%, transparent);
+    backdrop-filter: blur(32px) saturate(180%);
+    -webkit-backdrop-filter: blur(32px) saturate(180%);
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklab, var(--fg) 6%, transparent),
+      var(--shadow-pop),
+      var(--shadow-card);
   }
 
-  .agent-head {
+  /* Lifted while dragged: a deeper shadow, faded in on a pseudo-element (opacity only). */
+  .analyst-window::after {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: var(--shadow-card), var(--shadow-card);
+    content: "";
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms var(--ease-out);
+  }
+
+  .analyst-float[data-dragging] .analyst-window::after {
+    opacity: 1;
+  }
+
+  .analyst-head {
+    position: relative;
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 0.625rem;
+    padding: 1rem 0.625rem 0.75rem 1rem;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
   }
 
-  .agent-head h2 {
+  .analyst-float[data-dragging] .analyst-head,
+  .analyst-float[data-dragging] .analyst-pill {
+    cursor: grabbing;
+  }
+
+  /* The grip says "this moves" without a word. */
+  .analyst-grip {
+    position: absolute;
+    top: 0.4375rem;
+    left: 50%;
+    width: 2.25rem;
+    height: 0.25rem;
+    border-radius: 999px;
+    background: var(--line-strong);
+    opacity: 0.5;
+    translate: -50% 0;
+  }
+
+  .analyst-head-icon {
+    flex: none;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0.5rem;
+    border-radius: 0.75rem;
+    background: color-mix(in oklab, var(--accent) 16%, var(--bg-raised));
+    color: var(--accent);
+  }
+
+  .analyst-title {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .analyst-title h2 {
+    font-size: 0.9375rem;
     font-weight: 650;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
   }
 
-  .agent-head p,
-  .agent-empty p {
+  .analyst-state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.375rem;
     color: var(--fg-muted);
+    font-size: 0.75rem;
+    font-weight: 550;
+    letter-spacing: 0.005em;
+  }
+
+  .analyst-state-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--fg-muted);
+  }
+
+  .analyst-state[data-tone="working"] .analyst-state-dot {
+    background: var(--accent);
+    animation: analyst-pulse 1.2s var(--ease-in-out) infinite alternate;
+  }
+
+  .analyst-state[data-tone="waiting"] .analyst-state-dot {
+    background: var(--warning);
+  }
+
+  @keyframes analyst-pulse {
+    to {
+      opacity: 0.35;
+    }
+  }
+
+  .analyst-demo {
+    padding: 0 0.375rem;
+    border: 1px dashed var(--line-strong);
+    border-radius: 999px;
+    color: var(--fg);
+    font-size: 0.6875rem;
+  }
+
+  .analyst-menu {
+    min-width: 13rem;
+  }
+
+  /* Folded: a pill that keeps the agent's state in view and drags like the window. */
+  .analyst-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.75rem;
+    padding: 0 0.5rem 0 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--glass);
+    backdrop-filter: blur(20px) saturate(170%);
+    -webkit-backdrop-filter: blur(20px) saturate(170%);
+    box-shadow: var(--shadow-pop);
+    color: var(--fg);
     font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: scale 120ms var(--ease-out);
+  }
+
+  .analyst-pill:active {
+    scale: 0.97;
+  }
+
+  .analyst-pill-icon {
+    width: 1.125rem;
+    height: 1.125rem;
+    color: var(--accent);
+  }
+
+  .analyst-pill .analyst-state {
+    padding-right: 0.25rem;
+    font-size: 0.8125rem;
+  }
+
+  .analyst-pill-count {
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--primary-fg);
+    font-size: 0.75rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The body: two tabs over one scroll area each, the composer pinned below. */
+  .agent-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .agent-tabs {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .agent-tablist[data-slot="tabs-list"] {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin: 0 0.75rem;
+    padding: 0.1875rem;
+    border-radius: 0.75rem;
+    background: color-mix(in oklab, var(--fg) 7%, transparent);
+  }
+
+  .agent-tablist [data-slot="tabs-tab"] {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    min-height: 2rem;
+    border-radius: 0.5625rem;
+    color: var(--fg-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    transition: color 160ms var(--ease-out);
+  }
+
+  .agent-tablist [data-slot="tabs-tab"][data-selected] {
+    color: var(--fg);
+  }
+
+  .agent-tab-indicator {
+    position: absolute;
+    top: var(--active-tab-top);
+    left: 0;
+    width: var(--active-tab-width);
+    height: var(--active-tab-height);
+    border-radius: 0.5625rem;
+    background: var(--bg-raised);
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 1px 3px var(--line);
+    translate: var(--active-tab-left) 0;
+    transition: translate 200ms var(--ease-out);
+  }
+
+  .agent-count {
+    min-width: 1.25rem;
+    padding: 0 0.375rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--primary-fg);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25rem;
+  }
+
+  .agent-count[data-empty="true"] {
+    background: color-mix(in oklab, var(--fg) 12%, transparent);
+    color: var(--fg-muted);
+  }
+
+  .agent-pane[data-slot="tabs-panel"] {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .agent-pane[hidden] {
+    display: none;
+  }
+
+  /* Content scrolls under the tabs with a soft edge instead of a divider line. */
+  .agent-log,
+  .agent-pane > .agent-proposals,
+  .agent-pane > .agent-empty {
+    flex: 1;
+    min-height: 0;
+    padding: 0.875rem 1rem 1rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    mask-image: linear-gradient(to bottom, transparent, var(--fg) 0.875rem);
   }
 
   .agent-log {
     display: flex;
-    flex: 1;
     flex-direction: column;
-    gap: 1rem;
-    min-height: 8rem;
-    overflow-y: auto;
+    gap: 1.25rem;
   }
 
   .agent-empty {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 1rem;
+    gap: 0.75rem;
+    color: var(--fg-muted);
+    font-size: 0.875rem;
+    line-height: 1.5;
   }
 
-  .agent-question {
-    align-self: flex-end;
-    padding: 0.5rem 0.75rem;
-    border-radius: 0.75rem;
-    background: var(--bg-sunken);
-    font-size: 0.875rem;
+  .agent-empty-title {
+    color: var(--fg);
+    font-size: 1.0625rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    line-height: 1.3;
+  }
+
+  .agent-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
   }
 
   .agent-turn {
@@ -70,15 +453,28 @@
     gap: 0.625rem;
   }
 
+  .agent-question {
+    align-self: flex-end;
+    max-width: 88%;
+    padding: 0.5rem 0.75rem;
+    border-radius: 1rem 1rem 0.25rem 1rem;
+    background: color-mix(in oklab, var(--accent) 18%, var(--bg-raised));
+    font-size: 0.875rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+
   .agent-steps {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
     font-size: 0.875rem;
+    line-height: 1.55;
   }
 
   .agent-steps [data-kind="text"] {
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 
   .agent-steps [data-kind="thinking"] {
@@ -87,35 +483,84 @@
     color: var(--fg-muted);
     font-size: 0.8125rem;
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 
   .agent-steps [data-kind="tool"] {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.25rem 0.5rem;
+    display: grid;
+    grid-template-columns: 1rem minmax(0, 1fr);
+    align-items: center;
+    gap: 0.125rem 0.5rem;
     padding: 0.375rem 0.625rem;
-    border: 1px solid var(--line);
-    border-radius: 0.5rem;
-    background: var(--bg-raised);
+    border-radius: 0.625rem;
+    background: color-mix(in oklab, var(--fg) 5%, transparent);
+    font-size: 0.8125rem;
   }
 
   .agent-tool {
     font-weight: 600;
   }
 
+  .agent-result {
+    grid-column: 2;
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+  }
+
+  /* Running: a ring that turns. Done: a filled dot with a check. */
+  .agent-tool-mark {
+    position: relative;
+    width: 0.875rem;
+    height: 0.875rem;
+    border: 2px solid color-mix(in oklab, var(--accent) 30%, transparent);
+    border-top-color: var(--accent);
+    border-radius: 999px;
+    animation: agent-spin 800ms linear infinite;
+  }
+
+  .agent-steps [data-kind="tool"][data-done="true"] .agent-tool-mark {
+    border: none;
+    background: var(--success);
+    animation: none;
+  }
+
+  .agent-steps [data-kind="tool"][data-done="true"] .agent-tool-mark::after {
+    position: absolute;
+    top: 0.1875rem;
+    left: 0.3rem;
+    width: 0.25rem;
+    height: 0.4375rem;
+    border-right: 1.5px solid var(--primary-fg);
+    border-bottom: 1.5px solid var(--primary-fg);
+    content: "";
+    rotate: 45deg;
+  }
+
   .agent-steps [data-kind="tool"][data-done="false"] .agent-tool {
     color: var(--accent);
   }
 
-  .agent-result {
-    color: var(--fg-muted);
-    font-size: 0.8125rem;
+  @keyframes agent-spin {
+    to {
+      transform: rotate(1turn);
+    }
   }
 
   .agent-error {
+    display: grid;
+    gap: 0.125rem;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid color-mix(in oklab, var(--danger) 40%, transparent);
+    border-radius: 0.75rem;
+    background: color-mix(in oklab, var(--danger) 10%, var(--bg-raised));
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+  }
+
+  .agent-error-title {
     color: var(--danger);
-    font-size: 0.875rem;
+    font-weight: 650;
   }
 
   .agent-working {
@@ -126,17 +571,16 @@
     font-size: 0.8125rem;
   }
 
+  /* Proposals: solid cards, the decision within thumb's reach at the bottom of each. */
   .agent-proposals {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
-    max-height: 45%;
-    overflow-y: auto;
+    gap: 0.625rem;
   }
 
-  .agent-proposals h3 {
-    font-size: 0.875rem;
-    font-weight: 650;
+  .agent-proposals-note {
+    color: var(--fg-muted);
+    font-size: 0.75rem;
   }
 
   .agent-proposals ul {
@@ -149,49 +593,100 @@
     display: flex;
     flex-direction: column;
     gap: 0.375rem;
-    padding: 0.75rem;
+    padding: 0.875rem;
     border: 1px solid var(--line);
-    border-radius: 0.75rem;
+    border-radius: 0.875rem;
     background: var(--bg-raised);
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
   }
 
   .proposal[data-decision="recusada"] {
-    opacity: 0.55;
+    opacity: 0.6;
   }
 
   .proposal[data-decision="aprovada"] {
-    border-color: var(--success);
+    border-color: color-mix(in oklab, var(--success) 55%, transparent);
   }
 
   .proposal h4 {
+    font-size: 0.9375rem;
     font-weight: 650;
+    letter-spacing: -0.01em;
+    line-height: 1.35;
   }
 
   .proposal-meta {
     display: flex;
-    gap: 0.75rem;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.625rem;
     color: var(--fg-muted);
     font-size: 0.75rem;
+    font-weight: 550;
   }
 
-  .proposal-meta [data-priority="alta"] {
+  .proposal-priority {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+  }
+
+  .proposal-priority::before {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--fg-muted);
+    content: "";
+  }
+
+  .proposal-priority[data-priority="alta"] {
     color: var(--danger);
     font-weight: 650;
   }
 
-  .proposal-where,
-  .proposal-evidence {
+  .proposal-priority[data-priority="alta"]::before {
+    background: var(--danger);
+  }
+
+  .proposal-priority[data-priority="media"]::before {
+    background: var(--warning);
+  }
+
+  .proposal-where {
+    color: var(--fg);
+    font-weight: 550;
+  }
+
+  .proposal-lines {
     color: var(--fg-muted);
-    font-size: 0.8125rem;
+    font-weight: 450;
+  }
+
+  .proposal-evidence {
+    padding: 0.375rem 0.5rem;
+    border-radius: 0.5rem;
+    background: var(--bg-sunken);
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+  }
+
+  .proposal-evidence > span {
+    color: var(--fg);
+    font-weight: 600;
   }
 
   .proposal-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.375rem;
     margin-top: 0.25rem;
+  }
+
+  .proposal-locate {
+    margin-left: auto;
   }
 
   .proposal-decision {
@@ -199,9 +694,163 @@
     font-weight: 600;
   }
 
+  .proposal-decision[data-decision="aprovada"] {
+    color: var(--success);
+  }
+
+  /* The composer, pinned at the bottom of the analyst. */
   .agent-form {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
+    padding: 0.75rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .agent-field textarea {
+    min-height: 2.75rem;
+    max-height: 8rem;
+    font-size: 1rem;
+    resize: none;
+  }
+
+  .agent-form-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.375rem;
+  }
+
+  .agent-hint {
+    margin-right: auto;
+    color: var(--fg-muted);
+    font-size: 0.6875rem;
+  }
+
+  .agent-hint kbd {
+    font-size: 0.625rem;
+  }
+
+  /* Below 60rem the analyst is a bottom sheet (ui-sdk Drawer) whose fold is a peek bar. */
+  .analyst-sheet {
+    display: flex;
+    flex-direction: column;
+    height: 86dvh;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    border-top: 1px solid var(--line);
+    border-radius: 1.25rem 1.25rem 0 0;
+    background: color-mix(in oklab, var(--bg) 88%, transparent);
+    backdrop-filter: blur(32px) saturate(180%);
+    -webkit-backdrop-filter: blur(32px) saturate(180%);
+    box-shadow: var(--shadow-pop);
+  }
+
+  .analyst-sheet-handle {
+    position: relative;
+    align-self: center;
+    width: 2.75rem;
+    height: 1.5rem;
+  }
+
+  .analyst-sheet-handle::before {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 2.25rem;
+    height: 0.3125rem;
+    border-radius: 999px;
+    background: var(--line-strong);
+    content: "";
+    translate: -50% -50%;
+  }
+
+  .analyst-sheet-head {
+    display: grid;
+    gap: 0.125rem;
+    padding: 0.375rem 1rem 0.75rem;
+  }
+
+  .analyst-sheet-title {
+    font-size: 0.9375rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+
+  @media (max-width: 60rem) {
+    /* Leave the bottom to the analyst's peek bar and the map's dock above it. */
+    .dashboard .traffic-overlay {
+      bottom: 15rem;
+    }
+
+    .traffic-overlay > .swarm-surface[data-open] {
+      min-height: 0;
+    }
+
+    .analyst-sheet {
+      background: color-mix(in oklab, var(--bg) 96%, transparent);
+    }
+  }
+
+  .analyst-sheet-backdrop {
+    background: color-mix(in oklab, var(--ink) 45%, transparent);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .agent-tablist [data-slot="tabs-tab"]:not([data-selected]):hover {
+      color: var(--fg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .analyst-float {
+      animation-name: analyst-arrive-fade;
+    }
+
+    .analyst-pill,
+    .analyst-pill:active {
+      scale: none;
+      transition: none;
+    }
+
+    .agent-tool-mark {
+      animation: none;
+    }
+
+    .analyst-state[data-tone="working"] .analyst-state-dot {
+      animation: none;
+    }
+
+    .swarm-chevron,
+    .agent-tab-indicator {
+      transition: none;
+    }
+  }
+
+  @keyframes analyst-arrive-fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .analyst-window,
+    .analyst-pill,
+    .analyst-sheet {
+      background: var(--bg);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+  }
+
+  @media (prefers-contrast: more) {
+    .analyst-window,
+    .analyst-pill,
+    .analyst-sheet,
+    .proposal {
+      border-color: var(--line-strong);
+      background: var(--bg);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
   }
 }
