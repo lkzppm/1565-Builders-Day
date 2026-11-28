@@ -90,11 +90,11 @@ async function buildTracks(gpsPath: string, outPath: string) {
   for (const [v, recs] of gps) {
     for (const run of trackVehicle(v, recs, gtfs)) {
       const pts = run.pts.map((p) => [p.t, p.m, Math.round(p.dist * 10) / 10, Math.round(p.off * 10) / 10, +p.lat.toFixed(5), +p.lon.toFixed(5), p.vel]);
-      if (!w.write(JSON.stringify({ ...run, pts }) + "\n")) await new Promise((r) => w.once("drain", r));
+      if (!w.write(JSON.stringify({ ...run, pts }) + "\n")) await new Promise<void>((r) => w.once("drain", () => r()));
       n += pts.length;
     }
   }
-  await new Promise((r) => w.end(r));
+  await new Promise<void>((r) => w.end(() => r()));
   console.log("tracks:", outPath, gps.size, "veículos,", n, "registros");
 }
 
