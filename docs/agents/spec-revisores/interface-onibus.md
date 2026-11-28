@@ -1,6 +1,14 @@
 # O que o Ônibus entrega aos revisores
 
-Para Caio e quem mais mexer no Ônibus. Base: `engine/types.ts` e `engine/onibus/agent.ts` da branch `agentes-hierarquia` (commit `0f0e26d`, só código por regras). **Se a versão de Caio for outra, este arquivo é o ponto de comparação.** Quando mudar um campo, avisar para atualizar aqui.
+Para Caio e quem mais mexer no Ônibus. Base: `engine/types.ts` e `engine/onibus/agent.ts` da branch `agentes-hierarquia` (commit `0f0e26d`, só código por regras). Executado em 28/11: encaixe e travas em [`conexao.md`](conexao.md), saídas reais em [`exemplos/`](exemplos/). **Se a versão de Caio for outra, este arquivo é o ponto de comparação.** Quando mudar um campo, avisar para atualizar aqui.
+
+## Para Caio conectar
+
+1. Enviar o código ao GitHub.
+2. Manter o formato `Relatorio` de `engine/types.ts` e o id `onibus:<id_veiculo>`.
+3. Devolver todos os relatórios no **mesmo** `tick` pedido.
+4. Sempre incluir `servico`, `shape_id`, `idade_s`, `lat`, `lon`, `anomalias`; sem dado é `null` (`servico` e `idade_s` nunca são nulos).
+5. Testar com `conectar(relatorioDaLinha, seusRelatorios)`: `rejeitados` diz o que não encaixou.
 
 ## Relatório (`Relatorio`)
 

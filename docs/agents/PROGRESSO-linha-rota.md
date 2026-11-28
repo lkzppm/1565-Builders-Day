@@ -1,20 +1,19 @@
 # Progresso: revisores de Linha e Rota (Tiago)
 
-Para o time. Atualizado em **28/11, 12h40**. Entrega: 17h30.
+Para o time. Atualizado em **28/11, 12h53**. Entrega: 17h30.
 
 ## Em uma frase
 
-A especificação dos revisores está escrita; **a parte com IA ainda não foi construída**.
+A ligação Ônibus → Linha e as travas em código estão prontas e testadas; **nenhum modelo de IA é chamado ainda**.
 
-| Etapa                                                   | Situação                                                               |
-| ------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Papéis e método                                         | feito                                                                  |
-| Dataset e execução do código por regras de Linha e Rota | feito: os scripts executados terminaram sem erro                       |
-| Especificação (`bmad-spec`)                             | feita, com duas suposições a confirmar: [spec](spec-revisores/SPEC.md) |
-| Pesquisa                                                | busca rápida, com fontes: [método](spec-revisores/metodo.md)           |
-| Arquitetura                                             | próximo passo                                                          |
-| Revisor de Linha com IA, verificador e provas           | não começou                                                            |
-| Revisor de Rota com IA                                  | não começou; primeiro corte se faltar tempo                            |
+| Etapa                             | Situação                                                                                                |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Especificação e pesquisa rápida   | feito: [spec](spec-revisores/SPEC.md), [método](spec-revisores/metodo.md)                               |
+| Ônibus → Linha                    | testado com saída real: 15 de 15 ônibus encontrados na linha 371 ([conexão](spec-revisores/conexao.md)) |
+| Travas em código                  | feito, com testes (`engine/linha/gates.ts`)                                                             |
+| Linha → mapa                      | só a tabela de conversão; falta decidir ao vivo ou replay                                               |
+| Agente com IA (`engine/agentes/`) | não começou                                                                                             |
+| Rota                              | fora da primeira versão da conexão (proposta)                                                           |
 
 ## O que preciso do time
 

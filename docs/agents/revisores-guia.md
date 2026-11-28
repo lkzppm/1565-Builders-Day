@@ -86,3 +86,4 @@ Acrescentar ao fim, com horário; não apagar entradas antigas.
 - 28/11, ~12h: Tiago define a arquitetura de Linha e Rota e leva ao time para revisão depois de pronta.
 - 28/11, 12h25: passo 0 concluído. Engine roda com Node 26 isolado; código por regras de Linha e Rota executado pela primeira vez neste trabalho.
 - 28/11, 12h40: especificação dos revisores criada com `bmad-spec` (modo expresso). Tiago pediu o envio da branch para o time acompanhar.
+- 28/11, 12h53: criados `engine/linha/conexao.ts` e `gates.ts` com testes e [`conexao.md`](spec-revisores/conexao.md). Saída do modelo sem texto livre. Rota fora da primeira conexão (proposta).

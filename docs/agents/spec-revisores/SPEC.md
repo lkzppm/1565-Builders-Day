@@ -1,7 +1,7 @@
 ---
 
 id: SPEC-revisores
-companions: [metodo.md, variaveis.md, interface-onibus.md]
+companions: [metodo.md, variaveis.md, interface-onibus.md, conexao.md]
 sources: []
 ---
 

@@ -1,0 +1,83 @@
+[
+  {
+    "agente": "onibus:SA-01300",
+    "nivel": "onibus",
+    "tick": "2026-01-03T14:00:00Z",
+    "estado": "atencao",
+    "resumo": "371 sentido Praça da República, no fim do traçado",
+    "metricas": {
+      "servico": "371",
+      "shape_id": "n2a4",
+      "s_m": 25682,
+      "dist_m": 14.3,
+      "idade_s": 234,
+      "r_v": 1.03,
+      "vel_ms": 2.9,
+      "parado_s": 57,
+      "proximo_stop_id": null,
+      "eta_proximo": null,
+      "n_etas": 0,
+      "fonte_eta": null,
+      "lat": -22.90833,
+      "lon": -43.18938,
+      "anomalias": "sinal_velho"
+    },
+    "eventos": [],
+    "pedidos": [],
+    "filhos": []
+  },
+  {
+    "agente": "onibus:SA-00251",
+    "nivel": "onibus",
+    "tick": "2026-01-03T14:00:00Z",
+    "estado": "atencao",
+    "resumo": "371 sentido Praça da República, a 81 m do ponto Ponto Final: Praça da República :: Linhas 371, 383, SN624 e SV391, no ritmo típico",
+    "metricas": {
+      "servico": "371",
+      "shape_id": "n2a4",
+      "s_m": 25601,
+      "dist_m": 1,
+      "idade_s": 225,
+      "r_v": 1.06,
+      "vel_ms": 4.8,
+      "parado_s": 0,
+      "proximo_stop_id": "1005O00234C0",
+      "eta_proximo": "2026-01-03T14:00:16Z",
+      "n_etas": 1,
+      "fonte_eta": "trechos",
+      "lat": -22.909,
+      "lon": -43.1888,
+      "anomalias": "sinal_velho"
+    },
+    "eventos": [],
+    "pedidos": [],
+    "filhos": []
+  },
+  {
+    "agente": "onibus:SA-01096",
+    "nivel": "onibus",
+    "tick": "2026-01-03T14:00:00Z",
+    "estado": "atencao",
+    "resumo": "371 sentido Praça da República, a 210 m do ponto Lima Barreto, 176% mais lento que o típico",
+    "metricas": {
+      "servico": "371",
+      "shape_id": "n2a4",
+      "s_m": 6156,
+      "dist_m": 1.6,
+      "idade_s": 9,
+      "r_v": 2.76,
+      "vel_ms": 1.4,
+      "parado_s": 0,
+      "proximo_stop_id": "3079O00042C2",
+      "eta_proximo": "2026-01-03T14:00:42Z",
+      "n_etas": 15,
+      "fonte_eta": "trechos",
+      "lat": -22.88503,
+      "lon": -43.31361,
+      "anomalias": null
+    },
+    "eventos": [],
+    "pedidos": [],
+    "filhos": []
+  }
+]
