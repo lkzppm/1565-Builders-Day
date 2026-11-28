@@ -8,7 +8,7 @@ import { type AllocOpts, type AllocResult, demanda, espera, planejar, type Propo
 import { concordancia, type Decisao, readDecisions } from "./decisions.ts";
 import { buildRegionIndex, REGIOES, type RegiaoId, regionOf } from "./regions.ts";
 import { applyLineReports, CACHE_DIR, type LineStats, snapshotFromFile } from "./stats.ts";
-import { buildContexts, decidirAviso, ordenarFila, readEventos, triar, type Triagem, type TriageOpts } from "./triage.ts";
+import { buildContexts, decidirAviso, linhaParaModelo, ordenarFila, readEventos, readTriagens, triar, type Triagem, type TriageOpts } from "./triage.ts";
 
 /** Um evento fica aberto por 20 min depois de detectado; mais velho que isso expira e sai da fila e do estado das linhas. */
 export const JANELA_EVENTO_S = 20 * 60;
@@ -132,7 +132,9 @@ export async function tickRegional(nome: string, gtfs: Gtfs, T: number, o: TickO
   const feitas = new Map((o.triagens ?? []).map((t) => [t.id_evento, t]));
   if (o.triage !== false) {
     const novos = abertos.filter((e) => !feitas.has(e.id_evento)).sort((a, b) => b.confianca - a.confianca).slice(0, o.maxTriagem ?? Infinity);
-    if (novos.length) for (const t of await triar(buildContexts(novos, gtfs, linhas, 15, ateT), { agora: iso(T), ...(o.triage || {}) })) feitas.set(t.id_evento, t);
+    const porServico = new Map(linhas.map((l) => [l.servico, l]));
+    const consultarLinha = (s: string) => { const l = porServico.get(s); return l ? linhaParaModelo(l) : null; };
+    if (novos.length) for (const t of await triar(buildContexts(novos, gtfs, linhas, 15, ateT), { agora: iso(T), consultarLinha, ...(o.triage || {}) })) feitas.set(t.id_evento, t);
   }
   const triagens = abertos.flatMap((e) => feitas.get(e.id_evento) ?? []);
   const out = relatoriosRegionais({ T, gtfs, linhas, plano, eventos: ateT, triagens, decisoes: o.decisoes ?? readDecisions(), filhos: o.relatoriosLinha });
@@ -150,7 +152,8 @@ if (process.argv[1] && process.argv[1].endsWith("regional/agent.ts")) {
   const evPath = root + "entregas/eventos.csv";
   const dia = quando.slice(0, 10);
   const eventos = existsSync(evPath) ? (await readEventos(evPath)).eventos.filter((e) => e.detectado_em.startsWith(dia)) : [];
-  const res = await tickRegional(nome, gtfs, ts(quando), { eventos });
+  // reaproveita a triagem do modelo já gravada (engine/regional/triar.ts): o tick só chama a API para evento aberto ainda sem triagem
+  const res = await tickRegional(nome, gtfs, ts(quando), { eventos, triagens: await readTriagens(root + "entregas/triagem.csv") });
   const c = res.contagem;
   console.log("eventos do dia em entregas/eventos.csv: " + (existsSync(evPath) ? eventos.length : "arquivo ainda não existe") + " | até o tick: " + c.eventos_ate_T + " | abertos (20 min): " + c.abertos + " | expirados: " + c.expirados + " | sem região: " + c.sem_regiao +
     " | triados: " + c.triados + " (" + [...new Set(res.triagens.map((t) => t.modelo_triagem))].join(", ") + ") | avisos emitidos: " + c.avisos_emitidos + " | sem ação por dúvida: " + c.sem_acao_por_duvida);
