@@ -14,7 +14,7 @@ export type Turn = {
   question: string;
   steps: Step[];
   error: string | null;
-  /** A scripted run (AGENT_MOCK on the server), not the agents. */
+  /** A scripted run (AGENT_MODE=mock on the server), not the agents. */
   simulated: boolean;
 };
 
