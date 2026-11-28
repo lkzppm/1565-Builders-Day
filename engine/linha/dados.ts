@@ -1,5 +1,5 @@
 // Ingestão: transforma trechos (Run) em DadosLinha por servico. Streaming: os pontos brutos não ficam na memória.
-import { readTracks } from "../core.ts";
+import { readTracks, toX, toY } from "../core.ts";
 import type { Run } from "../core.ts";
 import { knowTick, passagensDoTrecho } from "./base.ts";
 import type { Ctx } from "./base.ts";
@@ -15,12 +15,12 @@ let RID = 0;
 export function adicionarTrecho(linha: DadosLinha, run: Run, ctx: Ctx): void {
   if (!run.pts.length) return;
   let vl = linha.veics.get(run.v);
-  if (!vl) linha.veics.set(run.v, (vl = { v: run.v, t: [], k: [], dist: [], sh: [] }));
+  if (!vl) linha.veics.set(run.v, (vl = { v: run.v, t: [], k: [], dist: [], sh: [], x: [], y: [] }));
   const shp = run.shape ? ctx.gtfs.shapes.get(run.shape) : undefined;
   let si = -1;
   if (shp) { si = linha.shapes.indexOf(run.shape); if (si < 0) si = linha.shapes.push(run.shape) - 1; }
   for (const p of run.pts) {
-    vl.t.push(p.t); vl.k.push(knowTick(p.t, p.m)); vl.dist.push(shp && p.off >= 0 && p.off <= 60 ? p.dist : -1); vl.sh.push(si);
+    vl.t.push(p.t); vl.k.push(knowTick(p.t, p.m)); vl.dist.push(shp && p.off >= 0 && p.off <= 60 ? p.dist : -1); vl.sh.push(si); vl.x.push(toX(p.lon)); vl.y.push(toY(p.lat));
     if (p.t < linha.tMin) linha.tMin = p.t;
     if (p.t > linha.tMax) linha.tMax = p.t;
   }

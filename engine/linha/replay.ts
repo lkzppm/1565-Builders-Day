@@ -29,6 +29,7 @@ export function criarReplay(linhas: Iterable<DadosLinha>, ctx: Ctx, inicio?: num
   const ultAtraso = new Map<string, number>();
   const desvios = new Map<string, EventoLinha[]>();
   const atrasos = new Map<string, { v: string; idx: number; det: number; id: string }[]>();
+  const ausencias = new Map<string, number>();
   const pend = new Map<DadosLinha, EventoLinha[]>();
   for (const l of ls) pend.set(l, [...l.evVeic].sort((a, b) => b.det - a.det)); // pilha: o mais antigo no fim
   const rp: Replay = {
@@ -51,6 +52,14 @@ export function criarReplay(linhas: Iterable<DadosLinha>, ctx: Ctx, inicio?: num
               const u = ultAtraso.get(e.id_veiculo);
               if (u !== undefined && e.det - u < ATRASO_REPETE_S) continue;
               ultAtraso.set(e.id_veiculo, e.det);
+            }
+            if (e.tipo === "buraco" || e.tipo === "viagem_nao_saiu") {
+              // o mesmo vazio não vira dois alertas: se já houve alerta neste ponto depois do início deste intervalo, é o mesmo
+              const p = e.chave.split("|");
+              const onde = l.fonte + "|" + e.tipo + "|" + e.shape + "|" + e.stop_id, inicio = Number(p[p.length - 1]);
+              const u = ausencias.get(onde);
+              if (u !== undefined && u > inicio) continue;
+              ausencias.set(onde, e.det);
             }
             let ev = e;
             if (e.chave.startsWith("atraso|")) {
