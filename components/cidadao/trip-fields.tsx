@@ -222,18 +222,7 @@ export function OriginBar({
           >
             <CloseIcon aria-hidden="true" />
           </Button>
-        ) : (
-          <Button
-            variant="secondary"
-            iconOnly
-            className="search-bar-go"
-            aria-label="Usar minha localização"
-            data-live={from?.source === "gps" || undefined}
-            onClick={onUseLocation}
-          >
-            <LocateIcon aria-hidden="true" />
-          </Button>
-        )}
+        ) : null}
       </div>
       <AutocompleteContent
         side={side}
