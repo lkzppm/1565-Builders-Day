@@ -1,6 +1,6 @@
 # Progresso: agentes de Linha e Rota (Tiago)
 
-Atualizado em **28/11, 14h00**. Entrega: 17h30.
+Atualizado em **28/11, 14h05**. Entrega: 17h30.
 
 ## Painel (leia só isto para saber onde estamos)
 
@@ -36,7 +36,7 @@ Testada numa cópia que juntou esta branch com `dev`, `fix/linha-detectores` (`7
 | --- | --- |
 | **Motor dos agentes** (meu) | `engine/agentes/linha.ts`: gatilho, ferramentas, prazo, uma nova tentativa, relatório de regra e registro. Teste local: `node --env-file-if-exists=.env.local engine/agentes/rodar.ts` |
 | **Ônibus** (código de Pedro) | 2.302 de 2.330 ônibus filhos encaixados (98,8%); 28 recusados por informarem outra linha |
-| **Ônibus com IA (Caio)** | ficha nova às 13h40, ainda sem código; diagnósticos novos já aceitos. Dois pontos a combinar ([detalhe](spec-revisores/interface-onibus.md)) |
+| **Ônibus com IA (Caio)** | ficha das 14h02 (`5cece4d`), ainda sem código. Pedidos para a Linha atendidos; faltam `troca_de_servico` no relatório de Pedro e os limiares ([detalhe](spec-revisores/interface-onibus.md)) |
 | **Regional (Pedro)** | `n_plan`, `cv`, `ciclo_s` chegam; `n_ativa` a combinar |
 | **Tela (Lucas)** | formato compatível; o painel desenha a saída do agente em teste. **Ainda não ligada** |
 

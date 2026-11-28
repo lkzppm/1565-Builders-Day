@@ -15,11 +15,11 @@ Para Caio e quem mais mexer no Ônibus. Base: `engine/types.ts` e `engine/onibus
 
 **A combinar com Caio:**
 
-- A pergunta é uma lista fechada: `por_que_parado`, `esta_em_desvio`, `sinal_e_confiavel`, `tracado_informado_confere`. Texto livre abriria caminho para injeção.
+- A pergunta é uma lista fechada: `por_que_parado`, `esta_em_desvio`, `sinal_e_confiavel`, `tracado_informado_confere`, `esta_atrasado`. Texto livre abriria caminho para injeção.
 - A confiança do diagnóstico (`baixa`, `media`, `alta`) deve vir em `metricas.diagnostico_confianca`. Nome proposto por nós; a ficha ainda não define o campo.
 - `explicacao` do Ônibus não chega ao modelo da Linha.
 - A resposta acordada precisa ter o mesmo id, instante e linha; senão vale o relatório de regra.
-- O limite de 20 s inclui a espera pelo Ônibus, que pode levar até 10 s. O runtime precisa cortar a chamada.
+- O limite de 20 s inclui a espera pelo Ônibus. A Linha espera até 10 s (`LIMITES.acordarMs`) e segue com o relatório de regra; ela para de esperar, mas não cancela a chamada por baixo.
 
 ## Atualização das 13h40 (commit `d39b8a8`, só documentos)
 
@@ -28,6 +28,17 @@ Para Caio e quem mais mexer no Ônibus. Base: `engine/types.ts` e `engine/onibus
 | Diagnósticos novos: `atrasado`, `mudou_de_linha` | feito: aceitos pela Linha |
 | Cinco ferramentas no Ônibus, duas com dado **simulado** (`ver_ocorrencias_proximas`, `ver_lotacao`) | a Linha não recebe ocorrências nem lotação. **A combinar:** se um diagnóstico se apoiar em dado simulado, o Ônibus precisa marcar isso num campo, para a Linha não confirmar evento real com ele |
 | `mudou_de_linha` pode vir de um ônibus que já informa outra linha | **em aberto:** a Linha recusa relatório de outra linha, e esse diagnóstico se perderia |
+
+## Atualização das 14h02 (commit `5cece4d`, só documentos)
+
+| Pedido de Caio | Situação no revisor de Linha |
+| --- | --- |
+| Pergunta `esta_atrasado` | feito |
+| Troca de linha vira a anomalia `troca_de_servico`, e `mudou_de_linha` sai dos diagnósticos | feito na Linha. **Pedro:** falta incluir a anomalia no relatório de regra do Ônibus. Isso encerra a questão de `mudou_de_linha` da tabela acima |
+| Campo `diagnostico_base` (`real` ou `inclui_simulado`) | feito, mais rígido que o pedido: só com `real` o modelo recebe o diagnóstico e a confiança dele. Com `inclui_simulado`, ausente ou valor desconhecido, os dois vão `null`; os números reais do ônibus continuam visíveis. **Caio:** sem preencher esse campo, o diagnóstico não chega à Linha |
+| Cortar a consulta ao Ônibus em 10 s | feito na Linha (`engine/linha/gates.ts`) |
+
+O motor dos agentes é de Tiago (`engine/agentes/linha.ts`, nesta branch), não de Pedro como diz a ficha das 14h02. Os limiares e quem conta `desvio` e `atraso` seguem em aberto.
 
 ## Para Caio conectar
 

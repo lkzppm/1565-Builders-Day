@@ -95,3 +95,4 @@ Acrescentar ao fim, com horário; não apagar entradas antigas.
 - 28/11, 13h44: Tiago esclareceu que "motores" são os motores de dados de Pedro. Criada a ferramenta `ver_intervalos` (`engine/linha/ferramentas.ts`). Conflito de 2 linhas na Rota com `fix/regional-rota`, solução testada em cópia.
 - 28/11, 13h55: o motor dos agentes é de Tiago (Pedro faz os motores de dados). Criado `engine/agentes/linha.ts` para a Linha de ônibus. Rota e metrô ainda sem persona.
 - 28/11, 13h57: criadas com o BMad Workflow Builder as personas `revisor-rota` e `revisor-linha-metro`, só o texto, sem conexão (pedido de Tiago).
+- 28/11, 14h05: atendidos os pedidos da ficha de Caio das 14h02 (`esta_atrasado`, `troca_de_servico`, `diagnostico_base`, espera de 10 s). Decisão: diagnóstico sem base `real` não chega ao modelo da Linha.

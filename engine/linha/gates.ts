@@ -4,7 +4,8 @@ import type { Estado, Evento, Relatorio, TipoEvento } from "../types.ts";
 import { errosDoOnibus, idsDaLinha, mesmoServico } from "./conexao.ts";
 import { type LeituraIntervalos, ONDE, type Onde } from "./ferramentas.ts";
 
-export const LIMITES = { ferramentas: 8, ms: 20_000 };
+/** acordarMs: how long the line waits for the bus agent, inside its own ms budget. */
+export const LIMITES = { ferramentas: 8, ms: 20_000, acordarMs: 10_000 };
 /** Highest confidence the reviewer may give, per event type. */
 export const TETO: Record<TipoEvento, number> = {
   atraso: 1,
@@ -75,6 +76,7 @@ const ANOMALIAS = [
   "fora_do_tracado_recente",
   "parado_fora_de_terminal",
   "parado_em_terminal",
+  "troca_de_servico",
 ];
 
 /** The bus sheet's closed lists (docs/agents/onibus.md, branch feat/agente-onibus). */
@@ -86,10 +88,10 @@ const DIAGNOSTICOS = [
   "desvio",
   "sinal_ruim",
   "tracado_errado",
-  "mudou_de_linha",
   "inconclusivo",
 ];
 const CONFIANCAS = ["baixa", "media", "alta"];
+const BASES = ["real", "inclui_simulado"];
 const daLista = (lista: string[], v: unknown) =>
   typeof v === "string" && lista.includes(v) ? v : null;
 
@@ -99,12 +101,17 @@ export const PERGUNTAS = [
   "esta_em_desvio",
   "sinal_e_confiavel",
   "tracado_informado_confere",
+  "esta_atrasado",
 ] as const;
 export type Pergunta = (typeof PERGUNTAS)[number];
 /** Wakes the bus agent. Its answer is a new report for the same bus and tick. */
 export type Acordar = (id: string, pergunta: Pergunta) => Promise<Relatorio>;
 
-/** What the model sees of a bus: allowed numbers and known flags, never its resumo. */
+/**
+ * What the model sees of a bus: allowed numbers and known flags, never its resumo. A diagnosis
+ * is shown only when its base is declared real: one that used simulated data, or does not say,
+ * is withheld, so it cannot sway a verdict even without being cited.
+ */
 export function leituraDoOnibus(r: Relatorio) {
   const m = r.metricas;
   const numeros = NUMEROS.map((k) => [k, typeof m[k] === "number" ? m[k] : null] as const);
@@ -114,9 +121,20 @@ export function leituraDoOnibus(r: Relatorio) {
     tick: seguro(r.tick),
     ...Object.fromEntries(numeros),
     anomalias: flags.filter((a) => ANOMALIAS.includes(a)),
-    diagnostico: daLista(DIAGNOSTICOS, m.diagnostico),
-    diagnostico_confianca: daLista(CONFIANCAS, m.diagnostico_confianca),
+    diagnostico: m.diagnostico_base === "real" ? daLista(DIAGNOSTICOS, m.diagnostico) : null,
+    diagnostico_confianca:
+      m.diagnostico_base === "real" ? daLista(CONFIANCAS, m.diagnostico_confianca) : null,
+    diagnostico_base: daLista(BASES, m.diagnostico_base),
   };
+}
+
+/** Rejects after ms. It stops the wait only: the call underneath is not aborted. */
+function esperar<T>(p: Promise<T>, ms: number): Promise<T> {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const limite = new Promise<never>((_, recusar) => {
+    t = setTimeout(() => recusar(new Error("espera estourada")), ms);
+  });
+  return Promise.race([p, limite]).finally(() => clearTimeout(t));
 }
 
 /**
@@ -167,8 +185,10 @@ export function criarFerramentas(
       if (!noPrazo) return { erro: "orcamento_estourado" as const };
       let acordou = false;
       if (pergunta && acordar && PERGUNTAS.includes(pergunta)) {
-        // A failed or misshapen answer leaves the rule report in place.
-        const novo = await acordar(id, pergunta).catch(() => undefined);
+        // A failed, slow or misshapen answer leaves the rule report in place.
+        const novo = await esperar(acordar(id, pergunta), LIMITES.acordarMs).catch(
+          () => undefined,
+        );
         if (novo?.agente === id && !errosDoOnibus(novo, linha.tick).length) {
           if (mesmoServico(linha, novo)) {
             filho = novo;
