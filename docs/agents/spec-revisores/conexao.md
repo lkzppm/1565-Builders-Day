@@ -25,7 +25,7 @@ Teste de 28/11 com dados reais (caso adicional, linha 371, 14h00Z; Linha desta b
 
 O teste de ids cobre uma linha num instante. A validação de campos (`errosDoOnibus`) roda nos 3 relatórios guardados em [`exemplos/`](exemplos/). Se o código de Caio for outro, é preciso repetir.
 
-## Linha → mapa de Lucas (`lib/swarm/types.ts`, branch `feat/mapa-ao-vivo`)
+## Linha → mapa de Lucas (`lib/swarm/types.ts`, já na `dev`)
 
 **Bloqueio antes da tabela:** o mapa monta os agentes a partir do GPS **ao vivo** da SMTR. O engine roda no **replay** do dataset, em que os veículos foram renomeados (`SA-…`). Esses ids não correspondem aos do GPS ao vivo, e o enunciado proíbe tentar recuperar os dados reais. Opções:
 
@@ -47,6 +47,12 @@ O teste de ids cobre uma linha num instante. A validação de campos (`errosDoOn
 | `SwarmMessage`      | `pedidos` (sobem)                        | consultas virão do registro do agente; `pedidos[].acao` hoje é texto livre que começa pelo nome da ação                                                                         |
 
 A função de conversão pertence a `lib/swarm/`, que é de Lucas.
+
+## Linha → Regional (código de Pedro)
+
+`applyLineReports` lê `n_ativa`, `n_plan`, `cv` e `ciclo_s`; a Linha enviava só `frota_planejada`, `cv_headway` e `tempo_ciclo_s`. Agora envia também `n_plan` (linha inteira), `cv` e `ciclo_s`. Na linha 371, o Regional recebeu `n_plan` 12, `cv` 1,21 e `ciclo_s` 4813.
+
+`n_ativa` **fica de fora de propósito**: o Regional não conta veículo que não se moveu, a Linha conta. Substituir poderia fazer parecer que há ônibus sobrando. Falta combinar com Pedro.
 
 ## Travas
 

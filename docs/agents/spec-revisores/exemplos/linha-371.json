@@ -22,7 +22,10 @@
     "tempo_ciclo_s": 4813,
     "cobertura": 0.54,
     "veiculos_linha": 28,
-    "veiculos_sem_tracado": 13
+    "veiculos_sem_tracado": 13,
+    "n_plan": 12,
+    "cv": 1.21,
+    "ciclo_s": 4813
   },
   "eventos": [
     {

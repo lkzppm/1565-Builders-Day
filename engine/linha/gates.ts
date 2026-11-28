@@ -1,6 +1,7 @@
 // Safety gates of the line reviewer, enforced in code. The model loop belongs to engine/agentes/;
 // everything it may read, call and answer goes through here. Pure: no I/O, no dependencies.
 import type { Estado, Evento, Relatorio, TipoEvento } from "../types.ts";
+import { errosDoOnibus } from "./conexao.ts";
 
 export const LIMITES = { ferramentas: 8, ms: 20_000 };
 /** Highest confidence the reviewer may give, per event type. */
@@ -75,6 +76,31 @@ const ANOMALIAS = [
   "parado_em_terminal",
 ];
 
+/** The bus sheet's closed lists (docs/agents/onibus.md, branch feat/agente-onibus). */
+const DIAGNOSTICOS = [
+  "normal",
+  "terminal",
+  "parado_na_rua",
+  "desvio",
+  "sinal_ruim",
+  "tracado_errado",
+  "inconclusivo",
+];
+const CONFIANCAS = ["baixa", "media", "alta"];
+const daLista = (lista: string[], v: unknown) =>
+  typeof v === "string" && lista.includes(v) ? v : null;
+
+/** What the line may ask a bus. A closed list, so no free text travels down either. */
+export const PERGUNTAS = [
+  "por_que_parado",
+  "esta_em_desvio",
+  "sinal_e_confiavel",
+  "tracado_informado_confere",
+] as const;
+export type Pergunta = (typeof PERGUNTAS)[number];
+/** Wakes the bus agent. Its answer is a new report for the same bus and tick. */
+export type Acordar = (id: string, pergunta: Pergunta) => Promise<Relatorio>;
+
 /** What the model sees of a bus: allowed numbers and known flags, never its resumo. */
 export function leituraDoOnibus(r: Relatorio) {
   const m = r.metricas;
@@ -85,6 +111,8 @@ export function leituraDoOnibus(r: Relatorio) {
     tick: seguro(r.tick),
     ...Object.fromEntries(numeros),
     anomalias: flags.filter((a) => ANOMALIAS.includes(a)),
+    diagnostico: daLista(DIAGNOSTICOS, m.diagnostico),
+    diagnostico_confianca: daLista(CONFIANCAS, m.diagnostico_confianca),
   };
 }
 
@@ -96,6 +124,7 @@ export function criarFerramentas(
   linha: Relatorio,
   filhos: Map<string, Relatorio>,
   agora: () => number = Date.now,
+  acordar?: Acordar,
 ) {
   const inicio = agora();
   const emitidas = new Set<string>();
@@ -104,17 +133,31 @@ export function criarFerramentas(
     emitidas,
     chamadas,
     estourou: () => chamadas.length > LIMITES.ferramentas || agora() - inicio > LIMITES.ms,
-    consultarFilho(id: string) {
+    async consultarFilho(id: string, pergunta?: Pergunta) {
       const dentro = linha.filhos.includes(id);
       const noPrazo = chamadas.length < LIMITES.ferramentas && agora() - inicio <= LIMITES.ms;
-      const filho = dentro && noPrazo ? filhos.get(id) : undefined;
-      chamadas.push({ ferramenta: "consultar_filho", id: seguro(id), ok: filho !== undefined });
+      let filho = dentro && noPrazo ? filhos.get(id) : undefined;
+      const chamada = { ferramenta: "consultar_filho", id: seguro(id), ok: filho !== undefined };
+      // Counted before the wait, so parallel calls cannot pass the limit together.
+      chamadas.push(chamada);
       if (!dentro) return { erro: "fora_do_escopo" as const };
       if (!noPrazo) return { erro: "orcamento_estourado" as const };
+      let acordou = false;
+      if (pergunta && acordar && PERGUNTAS.includes(pergunta)) {
+        // A failed or misshapen answer leaves the rule report in place.
+        const novo = await acordar(id, pergunta).catch(() => undefined);
+        if (novo?.agente === id && !errosDoOnibus(novo, linha.tick).length) {
+          if (novo.metricas.servico === linha.metricas.servico) {
+            filho = novo;
+            acordou = true;
+          }
+        }
+      }
+      chamada.ok = filho !== undefined;
       if (!filho) return { erro: "sem_dado" as const };
       const evidencia_id = `ev:${filho.agente}:${linha.tick}`;
       emitidas.add(evidencia_id);
-      return { evidencia_id, leitura: leituraDoOnibus(filho) };
+      return { evidencia_id, acordou, leitura: leituraDoOnibus(filho) };
     },
   };
 }
