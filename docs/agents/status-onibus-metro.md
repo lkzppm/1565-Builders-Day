@@ -27,17 +27,22 @@ Nada disso foi para o GitHub: `data/` está no `.gitignore` e nada foi commitado
 9. **Superlotação:** não há dado de passageiros por ônibus; lotação entra como dado simulado e rotulado, calibrado por médias públicas.
 10. **Abas:** Prefeitura com replay real e análise no tempo; Civil com dados simulados calibrados pelos reais.
 11. **Regra das datas:** calibração só por agregados, sem cruzar dado do dia com o caso (SPEC seção 11).
+12. **Conexão com a Linha (14h):** adotadas as perguntas em lista fechada e o campo `diagnostico_confianca` de Tiago; novo campo `diagnostico_base` (`real` ou `inclui_simulado`); pedir a pergunta `esta_atrasado`.
+13. **Troca de linha** sai dos diagnósticos da IA e vira anomalia da regra (`troca_de_servico`): está no dado, não precisa de interpretação.
+
+Questões em aberto do agente Ônibus: tabela no fim de `onibus.md`.
 
 ## 3. Pendências por dono
 
 | Dono | O que precisa | Por quê |
 | --- | --- | --- |
-| Tiago (revisor de Linha) | `consultarFilho` aceitar uma pergunta e acordar o agente Ônibus; incluir o diagnóstico (ex.: `metricas.diagnostico`) em `leituraDoOnibus` | Hoje recebe só o id e lê o relatório de regra; sem isso o LLM do Ônibus nunca roda |
+| Tiago (revisor de Linha) | Feito até 13h45: `consultarFilho(id, pergunta)` e leitura de `metricas.diagnostico` com `atrasado`. Falta: pergunta `esta_atrasado`, anomalia `troca_de_servico`, campo `diagnostico_base` | Ver questões em aberto em `onibus.md` |
 | Tiago e Pedro (Linha) | Alinhar limiares (fora do traçado 60 x 150 m; parado 300 s/300 m x 480 s/500 m) e quem conta `desvio`/`atraso` | Os dois níveis detectam o mesmo fato com números diferentes |
 | Pedro e Tiago (Rota) | Trechos de metrô no planejador de A a B; ligação estação ↔ pontos de ônibus a até 250 m; consulta à Linha Metrô; rótulo "simulado" | Decisão 6 |
 | Lucas | Usar `lib/traffic/metro.ts` como gerador único do metrô (mapa e agentes); escolher uma fonte de traçado (OpenStreetMap do mapa ou DATA.RIO); aba Prefeitura em modo replay com relógio; aba Civil com aviso de dado simulado; camadas novas no mapa (trilha, traçado candidato, trechos lentos, ocorrências, lotação) | O mapa deixou os trens de fora dos agentes de propósito; hoje a Prefeitura mostra só o ao vivo |
 | Quem fizer os geradores | Baixar e agregar COR, Alerta Rio e indicadores de passageiros (licença a conferir) num arquivo de parâmetros | Calibração dos dados simulados |
-| Líder | `engine/agentes/` (runtime), ainda não existe; dono do gerador do metrô, da Linha Metrô e do Agente Metrô | Tudo de LLM depende do runtime |
+| Pedro | Motor que chama o modelo (segundo o progresso de Tiago, é dele), ainda fora do GitHub | Tudo de LLM depende do motor |
+| Líder | Dono do gerador do metrô e do Agente Metrô (Linha Metrô está no plano de Tiago) | Ninguém assumiu |
 | 4 donos | `autor`, `ferramentas`, `verificacao` e `Consulta` em `engine/types.ts` | Hoje vão no envelope de `engine/linha/conexao.ts` |
 | Pedro e Lucas (Linha e Regional) | Linha envia `frota_ativa`, `frota_planejada`, `cv_headway`, `tempo_ciclo_s`; Regional lê `n_ativa`, `n_plan`, `cv`, `ciclo_s` | Os valores se perdem sem erro |
 | Quem escreve o README | Atribuição "Prefeitura da Cidade do Rio de Janeiro / DATA.RIO" (CC BY 4.0) e OpenStreetMap (ODbL); seção "o que é real e o que é simulado" | Licenças e regra 6 |

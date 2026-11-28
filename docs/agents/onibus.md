@@ -2,7 +2,7 @@
 
 Segue `docs/agents/TEMPLATE.md`. Algoritmos e limiares: `docs/SPEC.md` seção 4. Modos de transporte e metrô: `docs/SPEC.md` seção 11. Estado do trabalho e pendências: `docs/agents/status-onibus-metro.md`.
 
-**Atualizado em 28/11, 13h.** O nível já tem relatório de regra, ETA e os dois CSVs (Pedro, branch `agentes-hierarquia`, commit `0f0e26d`). Esta ficha descreve o desenho do **agente LLM** por cima disso. Itens marcados *a combinar* dependem de outro dono.
+**Atualizado em 28/11, 14h.** O nível já tem relatório de regra, ETA e os dois CSVs (Pedro, branch `agentes-hierarquia`, commit `0f0e26d`). Esta ficha descreve o desenho do **agente LLM** por cima disso. Itens marcados *a combinar* dependem de outro dono.
 
 ## Ficha
 
@@ -17,7 +17,8 @@ Segue `docs/agents/TEMPLATE.md`. Algoritmos e limiares: `docs/SPEC.md` seção 4
 | **Código (não exposto ao modelo)** | `estadoEm`, `calcVeiculo`, `predictAll`, `relatorioOnibus` (`engine/onibus/`), que calculam posição, ETA e anomalias |
 | **Ferramentas do LLM** | 3 com dado real (`ver_trilha`, `testar_outros_tracados`, `comparar_com_tipico`) e 2 com dado simulado (`ver_ocorrencias_proximas`, `ver_lotacao`), abaixo. Sem `consultar_filho` nem `propor_diretiva`: não tem filhos |
 | **Decisões próprias** | O diagnóstico do veículo, dentro da lista fixa abaixo. Não escreve horário nem corrige ETA |
-| **Acorda quando** | **Só quando a Linha Ônibus pergunta** sobre este veículo. Sem pergunta, vale o relatório de regra. *A combinar com Tiago: hoje `consultarFilho` recebe só o id e lê o relatório de regra, sem acordar o filho* |
+| **Acorda quando** | **Só quando a Linha Ônibus pergunta** sobre este veículo, por `consultarFilho(id, pergunta)` (`engine/linha/gates.ts`, Tiago); quem acorda é a função `acordar` do motor. Sem pergunta (`nenhuma`), vale o relatório de regra |
+| **Perguntas aceitas** | Lista fechada, sem texto livre: `por_que_parado`, `esta_em_desvio`, `sinal_e_confiavel`, `tracado_informado_confere` (já no código de Tiago) e `esta_atrasado` (*a pedir a Tiago*) |
 | **Saídas** | Relatório (abaixo); lista de `Eta`; `entregas/previsoes-caso-*.csv` (gerados por `engine/onibus/entrega.ts`) |
 | **Cadência** | Relatório de regra a cada tick (1 min); LLM sob consulta; CSVs em lote |
 | **Métrica** | ETA: % com erro ≤ 2 min (`avaliar_previsao.py`). Commit de Pedro informa 79,5%, 84,7% e 81,4% (treino em 2 sábados, teste no 3º); **não reproduzido nesta máquina**. Diagnóstico: placar contra o comportamento do veículo depois de T (abaixo) |
@@ -42,7 +43,7 @@ Regras comuns: só leem; o código fixa `id_veiculo` e T; só usam registros com
 
 | Ferramenta | Dado | Pergunta | Devolve |
 | --- | --- | --- | --- |
-| `ver_trilha(minutos: 5 \| 10 \| 20)` | Real | O que ele fez, o sinal é confiável, trocou de linha? | Períodos `andando`, `parado`, `fora`, `sem_sinal`, `sem_tracado` (até 12); qualidade: registros, intervalo mediano, lacunas, saltos impossíveis, atraso de recebimento (`m − t`), trocas de `shape_id` e **trocas de `servico`** com horário |
+| `ver_trilha(minutos: 5 \| 10 \| 20)` | Real | O que ele fez, e o sinal é confiável? | Períodos `andando`, `parado`, `fora`, `sem_sinal`, `sem_tracado` (até 12); qualidade: registros, intervalo mediano, lacunas, saltos impossíveis, atraso de recebimento (`m − t`), trocas de `shape_id` e **trocas de `servico`** com horário |
 | `testar_outros_tracados()` | Real | Trocou de sentido sem atualizar o traçado? | Últimos registros (5 min, mínimo 4) projetados no traçado atual e nos outros **da mesma linha**: `off_mediano_m`, `frac_ate_60m`, `avanca`; até 6, do que mais combina ao que menos |
 | `comparar_com_tipico(minutos: 10 \| 20 \| 30)` | Real | Está atrasado, e onde perdeu tempo? | Por trecho percorrido: tempo real x mediana histórica (`segmentos.json`); excesso total, os 3 piores trechos e quanto do excesso foi parado |
 | `ver_ocorrencias_proximas()` | **Simulado** | Há acidente, obra ou bloqueio perto dele? | Ocorrências do gerador a até 500 m, com tipo e início |
@@ -52,7 +53,9 @@ Limites em constantes nomeadas: `LACUNA_S = 90` (mesmo do cálculo oficial de ch
 
 `testar_outros_tracados` olha só a própria linha: em corredor várias linhas dividem a rua e "combinar" com outra não prova nada. Sem `servico`, devolve `sem_dado` (`sem_servico`). Ônibus que roda outra linha sem informar fica fora (difícil demais para hoje).
 
-Dado simulado: rotulado em toda resposta (`fonte: "simulado"`), gerado com semente fixa e calibrado só por médias públicas (SPEC seção 11).
+Dado simulado: rotulado em toda resposta (`fonte: "simulado"`), gerado com semente fixa e calibrado só por médias públicas (SPEC seção 11). Se o diagnóstico citar evidência de ferramenta simulada, o código marca `diagnostico_base: "inclui_simulado"` e a Linha não confirma evento com ele.
+
+**Troca de linha é alerta da regra, não diagnóstico da IA.** O campo `servico` mudou no dado: o código detecta e põe `troca_de_servico` em `metricas.anomalias` (*a incluir no relatório de regra de Pedro e na lista `ANOMALIAS` de Tiago*). Pergunta "mudou de linha?" não existe: depois da troca, a Linha antiga não tem mais o ônibus como filho.
 
 Cortadas: `ver_paradas_historicas` (exige histórico novo), `ver_contexto_local` e `ver_qualidade_sinal` (viraram mensagem inicial e parte de `ver_trilha`), `ver_telemetria` e `ver_clima`. A escolha de correção de ETA pelo modelo saiu: o ETA de Pedro já usa o estado do veículo e é medido.
 
@@ -60,14 +63,22 @@ Cortadas: `ver_paradas_historicas` (exige histórico novo), `ver_contexto_local`
 
 | Campo | Valor |
 | --- | --- |
-| `diagnostico` | `normal`, `terminal`, `parado_na_rua`, `atrasado`, `desvio`, `sinal_ruim`, `tracado_errado`, `mudou_de_linha`, `inconclusivo` (lista travada pelo schema) |
+| `diagnostico` | `normal`, `terminal`, `parado_na_rua`, `atrasado`, `desvio`, `sinal_ruim`, `tracado_errado`, `inconclusivo` (lista travada pelo schema) |
 | `confianca` | `baixa`, `media` ou `alta`: opinião do modelo, não probabilidade medida. Não substitui `Evento.confianca` (número 0 a 1 vindo da regra) |
 | `evidencias` | Lista de `evidencia_id` emitidos naquela chamada; o verificador reprova id que não foi emitido |
-| `explicacao` | Frase curta sem números; números são preenchidos pelo código |
+| `explicacao` | Frase curta sem números; números são preenchidos pelo código. Fica no log e na tela; **não chega ao modelo da Linha** |
 
 Falhou a chamada ou o verificador: uma nova tentativa; falhou de novo, relatório de regra com `verificacao: "falhou"`.
 
-*A combinar com Tiago:* o revisor de Linha lê o ônibus por `leituraDoOnibus`, que aceita só números e anomalias conhecidos e nunca o `resumo`. O diagnóstico precisa subir como campo estruturado (ex.: `metricas.diagnostico`) e entrar nessa lista.
+**Como sobe para a Linha** (lido por `leituraDoOnibus`, que aceita só números e valores das listas, nunca o `resumo`):
+
+| Campo em `metricas` | Valor |
+| --- | --- |
+| `diagnostico` | Um valor da lista acima |
+| `diagnostico_confianca` | `baixa`, `media` ou `alta` |
+| `diagnostico_base` | `real` ou `inclui_simulado` (preenchido pelo código, não pelo modelo) |
+
+A resposta acordada precisa ter o mesmo id, instante e linha do pedido; senão vale o relatório de regra.
 
 ## Como medir o diagnóstico
 
@@ -80,7 +91,6 @@ Placar com 20 a 30 casos do histórico, comparando regra e LLM pelo que o veícu
 | `sinal_ruim` | A posição "fora" some sem deslocamento real? |
 | `parado_na_rua` | Volta a andar em poucos minutos? |
 | `atrasado` | O excesso de tempo continua nos trechos seguintes? |
-| `mudou_de_linha` | Os registros seguintes seguem informando a nova linha? |
 
 Mostra o que aconteceu, não a causa. Se a IA empatar ou perder, isso é dito.
 
@@ -113,4 +123,15 @@ Sem dado é `null`; `servico` e `idade_s` nunca são nulos. Os campos `autor`, `
 - Estado: `ok`; `atencao` se `r_v ≥ 1,5` ou anomalia relevante; `critico` se houver evento com confiança ≥ 0,6 (código de Pedro).
 - Não aprende por `id_veiculo` (códigos dos casos foram trocados): só por traçado, trecho e horário.
 - Ignora o campo `velocidade` da API; velocidade sai de Δs/Δt.
-- *A alinhar com a Linha:* fora do traçado 60 m (Ônibus) x 150 m (Linha); parado 300 s e terminal a 300 m (Ônibus) x 480 s e 500 m (Linha); quem conta `desvio` e `atraso` quando os dois níveis detectam.
+## Questões em aberto do agente
+
+| # | Questão | Com quem | Proposta |
+| --- | --- | --- | --- |
+| 1 | Pergunta `esta_atrasado` na lista da Linha | Tiago | Incluir; liga à ferramenta `comparar_com_tipico` |
+| 2 | Anomalia `troca_de_servico` | Pedro (relatório de regra) e Tiago (`ANOMALIAS`) | Código detecta pela mudança de `servico` |
+| 3 | Campos `diagnostico_confianca` e `diagnostico_base` | Tiago | Linha lê os dois; com `inclui_simulado` não confirma evento |
+| 4 | Limiares: fora do traçado 60 m (Ônibus) x 150 m (Linha); parado 300 s e terminal 300 m (Ônibus) x 480 s e 500 m (Linha) | Pedro e Tiago | Ferramentas descrevem com 60 m (regra oficial dos dados); evento usa o da Linha. Registrar a escolha |
+| 5 | Quem conta `desvio` e `atraso` quando Ônibus e Linha detectam | Pedro e Tiago | Linha conta o evento; o Ônibus só informa anomalia e diagnóstico |
+| 6 | Tempo: os 20 s da Linha incluem a espera de até 10 s pelo Ônibus | Pedro (motor) | O motor corta a chamada do Ônibus em 10 s |
+| 7 | Em qual aba o agente roda | Caio | Recomendação: só na Prefeitura (replay real); na Civil só o metrô tem agente |
+| 8 | Motor que chama o modelo | Pedro | Ainda não está no GitHub; sem ele nenhum agente chama a IA |
