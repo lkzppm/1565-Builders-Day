@@ -1,73 +1,343 @@
-/* The Civil screen (components/cidadao): line search over the map. */
+/* The Civil screen (components/cidadao): one floating search over the map, its result card above. */
 @layer components {
-  .citizen-summary {
-    color: var(--fg-muted);
-    font-size: 0.875rem;
-  }
-
-  .citizen-summary strong {
-    color: var(--fg);
-    font-size: 1.125rem;
-  }
-
-  .citizen-vehicles {
+  /* Bottom center, clear of the legend (bottom left) and MapLibre's controls (bottom right). */
+  .citizen-search {
+    position: absolute;
+    z-index: 3;
+    bottom: var(--chrome-bottom, 1rem);
+    left: 50%;
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    min-height: 0;
-    max-height: 14rem;
-    overflow-y: auto;
+    gap: 0.5rem;
+    width: min(36rem, 100% - 2 * var(--chrome-edge, 1rem));
+    translate: -50% 0;
+    pointer-events: auto;
   }
 
-  .citizen-title {
-    font-size: 1rem;
-    font-weight: 650;
-    letter-spacing: -0.01em;
-  }
-
-  .citizen-mode {
-    margin-right: 0.375rem;
-    padding: 0 0.375rem;
+  /* One rounded bar, read as a chat composer: icon, text, one round action. */
+  .search-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 3.25rem;
+    padding: 0.375rem 0.375rem 0.375rem 1rem;
+    border: 1px solid var(--line);
     border-radius: 999px;
-    background: color-mix(in oklab, var(--accent) 16%, transparent);
-    color: var(--accent);
-    font-size: 0.6875rem;
-    font-weight: 650;
+    box-shadow: var(--shadow-pop);
+    transition: border-color 160ms var(--ease-out);
   }
 
-  .citizen-line {
-    margin-right: 0.375rem;
-    font-weight: 650;
+  .search-bar:focus-within {
+    border-color: var(--accent);
+  }
+
+  .search-bar-icon {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    color: var(--fg-muted);
+  }
+
+  .search-bar [data-slot="autocomplete-input"].search-bar-input {
+    flex: 1;
+    height: 2.5rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    /* 16 px at least, so iOS does not zoom into the field. */
+    font-size: max(1rem, 16px);
+    outline: none;
+    box-shadow: none;
+  }
+
+  /* The native clear cross would sit next to our own button. */
+  .search-bar-input::-webkit-search-cancel-button {
+    appearance: none;
+  }
+
+  .search-bar-go.btn {
+    flex: none;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    border-radius: 999px;
+    touch-action: manipulation;
+  }
+
+  .search-bar-go svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+
+  /* The suggestions open upward, over the map, the bar's width. */
+  /* Lists of text over a busy map: a denser glass than the bar so every row stays legible. */
+  [data-slot="autocomplete-content"].search-suggestions,
+  .search-card.material {
+    background: color-mix(in oklab, var(--bg-raised) 90%, transparent);
+  }
+
+  [data-slot="autocomplete-content"].search-suggestions {
+    width: var(--anchor-width);
+    /* No scrolling here: the list is capped by count (citizen-search.tsx), so all of it shows. */
+    max-height: none;
+    padding: 0.375rem;
+    overflow: visible;
+    border: 1px solid var(--line);
+    border-radius: 1.25rem;
+    box-shadow: var(--shadow-pop);
+    transition:
+      opacity 180ms var(--ease-out),
+      translate 200ms var(--ease-out);
+  }
+
+  [data-slot="autocomplete-content"].search-suggestions:is(
+    [data-starting-style],
+    [data-ending-style]
+  ) {
+    opacity: 0;
+    translate: 0 6px;
+  }
+
+  [data-slot="autocomplete-content"].search-suggestions[data-ending-style] {
+    transition-duration: 120ms;
+  }
+
+  .search-suggestions [data-slot="autocomplete-list"] {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .search-option[data-slot="autocomplete-item"] {
+    gap: 0.625rem;
+    min-height: 2.75rem;
+    padding: 0.375rem 0.625rem;
+    border-radius: 0.875rem;
+  }
+
+  .search-option[data-highlighted] {
+    background: color-mix(in oklab, var(--accent) 14%, transparent);
+  }
+
+  .search-option-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .search-option-title {
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
 
-  .citizen-line-name {
+  .search-option-subtitle,
+  .search-option-count {
+    overflow: hidden;
     color: var(--fg-muted);
-    overflow-wrap: anywhere;
+    font-size: 0.8125rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .citizen-vehicles [data-slot="button"],
-  .citizen-vehicles .btn {
+  .search-option-count {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* What a result is, in one word, tinted like its layer on the map. */
+  .search-tag {
+    --tag: var(--accent);
+    flex: none;
+    min-width: 3.75rem;
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--tag) 16%, transparent);
+    color: var(--tag);
+    font-size: 0.6875rem;
+    font-weight: 650;
+    text-align: center;
+  }
+
+  :is(.search-tag, .search-chip-dot)[data-mode="onibus"] {
+    --tag: var(--success);
+  }
+
+  :is(.search-tag, .search-chip-dot)[data-mode="brt"] {
+    --tag: var(--brt-line);
+  }
+
+  :is(.search-tag, .search-chip-dot):is([data-mode="metro"], [data-kind="estacao"]) {
+    --tag: var(--metro-1);
+  }
+
+  /* The result, attached above the bar in the same material. */
+  .search-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    max-height: min(45dvh, 22rem);
+    padding: 0.875rem 1rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--line);
+    border-radius: 1.25rem;
+    box-shadow: var(--shadow-pop);
+    transition:
+      opacity 200ms var(--ease-out),
+      translate 220ms var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 8px;
+    }
+  }
+
+  .search-card-head {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: 0.5rem;
+  }
+
+  .search-card-head .search-tag {
+    min-width: 0;
+  }
+
+  .search-card-title {
+    font-size: 1.0625rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .search-card-subtitle {
+    grid-column: 1 / -1;
+    color: var(--fg-muted);
+    font-size: 0.8125rem;
+  }
+
+  .search-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.375rem;
+    font-size: 0.875rem;
+  }
+
+  .search-card-meta strong {
+    font-size: 1.125rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .search-card-note {
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+  }
+
+  .search-card-meta .search-card-note::before {
+    margin-right: 0.375rem;
+    content: "·";
+  }
+
+  /* About four rows on screen; the rest scrolls. */
+  .search-vehicles {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    max-height: 8.5rem;
+    margin-inline: -0.5rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .search-vehicles .btn {
+    justify-content: flex-start;
+    width: 100%;
     height: auto;
-    min-height: 2.25rem;
+    min-height: 2rem;
+    font-size: 0.875rem;
     text-align: left;
     white-space: normal;
   }
 
-  /* Below 60rem the panel keeps to the top of the screen so the map stays visible. */
-  @media (max-width: 60rem) {
-    .citizen-panel {
-      max-height: 55dvh;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-    }
+  .search-vehicles .btn {
+    color: var(--fg);
+    font-weight: 500;
+  }
 
-    .citizen-panel .traffic-legend {
-      display: none;
-    }
+  .search-vehicles .btn[aria-pressed="true"] {
+    background: color-mix(in oklab, var(--accent) 14%, transparent);
+    color: var(--fg);
+  }
 
-    .citizen-vehicles {
-      max-height: 9rem;
+  .search-card-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .search-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+  }
+
+  .search-chip.btn {
+    gap: 0.375rem;
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .search-chip-dot {
+    --tag: var(--accent);
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--tag);
+  }
+
+  /* Tablets: the legend (bottom left) leaves no room to center, so the search starts past it. */
+  @media (min-width: 40.0625rem) and (max-width: 64rem) {
+    .citizen-search {
+      right: var(--chrome-edge, 1rem);
+      left: calc(var(--chrome-edge, 1rem) + 14.5rem);
+      width: auto;
+      max-width: 36rem;
+      translate: none;
     }
   }
+
+  /* With a vehicle's panel open at the left (22rem), the search and its card start past it until
+     the screen is wide enough for a centered bar to clear the panel. */
+  @media (min-width: 40.0625rem) and (max-width: 89.9375rem) {
+    .traffic-map:has(.vehicle-panel) .citizen-search {
+      right: var(--chrome-edge, 1rem);
+      left: calc(22rem + 2 * var(--chrome-edge, 1rem));
+      width: auto;
+      max-width: 36rem;
+      translate: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-slot="autocomplete-content"].search-suggestions:is(
+        [data-starting-style],
+        [data-ending-style]
+      ),
+    .search-card {
+      translate: none;
+    }
+
+    .search-card {
+      @starting-style {
+        translate: none;
+      }
+    }
+  }
+}
+
+/* Unlayered, like the global :focus-visible ring it replaces: focus shows on the whole bar (its
+   accent border), which is what reads as the field, not on the bare input inside it. */
+.search-bar-input:focus-visible {
+  outline: none;
 }
