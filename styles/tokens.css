@@ -1,43 +1,60 @@
 /*
- * Theme tokens. One hue: change --hue (0 to 360) and every accent, glow, focus ring and the WebGPU
- * backdrop follow it. Light and dark values sit side by side in light-dark(): the page follows the
- * system until someone picks a theme, which pins data-theme on <html> (lib/theme.ts).
- * Contrast (WCAG), checked across the whole hue wheel in both themes: accent text and text on the
- * primary at least 4.6:1, muted text at least 5.8:1, control edges at least 3.2:1.
+ * Theme tokens, re-based on the Prefeitura do Rio palette. One hue: --hue is the hue of the
+ * Prefeitura's navy, and every accent, glow, focus ring, the WebGPU backdrop and the 3D map follow
+ * it. Light and dark values sit side by side in light-dark(): the page follows the system until
+ * someone picks a theme, which pins data-theme on <html> (lib/theme.ts).
+ *
+ * Source colors, recorded here as hex (components never use hex):
+ * - #004A80 navy, RGB 0 74 128, Pantone 7693 C, oklch(0.401 0.110 248.9)
+ *   https://www.rio.rj.gov.br/dlstatic/10112/91205/4307299/RioPrefeitura_logo_MANUAL1.pdf (CORES)
+ *   https://prefeitura.rio/ (wp-custom-css: .whrapper_menu and .footer background-color #004a80)
+ * - #00C0F3 cyan, RGB 0 192 243, Pantone 311 C, oklch(0.752 0.143 225.7)
+ *   same manual (CORES); fill of the coat of arms in the official logo SVG,
+ *   https://commons.wikimedia.org/wiki/File:Prefeitura_do_Rio_logo.svg (CC BY 3.0 BR);
+ *   https://prefeitura.rio/ accessibility toolbar #00c0f4
+ * - The 2025 logo (public/brand/prefeitura-rio-2025.png) draws its wordmark in #1B3156 and its coat of arms in a gradient
+ *   from #3578A2 to #55B9E9, measured from the file at
+ *   https://commons.wikimedia.org/wiki/File:Logomarca_da_Prefeitura_do_Rio_de_Janeiro_na_vertical_lan%C3%A7ada_em_2025.png
+ *
+ * Light: the accent is the navy itself; accent-2 is the cyan darkened until white text sits on it.
+ * Dark: a navy-black ground, a light tint of the navy as accent and the cyan, exact, as accent-2.
+ * Danger, warning and success stay red, amber and green: the map draws speed bands with them.
+ * Contrast (WCAG, measured): accent text on bg 8.9:1 light, 10.2:1 dark; text on the primary
+ * 8.9:1 light, 10.2:1 dark (5.0:1 and 8.9:1 at the cyan end of the glow gradient); muted text on
+ * bg, raised and sunken at least 5.4:1 light, 7.9:1 dark.
  * Components use the semantic tokens (bg, fg, muted, accent, line...), never raw colors.
  */
 :root {
-  --hue: 285;
+  --hue: 249;
+  /* The Prefeitura's cyan sits 23 degrees before its navy. */
+  --hue-2: calc(var(--hue) - 23);
 
-  --ink: oklch(0.16 0.012 var(--hue));
-  --paper: oklch(0.992 0.004 var(--hue));
-  --neon: oklch(0.76 0.15 var(--hue));
-  --deep: oklch(0.5 0.2 var(--hue));
+  --ink: oklch(0.175 0.03 var(--hue));
+  --paper: oklch(0.99 0.004 var(--hue));
+  --neon: oklch(0.8 0.1 var(--hue));
+  --deep: oklch(0.401 0.1104 var(--hue));
 
   color-scheme: light dark;
 
   --bg: light-dark(var(--paper), var(--ink));
-  --bg-raised: light-dark(oklch(0.975 0.008 var(--hue)), oklch(0.2 0.016 var(--hue)));
-  --bg-sunken: light-dark(oklch(0.955 0.01 var(--hue)), oklch(0.12 0.01 var(--hue)));
-  --fg: light-dark(var(--ink), var(--paper));
-  --fg-muted: light-dark(oklch(0.5 0.012 var(--hue)), oklch(0.74 0.01 var(--hue)));
-  --line: light-dark(oklch(0.16 0.012 var(--hue) / 0.1), oklch(0.992 0.004 var(--hue) / 0.1));
-  --line-strong: light-dark(oklch(0.62 0.012 var(--hue)), oklch(0.5 0.012 var(--hue)));
+  --bg-raised: light-dark(oklch(0.972 0.009 var(--hue)), oklch(0.215 0.034 var(--hue)));
+  --bg-sunken: light-dark(oklch(0.948 0.012 var(--hue)), oklch(0.135 0.025 var(--hue)));
+  --fg: light-dark(oklch(0.2 0.035 var(--hue)), oklch(0.97 0.008 var(--hue)));
+  --fg-muted: light-dark(oklch(0.49 0.025 var(--hue)), oklch(0.75 0.025 var(--hue)));
+  --line: light-dark(oklch(0.2 0.035 var(--hue) / 0.12), oklch(0.97 0.008 var(--hue) / 0.11));
+  --line-strong: light-dark(oklch(0.6 0.02 var(--hue)), oklch(0.52 0.03 var(--hue)));
   --accent: light-dark(var(--deep), var(--neon));
-  --accent-2: light-dark(
-    oklch(0.5 0.2 calc(var(--hue) + 45)),
-    oklch(0.78 0.14 calc(var(--hue) + 45))
-  );
+  --accent-2: light-dark(oklch(0.53 0.1 var(--hue-2)), oklch(0.7521 0.1433 var(--hue-2)));
   --primary: var(--accent);
   --primary-fg: light-dark(var(--paper), var(--ink));
-  --glass: light-dark(oklch(0.992 0.004 var(--hue) / 0.72), oklch(0.16 0.012 var(--hue) / 0.66));
+  --glass: light-dark(oklch(0.99 0.004 var(--hue) / 0.74), oklch(0.175 0.03 var(--hue) / 0.68));
   --danger: light-dark(oklch(0.55 0.21 27), oklch(0.72 0.17 25));
   --success: light-dark(oklch(0.55 0.15 150), oklch(0.8 0.16 155));
   --warning: light-dark(oklch(0.62 0.15 65), oklch(0.84 0.15 85));
 
   --shadow-card:
     inset 0 1px 0 light-dark(oklch(1 0 0 / 0.7), oklch(1 0 0 / 0.05)),
-    0 24px 48px -28px light-dark(oklch(0.5 0.2 var(--hue) / 0.25), oklch(0 0 0 / 0.85));
+    0 24px 48px -28px light-dark(oklch(0.401 0.11 var(--hue) / 0.28), oklch(0 0 0 / 0.85));
   --shadow-pop:
     0 0 0 1px var(--line),
     0 18px 40px -14px light-dark(oklch(0.3 0.05 var(--hue) / 0.25), oklch(0 0 0 / 0.75));

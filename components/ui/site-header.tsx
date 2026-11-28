@@ -16,7 +16,7 @@ export function SiteHeader() {
       <div className="page-width flex h-full items-center gap-4">
         <Link href="/" className="brand press" aria-label={`${site.name}, início`}>
           <LogoMark className="brand-mark" />
-          <span className="max-sm:hidden">{site.name}</span>
+          <Wordmark className="max-sm:hidden" />
         </Link>
         <Suspense fallback={<div className="h-9" />}>
           <SiteNav />
@@ -29,5 +29,14 @@ export function SiteHeader() {
         </div>
       </div>
     </header>
+  );
+}
+
+// "Rio" in the text color, "Way" in the accent. Decorative: the link around it carries the name.
+export function Wordmark({ className }: { className?: string }) {
+  return (
+    <span aria-hidden="true" className={className}>
+      Rio<span className="text-accent">Way</span>
+    </span>
   );
 }

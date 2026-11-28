@@ -161,14 +161,24 @@ export function PencilIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+// The RioWay mark: a map pin (the way) holding the Pão de Açúcar and Urca skyline over a calçadão
+// wave (Rio). The pin takes currentColor (the header sets it to the accent); the drawing uses
+// var(--primary-fg), so it keeps contrast on the pin in both themes. public/brand holds the same
+// drawing as standalone SVG files.
+const MARK_PIN =
+  "M16 1.75c-6.3 0-11.25 4.9-11.25 11 0 7.4 8.2 14.3 10.3 16 .55.45 1.35.45 1.9 0 2.1-1.7 10.3-8.6 10.3-16 0-6.1-4.95-11-11.25-11Z";
+const MARK_HILLS =
+  "M8.6 17.2C9.6 15.1 10.7 14.1 11.9 14.1c.9 0 1.5.6 2 1.4.6-4 2-6.6 4.4-6.6 2.6 0 3.7 3.4 4.2 8.3";
+const MARK_WAVE = "M9.5 21q1.6-1.4 3.2 0t3.2 0 3.2 0 3.2 0";
+
 export function LogoMark(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 28 28" width="28" height="28" fill="none" aria-hidden="true" {...props}>
-      <rect x="1" y="1" width="26" height="26" rx="8" fill="currentColor" />
-      <path
-        d="M14 6.5c.6 4.4 2.6 6.4 7 7-4.4.6-6.4 2.6-7 7-.6-4.4-2.6-6.4-7-7 4.4-.6 6.4-2.6 7-7Z"
-        fill="var(--primary-fg)"
-      />
+    <svg viewBox="0 0 32 32" width="32" height="32" fill="none" aria-hidden="true" {...props}>
+      <path d={MARK_PIN} fill="currentColor" />
+      <g fill="none" stroke="var(--primary-fg)" strokeLinecap="round" strokeLinejoin="round">
+        <path d={MARK_HILLS} strokeWidth="2.1" />
+        <path d={MARK_WAVE} strokeWidth="1.7" opacity="0.55" />
+      </g>
     </svg>
   );
 }

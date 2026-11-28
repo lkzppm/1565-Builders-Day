@@ -111,7 +111,7 @@
     width: 1.75rem;
     height: 1.75rem;
     color: var(--accent);
-    transition: rotate 420ms var(--ease-back);
+    transition: translate 280ms var(--ease-back);
   }
 
   .nav-link {
@@ -296,6 +296,88 @@
     );
   }
 
+  /* The landing hero's 3D scene (components/landing/hero-scene.tsx) fills the hero behind the copy;
+   * .hero-scrim keeps the text side readable over it. */
+  .hero-scene {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+  }
+
+  .hero .lede {
+    color: var(--fg);
+  }
+
+  /* Photos on the landing: a fixed ratio per frame, so nothing shifts while they load. */
+  .photo {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    margin: 0;
+  }
+
+  .photo-frame,
+  .photo-frame-wide {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg-sunken);
+  }
+
+  .photo-frame {
+    aspect-ratio: 4 / 3;
+  }
+
+  .photo-frame-wide {
+    aspect-ratio: 1600 / 608;
+  }
+
+  .photo-frame img,
+  .photo-frame-wide img {
+    object-fit: cover;
+  }
+
+  @media (max-width: 48rem) {
+    .photo-frame-wide {
+      aspect-ratio: 16 / 9;
+    }
+
+    .photo-frame-wide img {
+      object-position: 30% 50%;
+    }
+  }
+
+  .photo-caption {
+    color: var(--fg-muted);
+    font-size: 0.8125rem;
+    text-wrap: pretty;
+  }
+
+  .credits-link {
+    color: var(--fg);
+    text-decoration: underline;
+    text-decoration-color: var(--line-strong);
+    text-underline-offset: 2px;
+    transition: text-decoration-color 150ms ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .credits-link:hover {
+      text-decoration-color: var(--accent);
+    }
+  }
+
+  /* The Prefeitura's logo sits on a light plate in both themes: its wordmark is navy. */
+  .logo-plate {
+    display: inline-flex;
+    flex-shrink: 0;
+    padding: 0.375rem 0.5rem;
+    border-radius: 0.625rem;
+    background: var(--paper);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+
   /* The WebGPU backdrop (components/gpu/backdrop.tsx): fades in after its first frame, dips out
    * while it swaps shaders, and gives way to a CSS dot grid without WebGPU. */
   .backdrop {
@@ -405,7 +487,7 @@
     }
 
     .brand:hover .brand-mark {
-      rotate: 90deg;
+      translate: 0 -2px;
     }
   }
 
