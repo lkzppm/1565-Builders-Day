@@ -1,6 +1,7 @@
 import type { Layer, PickingInfo } from "@deck.gl/core";
 import { ColumnLayer, PathLayer, ScatterplotLayer } from "@deck.gl/layers";
 import { SimpleMeshLayer } from "@deck.gl/mesh-layers";
+import type { BusLinePath } from "@/lib/traffic/bus-lines";
 import { METRO_LINES, type MetroLine, type MetroStation } from "@/lib/traffic/metro";
 import { speedBand, type TrafficCell, type Vehicle, type VehicleMode } from "@/lib/traffic/types";
 import type { MapLayerId } from "./frame";
@@ -25,6 +26,8 @@ export type SceneInput = {
   line: string | null;
   layers: ReadonlySet<MapLayerId>;
   cells: TrafficCell[];
+  /** The planned paths of the bus and BRT lines; null until they load. */
+  busLines: BusLinePath[] | null;
   motion: VehicleMotion;
   metro: MetroFrame;
   /** sizeScale of the bus and BRT models: at least a readable size on screen. */
@@ -66,9 +69,28 @@ const STATIONS: StationPoint[] = METRO_LINES.flatMap((line) =>
 
 const lineColor = (colors: MapColors, line: MetroLine) => colors[line.id];
 
+// Lit so a tint comes through close to its token: deck.gl's default material leaves the shaded
+// side of a model near black, and a bus colored by its speed has to read at a glance.
+const VEHICLE_MATERIAL = {
+  ambient: 0.72,
+  diffuse: 0.5,
+  shininess: 10,
+  specularColor: [36, 36, 36] as [number, number, number],
+};
+
+// PathLayer compares `data` by reference: the paths of one picked line are filtered once.
+let picked: { from: BusLinePath[]; line: string; paths: BusLinePath[] } | null = null;
+function pathsOf(all: BusLinePath[], line: string) {
+  if (picked?.from !== all || picked.line !== line) {
+    picked = { from: all, line, paths: all.filter((item) => item.line.line === line) };
+  }
+  return picked.paths;
+}
+
 /**
  * Columns: one per grid cell, as tall as the cell is busy and colored by how slowly it moves
- * (city zoom only: close in they would hide the vehicles). Buses and BRT: dots far out, models
+ * (city zoom only: close in they would hide the vehicles). Bus and BRT lines: their planned paths
+ * as a faint network, or the picked line alone, drawn strong. Buses and BRT: dots far out, models
  * close in, tinted by speed band, at their gliding positions. Metro: track, stations and the
  * estimated trains, in the line colors.
  */
@@ -92,6 +114,33 @@ export function trafficLayers(scene: SceneInput): Layer[] {
         getFillColor: (cell) => [...colors[speedBand(cell.avgSpeedKmh)], 190],
         updateTriggers: { getFillColor: scene.colorVersion },
         material: false,
+        pickable: true,
+      }),
+    );
+  }
+
+  if (layers.has("onibus") && scene.busLines) {
+    out.push(
+      new PathLayer<BusLinePath>({
+        id: "bus-lines",
+        data: line ? pathsOf(scene.busLines, line) : scene.busLines,
+        getPath: (item) => item.path,
+        // The whole network stays faint under the vehicles; BRT corridors a step stronger. A
+        // picked line is drawn alone and strong.
+        getColor: (item) =>
+          line
+            ? [...colors.busLinePicked, 235]
+            : item.line.mode === "brt"
+              ? [...colors.brtLine, 150]
+              : [...colors.busLine, near ? 110 : 70],
+        getWidth: (item) => (line ? 5 : item.line.mode === "brt" ? 2.5 : 1.25),
+        widthUnits: "pixels",
+        capRounded: true,
+        jointRounded: true,
+        updateTriggers: {
+          getColor: [scene.colorVersion, line, near],
+          getWidth: line,
+        },
         pickable: true,
       }),
     );
@@ -152,6 +201,7 @@ export function trafficLayers(scene: SceneInput): Layer[] {
             getPosition: position(group.start),
             getOrientation: (_, { index }) => [0, motion.yaw[group.start + index], 0],
             getColor: bandColor,
+            material: VEHICLE_MATERIAL,
             updateTriggers: {
               getPosition: scene.frame,
               getOrientation: scene.dataVersion,
@@ -173,7 +223,7 @@ export function trafficLayers(scene: SceneInput): Layer[] {
           stroked: true,
           lineWidthMaxPixels: 2,
           getRadius: 22,
-          radiusMinPixels: line ? 6 : 2.5,
+          radiusMinPixels: line ? 6 : 3,
           radiusMaxPixels: 9,
           updateTriggers: {
             getPosition: scene.frame,
@@ -198,6 +248,7 @@ export function trafficLayers(scene: SceneInput): Layer[] {
           getPosition: (car) => car.position,
           getOrientation: (car) => car.orientation,
           getColor: (car) => lineColor(colors, car.train.line),
+          material: VEHICLE_MATERIAL,
           pickable: true,
         }),
       );
@@ -251,6 +302,12 @@ export function trafficTooltip({ layer, object }: PickingInfo) {
     case "cells": {
       const cell = object as TrafficCell;
       return say(`${cell.vehicles} veículos · média ${kmh.format(cell.avgSpeedKmh)} km/h`);
+    }
+    case "bus-lines": {
+      const { line } = object as BusLinePath;
+      return say(
+        `${line.mode === "brt" ? "BRT" : "Linha"} ${line.line} · ${line.name} · trajeto planejado`,
+      );
     }
     case "metro-lines":
       return say(`${(object as MetroLine).name}`);

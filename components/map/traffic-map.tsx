@@ -19,6 +19,7 @@ import {
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { MapHighlight } from "@/lib/agent/events";
 import type { Swarm } from "@/lib/swarm/types";
+import { type BusLinePath, loadBusLines } from "@/lib/traffic/bus-lines";
 import { SECTIONS, type SectionId } from "@/lib/traffic/sections";
 import { METRO_ATTRIBUTION, SMTR_ATTRIBUTION } from "@/lib/traffic/smtr-attribution";
 import type { TrafficCell, TrafficSnapshot } from "@/lib/traffic/types";
@@ -73,6 +74,7 @@ type Scene = {
   layers: Set<MapLayerId>;
   swarm: Swarm | null | undefined;
   cells: TrafficCell[];
+  busLines: BusLinePath[] | null;
   reduced: boolean;
   /** Wall clock the trains are placed at under reduced motion: moved on each reading only. */
   metroClock: number;
@@ -107,6 +109,7 @@ export function TrafficMap({
     layers: new Set(defaultLayers ?? MAP_LAYERS),
     swarm: undefined,
     cells: [],
+    busLines: null,
     reduced: false,
     // Set in the effects: a render must not read the clock (Cache Components prerenders it).
     metroClock: 0,
@@ -229,6 +232,7 @@ export function TrafficMap({
         line: scene.line,
         layers: scene.layers,
         cells: scene.cells,
+        busLines: scene.busLines,
         motion: scene.motion,
         metro: scene.metro,
         vehicleScale,
@@ -319,6 +323,23 @@ export function TrafficMap({
     }
     scene.dirty = true;
   }, [scene, snapshot, line]);
+
+  // The planned paths of the bus lines: static, fetched once per session. Without them the map
+  // still works, so a failed fetch is left silent.
+  useEffect(() => {
+    let cancelled = false;
+    loadBusLines().then(
+      (lines) => {
+        if (cancelled) return;
+        scene.busLines = lines;
+        scene.dirty = true;
+      },
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [scene]);
 
   useEffect(() => {
     scene.layers = new Set(layers);

@@ -51,6 +51,11 @@ export function SpeedLegend() {
         </li>
         <li data-band="free">acima de {FREE_KMH} km/h</li>
       </ul>
+      <ul className="traffic-legend metro-legend" aria-label="Legenda das linhas de ônibus">
+        <li data-line="onibus">Linhas de ônibus</li>
+        <li data-line="brt">Corredores BRT</li>
+        <li className="metro-legend-note">Trajeto planejado no GTFS da SMTR</li>
+      </ul>
       <ul className="traffic-legend metro-legend" aria-label="Legenda do metrô">
         {METRO_LINES.map((line) => (
           <li key={line.id} data-line={line.id}>

@@ -178,15 +178,23 @@
   }
 
   .traffic-legend [data-band="slow"] {
-    --band: var(--danger);
+    --band: var(--band-slow);
   }
 
   .traffic-legend [data-band="medium"] {
-    --band: var(--warning);
+    --band: var(--band-medium);
   }
 
   .traffic-legend [data-band="free"] {
-    --band: var(--success);
+    --band: var(--band-free);
+  }
+
+  .traffic-legend [data-line="onibus"] {
+    --band: var(--bus-line);
+  }
+
+  .traffic-legend [data-line="brt"] {
+    --band: var(--brt-line);
   }
 
   .traffic-legend [data-line="L1"] {
