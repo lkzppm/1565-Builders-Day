@@ -10,6 +10,10 @@
 @import "../styles/buttons.css";
 @import "../styles/ui.css";
 @import "../styles/map.css";
+@import "../styles/map-shell.css";
+@import "../styles/painel.css";
+@import "../styles/cidadao.css";
+@import "../styles/swarm.css";
 
 /* A route shown again after Next.js kept it hidden comes back as it was left: its entrance does
  * not replay (components/ui/page-main.tsx sets data-revisit). */

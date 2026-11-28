@@ -159,7 +159,7 @@ export function analystTools(
     betaZodTool({
       name: "propor_acao",
       description:
-        "Envia uma recomendação de alocação de recurso ao revisor e, se ele não a reprovar, ao operador, que aprova ou recusa. Não executa nada. Use uma chamada por ação, depois de ter evidência das outras ferramentas. O resultado traz o id da proposta e o parecer do revisor.",
+        "Envia uma decisão de alocação de recurso ao revisor e, se ele não a reprovar, registra-a no painel, onde o operador a acompanha e audita. O envio à operação é simulado: nada é despachado de verdade. Use uma chamada por decisão, depois de ter evidência das outras ferramentas. O resultado traz o id da decisão e o parecer do revisor.",
       inputSchema: z.object({
         tipo: z
           .enum(["reforco_de_frota", "agente_de_transito", "ajuste_de_intervalo", "comunicado"])
@@ -184,8 +184,8 @@ export function analystTools(
         const admission = gate.admit(reapresenta);
         if (!admission.ok) {
           return {
-            result: { enviada_ao_operador: false, motivo: admission.motivo },
-            summary: `Não enviada: ${draft.titulo}`,
+            result: { registrada: false, motivo: admission.motivo },
+            summary: `Não registrada: ${draft.titulo}`,
           };
         }
         const id = crypto.randomUUID();
@@ -194,7 +194,7 @@ export function analystTools(
         if (revisao.parecer === "reprovada") {
           gate.reject(id, admission.generation);
           return {
-            result: { id, enviada_ao_operador: false, parecer_do_revisor: revisao },
+            result: { id, registrada: false, parecer_do_revisor: revisao },
             summary: `Reprovada: ${draft.titulo}`,
           };
         }
@@ -202,8 +202,8 @@ export function analystTools(
         return {
           result: {
             id,
-            enviada_ao_operador: true,
-            situacao: "pendente de aprovação do operador",
+            registrada: true,
+            situacao: "registrada no painel; envio à operação simulado",
             parecer_do_revisor: revisao,
           },
           summary: draft.titulo,

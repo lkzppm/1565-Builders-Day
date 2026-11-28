@@ -36,7 +36,7 @@ function proposeWith(revisao: Review) {
 test("a rejected proposal is on the trail but never reaches the operator", async () => {
   const { events, propose } = proposeWith({ parecer: "reprovada", justificativa: "A média é 14." });
   const result = await propose(draft);
-  expect(result.enviada_ao_operador).toBe(false);
+  expect(result.registrada).toBe(false);
   expect(result.parecer_do_revisor.justificativa).toBe("A média é 14.");
   expect(events.map((event) => event.type)).toEqual(["tool_start", "review", "tool_end"]);
 });
@@ -45,7 +45,7 @@ test("a proposal with a caveat reaches the operator with the caveat attached", a
   const revisao: Review = { parecer: "ressalva", justificativa: "Só 4 veículos." };
   const { events, propose } = proposeWith(revisao);
   const result = await propose(draft);
-  expect(result.enviada_ao_operador).toBe(true);
+  expect(result.registrada).toBe(true);
   const sent = events.find((event) => event.type === "proposal");
   expect(sent?.proposal).toMatchObject({ id: result.id, titulo: draft.titulo, revisao });
   expect(sent?.proposal).not.toHaveProperty("reapresenta");
@@ -57,5 +57,5 @@ test("a rejected proposal can be corrected once and no more", async () => {
   const second = await propose({ ...draft, reapresenta: first.id });
   expect(second.parecer_do_revisor.parecer).toBe("reprovada");
   const third = await propose({ ...draft, reapresenta: second.id });
-  expect(third).toEqual({ enviada_ao_operador: false, motivo: expect.any(String) });
+  expect(third).toEqual({ registrada: false, motivo: expect.any(String) });
 });

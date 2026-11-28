@@ -23,8 +23,8 @@ export function SiteHeader() {
         </Suspense>
         <div className="ml-auto flex items-center gap-3">
           <ThemeToggle />
-          <ButtonLink href="/painel" size="sm" arrow className="max-md:hidden">
-            Abrir o painel
+          <ButtonLink href="/painel" size="sm" arrow className="header-cta max-md:hidden">
+            Painel da Prefeitura
           </ButtonLink>
         </div>
       </div>

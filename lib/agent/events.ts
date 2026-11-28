@@ -60,5 +60,5 @@ export const TOOL_LABELS: Record<string, string> = {
   situacao_das_linhas: "Comparando as linhas",
   detalhe_da_linha: "Abrindo uma linha",
   mostrar_no_mapa: "Marcando no mapa",
-  propor_acao: "Enviando uma proposta ao revisor",
+  propor_acao: "Enviando uma decisão ao revisor",
 };

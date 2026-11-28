@@ -160,8 +160,8 @@ export async function runMock({ emit, read, signal, pace = 1 }: MockRun) {
 
   await pause(400);
   const proposed = sent.length
-    ? `Foram ao operador: ${sent.join("; ")}.`
-    : "Nada foi ao operador: a leitura não mostrou ponto lento nem comboio.";
+    ? `Ficaram registradas: ${sent.join("; ")}.`
+    : "Nada foi registrado: a leitura não mostrou ponto lento nem comboio.";
   const refused = slowest
     ? ` O revisor reprovou o reforço da linha ${slowest.linha}, como o roteiro prevê.`
     : "";

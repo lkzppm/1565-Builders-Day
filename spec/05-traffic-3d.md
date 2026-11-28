@@ -74,3 +74,25 @@ Surface choice: Tool Runner in a route handler (the playbook's default), because
 State on 2026-11-28 10:15 local: the tools and their error path are tested on live data, and the UI is checked in a browser. **The agent loop itself has not been run against the API**, because no key was available in the build session. First thing to do with a key: run "Analisar a cidade agora" and read what it does.
 
 Not found: an open real-time feed for metro, train or VLT.
+
+## Live map in 3D, metro estimate (2026-11-28, afternoon)
+
+What the map draws now (`components/map/`):
+
+| Path                           | What                                                                                                  |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `vehicle-motion.ts`            | Buses and BRT glide from where they are drawn to their newest fix over one poll (20 s), never past it |
+| `metro-frame.ts`               | Estimated trains placed car by car along the track on every frame                                     |
+| `traffic-layers.ts`            | Columns (city zoom), dots far out, `SimpleMeshLayer` models from zoom 13, metro track and stations    |
+| `traffic-map.tsx`              | One `requestAnimationFrame` loop, the "Camadas" toggle (Ônibus, Metrô, Agentes) and the bottom dock   |
+| `lib/traffic/metro.ts`         | The estimator: a pure function of time, tested in `metro.test.ts`                                     |
+| `lib/traffic/metro-lines.json` | Track and stations of lines 1, 2 and 4 from OpenStreetMap (`scripts/build-metro.mjs`, Overpass API)   |
+
+Metro, re-checked 2026-11-28 by web search: **no open real-time feed** for MetrôRio (nothing on data.rio, dados.gov.br, dados.mobilidade.rio; a third-party project, `saviobrendler/ramal`, says the same for SuperVia trains). So trains are **estimated** from published hours and headways, and labeled as such in the tooltip, the status line and the legend:
+
+- Hours: Monday to Saturday 05:00 to 24:00 (MetrôRio weekend notices in 2026, e.g. https://diariodotransporte.com.br/2026/07/25/metrorio-tem-alteracoes-no-atendimento-deste-fim-de-semana-25-e-26/). Sundays 07:00 to 23:00 is the usual timetable, not re-checked. Holidays are not modeled.
+- Headways: about 5 min on lines 1 and 2 (https://www.penaestrada.blog.br/como-usar-o-metro-no-rio-de-janeiro/, undated); line 4 6 min 30 s (https://diariodotransporte.com.br/2017/03/24/linhas-1-e-4-do-metro-do-rio-de-janeiro-terao-ligacao-direta/); the concession caps it at 10 min.
+- Line 4 runs Jardim Oceânico to General Osório in about 15.5 min (https://www.terra.com.br/noticias/infograficos/metro-rio/trajeto-01.htm), which sets its speed. Lines 1 and 2: 40 and 42 km/h between stations, 25 s per stop, six cars: assumptions.
+- In real operation lines 1 and 4 run through as one service and line 2 shares line 1's track from Central to Botafogo; the estimate runs each line on its own.
+
+Estimated trains are merged on the client (`components/map/use-traffic.ts`) and carry `estimated: true`: they never enter `/api/traffic`, the congestion cells or `lib/traffic/analysis.ts`. `TrafficStats` counts GPS vehicles only.

@@ -24,7 +24,7 @@ export const ROLES = {
   },
   revisor: {
     label: "Revisor",
-    mandate: "Confere cada proposta nos dados antes de ela chegar ao operador.",
+    mandate: "Confere cada decisão nos dados antes de ela ser registrada.",
     // A narrow check over a handful of queries: depth here only adds waiting.
     effort: "low",
     maxIterations: 6,

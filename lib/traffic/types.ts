@@ -1,7 +1,7 @@
 // The one shape the map and the agent tools read. Every data source (the SMTR live feeds today,
 // the hackathon dataset when it arrives) is normalized to this in its own adapter.
 
-export type VehicleMode = "onibus" | "brt";
+export type VehicleMode = "onibus" | "brt" | "metro";
 
 export type Vehicle = {
   id: string;
@@ -21,6 +21,11 @@ export type Vehicle = {
   bearing: number | null;
   /** Unix seconds of the GPS fix. */
   timestamp: number;
+  /**
+   * True when the position is not a GPS fix but an estimate (metro trains, placed from the
+   * timetable). The UI must say so, and estimates never enter the congestion grid or the analysis.
+   */
+  estimated?: boolean;
 };
 
 /** One square of the congestion grid: every vehicle seen inside it, averaged. */

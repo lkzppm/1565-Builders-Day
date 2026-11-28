@@ -1,8 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import type { AgentEvent, Proposal } from "@/lib/agent/events";
 import { AgentPanel } from "./agent-panel";
+import { useAgent } from "./use-agent";
 
 const proposal: Proposal = {
   id: "p1",
@@ -34,6 +35,11 @@ const stream: AgentEvent[] = [
   { type: "done" },
 ];
 
+function Harness() {
+  const agent = useAgent(() => {});
+  return <AgentPanel agent={agent} onHighlights={() => {}} />;
+}
+
 afterEach(() => vi.unstubAllGlobals());
 
 test("the panel shows the reviewer's work, its verdicts and the simulation label", async () => {
@@ -42,16 +48,18 @@ test("the panel shows the reviewer's work, its verdicts and the simulation label
     "fetch",
     vi.fn(async () => new Response(stream.map((event) => JSON.stringify(event)).join("\n"))),
   );
-  render(<AgentPanel onHighlights={() => {}} />);
+  render(<Harness />);
   await userEvent.click(screen.getByRole("button", { name: /Analisar a cidade agora/ }));
 
   expect(await screen.findByText(/^Simulação: roteiro fixo/)).toBeInTheDocument();
-  expect(screen.getByText("Revisor: Abrindo uma linha")).toBeInTheDocument();
-  // Rejected: on the trail with its reason, and not among the cards to approve.
+  expect(screen.getByText(/Revisor: Abrindo uma linha/)).toBeInTheDocument();
+  // Rejected: on the trail with its reason, and not among the recorded decisions.
   expect(screen.getByText("Reprovada pelo revisor: Reforçar a linha 232")).toBeInTheDocument();
   expect(screen.getByText("A média é 14 km/h, não 6.")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Aprovar: Reforçar a linha 232" })).toBeNull();
-  // Passed with a caveat: a card that carries the caveat next to the approve button.
-  expect(screen.getByRole("button", { name: `Aprovar: ${proposal.titulo}` })).toBeInTheDocument();
-  expect(screen.getByText("Ressalva do revisor.")).toBeInTheDocument();
+  const decisions = await screen.findByRole("region", { name: "Decisões revisadas", hidden: true });
+  expect(within(decisions).queryByText(/Reforçar a linha 232/)).toBeNull();
+  // Passed with a caveat: a recorded decision that carries the caveat, and nothing to approve.
+  expect(within(decisions).getByText(proposal.titulo)).toBeInTheDocument();
+  expect(within(decisions).getByText("Ressalva do revisor.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Aprovar/, hidden: true })).toBeNull();
 });
