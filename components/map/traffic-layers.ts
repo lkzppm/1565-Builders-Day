@@ -54,6 +54,15 @@ export type SceneInput = {
    * length is still a hairline at district zoom, lost on its own track.
    */
   carWidth: number;
+  /**
+   * A trip is drawn: the network, the stations and the picked line's full path step back, and only
+   * the trip's own vehicles are handed in (`motion` and `metro` are filtered by the caller).
+   */
+  trip?: boolean;
+  /** Layers drawn over the lines and under the vehicles (the trip). */
+  beneath?: Layer[];
+  /** Layers drawn over everything (the person's dot). */
+  above?: Layer[];
 };
 
 // SimpleMeshLayer compares `mesh` by reference: one deck mesh per mode for the whole session.
@@ -226,9 +235,10 @@ function regionsOf(colors: MapColors, version: number, near: boolean) {
         getColor: [...colors.fg, 190],
         getTextAnchor: "middle",
         getAlignmentBaseline: "center",
-        fontSettings: { sdf: true },
-        outlineWidth: 0.25,
-        outlineColor: [...colors.bg, 230],
+        fontSettings: { sdf: true, buffer: 8 },
+        // In SDF pixels at the atlas' 64 px font: a halo wide enough to cut the lines under it.
+        outlineWidth: 5,
+        outlineColor: [...colors.bg, 235],
         // Drawn at ground level like the wash under it: without this the pitched ground cuts
         // through the glyphs.
         parameters: { depthCompare: "always" },
@@ -252,17 +262,16 @@ export function trafficLayers(scene: SceneInput): Layer[] {
   const out: Layer[] = [];
   const bandColor = (vehicle: Vehicle) => colors[speedBand(vehicle.speedKmh)];
 
-  if (layers.has("regioes")) {
-    const regions = regionsOf(colors, scene.colorVersion, near);
-    // The regional agents stand at the same anchors with their region's name: one label is enough.
-    out.push(
-      ...(layers.has("agentes")
-        ? regions.filter((layer) => layer.id !== "regions-labels")
-        : regions),
-    );
-  }
+  // The wash and its borders lie under everything; the names come later, over the lines, so no
+  // line strikes through them. The regional agents stand at the same anchors with their region's
+  // name: one label is enough.
+  const regions = layers.has("regioes") ? regionsOf(colors, scene.colorVersion, near) : [];
+  out.push(...regions.filter((layer) => layer.id !== "regions-labels"));
+  const regionNames = layers.has("agentes")
+    ? []
+    : regions.filter((layer) => layer.id === "regions-labels");
 
-  if (layers.has("lentidao")) {
+  if (layers.has("lentidao") && !scene.trip) {
     out.push(
       new ColumnLayer<TrafficCell>({
         id: "cells",
@@ -282,7 +291,7 @@ export function trafficLayers(scene: SceneInput): Layer[] {
   }
 
   // The picked line's own path is drawn whatever "trajetos" says: it is what was searched for.
-  if (scene.busLines && (line || layers.has("trajetos"))) {
+  if (scene.busLines && !scene.trip && (line || layers.has("trajetos"))) {
     out.push(
       new PathLayer<BusLinePath>({
         id: "bus-lines",
@@ -309,7 +318,7 @@ export function trafficLayers(scene: SceneInput): Layer[] {
     );
   }
 
-  if (layers.has("metro")) {
+  if (layers.has("metro") && !scene.trip) {
     const lines = line ? METRO_LINES.filter((item) => item.id === line) : METRO_LINES;
     out.push(
       new PathLayer<MetroLine>({
@@ -366,6 +375,9 @@ export function trafficLayers(scene: SceneInput): Layer[] {
       );
     }
   }
+
+  out.push(...regionNames);
+  if (scene.beneath) out.push(...scene.beneath);
 
   if (scene.selected) {
     const at =
@@ -446,7 +458,7 @@ export function trafficLayers(scene: SceneInput): Layer[] {
             stroked: brt,
             lineWidthMaxPixels: 2,
             getRadius: 22,
-            radiusMinPixels: line ? 6 : 3,
+            radiusMinPixels: line || scene.trip ? 6 : 3,
             radiusMaxPixels: 9,
             updateTriggers: {
               getPosition: scene.frame,
@@ -495,6 +507,7 @@ export function trafficLayers(scene: SceneInput): Layer[] {
       );
     }
   }
+  if (scene.above) out.push(...scene.above);
   return out;
 }
 

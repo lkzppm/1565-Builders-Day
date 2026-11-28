@@ -21,6 +21,9 @@ const TOKENS = {
   accent: "var(--accent)",
   accent2: "var(--accent-2)",
   fg: "var(--fg)",
+  fgMuted: "var(--fg-muted)",
+  // The ring around the person's dot: light on both themes, as a location dot is.
+  locationRing: "light-dark(var(--bg), var(--fg))",
   raised: "var(--bg-raised)",
   bg: "var(--bg)",
   L1: "var(--metro-1)",

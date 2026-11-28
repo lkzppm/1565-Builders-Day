@@ -65,6 +65,22 @@ describe("trafficLayers gating", () => {
     expect(ids(["regioes", "agentes"])).toEqual(["regions-fill", "regions-borders"]);
   });
 
+  it("names the regions over the lines, still under the vehicles", () => {
+    expect(ids(["onibus", "trajetos", "regioes"])).toEqual([
+      "regions-fill",
+      "regions-borders",
+      "bus-lines",
+      "regions-labels",
+      "vehicles-onibus-dots",
+    ]);
+  });
+
+  it("steps the network and congestion back while a trip is drawn", () => {
+    expect(ids(["onibus", "trajetos", "lentidao"], { trip: true, line: "474" })).toEqual([
+      "vehicles-onibus-dots",
+    ]);
+  });
+
   it("rings the selected vehicle", () => {
     expect(ids(["onibus"], { selected: "bus-1" })).toEqual([
       "selected-halo",
