@@ -129,7 +129,7 @@ export function trafficTools(emit: Emit) {
     betaZodTool({
       name: "propor_acao",
       description:
-        "Registra uma recomendação de alocação de recurso para o operador aprovar ou recusar. Não executa nada. Use uma chamada por ação, depois de ter evidência das outras ferramentas.",
+        "Registra uma decisão de alocação de recurso no painel, onde o operador a acompanha e audita. O envio à operação é simulado: nada é despachado de verdade. Use uma chamada por decisão, depois de ter evidência das outras ferramentas.",
       inputSchema: z.object({
         tipo: z
           .enum(["reforco_de_frota", "agente_de_transito", "ajuste_de_intervalo", "comunicado"])
@@ -150,7 +150,7 @@ export function trafficTools(emit: Emit) {
         const proposal: Proposal = { id: crypto.randomUUID(), ...input };
         emit({ type: "proposal", proposal });
         return {
-          result: { registrada: true, situacao: "pendente de aprovação do operador" },
+          result: { registrada: true, situacao: "registrada no painel; envio à operação simulado" },
           summary: input.titulo,
         };
       }),
