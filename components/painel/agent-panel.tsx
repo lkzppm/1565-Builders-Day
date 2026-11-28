@@ -51,6 +51,11 @@ export function AgentPanel({
           <p>
             O analista investiga e propõe, o revisor confere cada proposta nos dados. Você decide.
           </p>
+          {turns.some((turn) => turn.simulated) ? (
+            <p className="agent-simulated">
+              Simulação: roteiro fixo sobre os dados ao vivo, sem chamadas ao modelo.
+            </p>
+          ) : null}
         </div>
       </header>
 
@@ -72,11 +77,6 @@ export function AgentPanel({
           // biome-ignore lint/suspicious/noArrayIndexKey: turns are append-only.
           <article key={index} className="agent-turn">
             <p className="agent-question">{turn.question}</p>
-            {turn.simulated ? (
-              <p className="agent-simulated">
-                Simulação: roteiro fixo sobre os dados ao vivo, sem chamadas ao modelo.
-              </p>
-            ) : null}
             <ol className="agent-steps">
               {turn.steps.map((step) => (
                 <li

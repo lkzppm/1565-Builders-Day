@@ -212,8 +212,10 @@
     font-size: 0.875rem;
   }
 
-  .agent-simulated {
-    align-self: flex-start;
+  /* In the panel head, so it stays on screen while the trail scrolls. */
+  .agent-head .agent-simulated {
+    display: inline-block;
+    margin-top: 0.375rem;
     padding: 0.25rem 0.5rem;
     border: 1px dashed var(--warning);
     border-radius: 0.5rem;
