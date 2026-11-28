@@ -1552,11 +1552,28 @@
   outline: none;
 }
 
-/* "Ao vivo" / "Simulação" (components/cidadao/simulation-mode.tsx): centered under the section
-   switch; on a phone, at the left under the search bars, clear of the locate button. While simulating,
-   the notice with the simulated clock stays on screen and the legend's "Ao vivo" line goes, so
-   nothing on screen reads as live. No motion of its own besides the switch's indicator (ui.css). */
+/* The simulation (components/cidadao/simulation-mode.tsx). Its "Ao vivo | Simulação" switch sits
+   in the legend card, so only a wide screen has one. Its notices float centered under the section
+   switch; on a phone, at the left under the search bars. While simulating, the notice with the
+   simulated clock stays on screen and the legend says "Simulação", so nothing on screen reads as
+   live. No motion of its own besides the switch's indicator (ui.css). */
 @layer components {
+  /* As wide as the legend card, which pads more at the left for its text: the switch sits evenly. */
+  .sim-switch[data-slot="segmented-control"] {
+    display: flex;
+    margin: 0.125rem 0 0.125rem -0.25rem;
+    padding: 2px;
+    border-width: 1px;
+  }
+
+  .sim-switch [data-slot="segmented-control-item"] {
+    flex: 1;
+    height: 1.75rem;
+    padding-inline: 0.75rem;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+
   .sim-mode {
     z-index: 3;
     top: calc(var(--chrome-top, 5rem) + 3.75rem);
@@ -1572,27 +1589,6 @@
 
   .sim-mode > * {
     pointer-events: auto;
-  }
-
-  .sim-switch {
-    padding: 0.1875rem;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    box-shadow:
-      inset 0 1px 0 color-mix(in oklab, var(--fg) 5%, transparent),
-      var(--shadow-pop);
-  }
-
-  .sim-switch [data-slot="segmented-control"] {
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
-
-  .sim-switch [data-slot="segmented-control-item"] {
-    height: 2rem;
-    padding-inline: 0.875rem;
-    font-size: 0.8125rem;
   }
 
   .sim-notice,
@@ -1616,20 +1612,27 @@
     border-color: var(--danger);
   }
 
+  .sim-notice,
   .sim-offer {
     display: grid;
     justify-items: center;
     gap: 0.5rem;
+  }
+
+  .sim-offer {
     border-color: var(--line-strong);
   }
 
+  .sim-notice p,
   .sim-offer p {
     margin: 0;
   }
 
-  /* A replay is not live: the legend's "Ao vivo · hh:mm" line would contradict the notice. */
-  .sim-mode[data-sim] ~ .map-legend .map-legend-live {
-    display: none;
+  /* "Voltar ao vivo" is the way out where there is no switch: a wide screen has the legend's. */
+  @media (min-width: 60rem) {
+    .sim-notice .sim-exit {
+      display: none;
+    }
   }
 
   /* Tablets: centered between the legend side and the layer rail at the right. */
@@ -1650,34 +1653,9 @@
     }
   }
 
-  @media (max-width: 40rem) {
-    .sim-mode {
-      /* Under the mode switch and the two bars, which sit on top on a phone. */
-      top: calc(var(--chrome-top, 4.5rem) + 10.875rem);
-      left: var(--chrome-edge, 0.5rem);
-      width: calc(100% - 2 * var(--chrome-edge, 0.5rem) - 4rem);
-      align-items: flex-start;
-      translate: none;
-    }
-
-    .sim-notice,
-    .sim-error,
-    .sim-offer {
-      justify-items: start;
-      text-align: start;
-    }
-
-    /* The legend chip says only "Ao vivo" here: it goes while simulating. */
-    .sim-mode[data-sim] ~ .map-legend {
-      display: none;
-    }
-  }
-}
-
-/* The simulation switch below 60rem, after its own rules above so these win: at the left under
-   the bars, wherever they end in each mode (the mode switch, then one bar or the card of two).
-   Solid like everything else over the map on a phone. */
-@layer components {
+  /* Below 60rem, after the rules above so these win: at the left under the bars, wherever they
+     end in each mode (the mode switch, then one bar or the card of two). Solid like everything
+     else over the map on a phone. */
   @media (max-width: 59.99rem) {
     .sim-mode {
       top: calc(var(--chrome-top, 4.5rem) + 6.875rem);
@@ -1691,14 +1669,10 @@
       top: calc(var(--chrome-top, 4.5rem) + 10.1875rem);
     }
 
-    .sim-mode :is(.sim-switch, .sim-notice, .sim-error, .sim-offer).material {
+    .sim-mode :is(.sim-notice, .sim-error, .sim-offer).material {
       background: var(--bg);
       backdrop-filter: none;
       -webkit-backdrop-filter: none;
-    }
-
-    .sim-switch {
-      box-shadow: none;
     }
 
     .sim-notice,

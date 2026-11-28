@@ -131,6 +131,20 @@
     fill: color-mix(in oklab, var(--accent-2) 16%, var(--bg-raised));
   }
 
+  /* An agent in the swarm figure, in the blue of its level on the map. */
+  .agent-mark[data-level="regional"] {
+    fill: var(--agent-regional);
+  }
+  .agent-mark[data-level="rota"] {
+    fill: var(--agent-rota);
+  }
+  .agent-mark[data-level="linha"] {
+    fill: var(--agent-linha);
+  }
+  .agent-mark[data-level="onibus"] {
+    fill: var(--agent-veiculo);
+  }
+
   /* Figure type. SVG font sizes are in viewBox units; narrow screens get larger ones. */
   .node-label {
     font-size: 16px;

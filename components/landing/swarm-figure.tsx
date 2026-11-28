@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import {
   AgentNode,
+  agentFoot,
   DirectiveDiamond,
   enter,
   Forbidden,
@@ -38,14 +39,21 @@ type Node = {
   parent?: string;
 };
 
+// Each agent is the character, `h` tall, with its level's name under it; `w` is its width.
 const SIZE: Record<Exclude<Level, "onibus">, { w: number; h: number; label: string }> = {
-  regional: { w: 144, h: 48, label: "Regional" },
-  rota: { w: 108, h: 40, label: "Rota" },
-  linha: { w: 92, h: 38, label: "Linha" },
+  regional: { w: 44, h: 52, label: "Regional" },
+  rota: { w: 38, h: 44, label: "Rota" },
+  linha: { w: 32, h: 38, label: "Linha" },
 };
-const ROW: Record<Level, number> = { regional: 86, rota: 192, linha: 292, onibus: 400 };
+// The centre of each level's characters; for the buses, the road.
+const ROW: Record<Level, number> = { regional: 76, rota: 198, linha: 313, onibus: 436 };
 const BUS_W = 44;
-const BUS_TOP = ROW.onibus - 22;
+// The bus's agent rides on its roof.
+const RIDER = 16;
+const RIDER_Y = ROW.onibus - 22.5;
+const BUS_TOP = RIDER_Y - RIDER / 2 - 4;
+// The middle of a bus and its rider, where the halos sit.
+const BUS_MID = ROW.onibus - 17;
 
 function buildTree(): Node[] {
   const nodes: Node[] = [{ id: "g", level: "regional", x: 500, y: ROW.regional, ...SIZE.regional }];
@@ -80,7 +88,7 @@ const top = (v: Node): [number, number] => [
   v.x,
   v.level === "onibus" ? BUS_TOP : v.y - v.h / 2 - 4,
 ];
-const bottom = (v: Node): [number, number] => [v.x, v.y + v.h / 2 + 4];
+const bottom = (v: Node): [number, number] => [v.x, v.y + agentFoot(v.h)];
 
 type Edge = { id: string; child: Node; parent: Node; a: [number, number]; b: [number, number] };
 
@@ -194,7 +202,12 @@ function Nodes({ labels }: { labels: boolean }) {
         if (v.level === "onibus") {
           const k = busIndex++;
           const beat = BUS_BEATS[v.id];
-          const bus = <Vehicle x={v.x} y={v.y} w={BUS_W} kind="bus" />;
+          const bus = (
+            <>
+              <Vehicle x={v.x} y={v.y} w={BUS_W} kind="bus" />
+              <AgentNode x={v.x} y={RIDER_Y} s={RIDER} level="onibus" />
+            </>
+          );
           return (
             <g
               key={v.id}
@@ -225,9 +238,8 @@ function Nodes({ labels }: { labels: boolean }) {
               <AgentNode
                 x={v.x}
                 y={v.y}
-                w={v.w}
-                h={v.h}
-                strong={v.level === "regional"}
+                s={v.h}
+                level={v.level}
                 label={labels ? SIZE[v.level].label : undefined}
               />
             </Bumps>
@@ -293,19 +305,17 @@ function Messages() {
       {/* The bus that sees the problem, and the bus that receives the answer. */}
       <circle
         cx={node("b010").x}
-        cy={ROW.onibus - 11}
+        cy={BUS_MID}
         r={30}
         className="lp lp-halo fill-none stroke-warning"
         strokeWidth={2.5}
         opacity={0}
         style={loop(P, B)}
       />
-      <rect
-        x={n(node("g").x - 82)}
-        y={n(ROW.regional - 30)}
-        width={164}
-        height={60}
-        rx={30}
+      <circle
+        cx={node("g").x}
+        cy={ROW.regional}
+        r={38}
         className="lp lp-halo fill-none stroke-accent"
         strokeWidth={2.5}
         opacity={0}
@@ -313,7 +323,7 @@ function Messages() {
       />
       <circle
         cx={node("b011").x}
-        cy={ROW.onibus - 11}
+        cy={BUS_MID}
         r={30}
         className="lp lp-halo fill-none stroke-accent"
         strokeWidth={2.5}
@@ -324,12 +334,27 @@ function Messages() {
   );
 }
 
-// What the hierarchy forbids: a bus talking straight to its region.
+// What the hierarchy forbids: a bus talking straight to its region. The curve leaves the last bus
+// and reaches the regional agent's head; the cross sits on it.
+const SHORTCUT: [number, number][] = [
+  [716, 420],
+  [780, 326],
+  [772, 98],
+  [534, 70],
+];
+const CROSS_AT = 0.42;
+const CROSS = [0, 1].map((axis) => {
+  const [p0, p1, p2, p3] = SHORTCUT.map((point) => point[axis]);
+  const u = 1 - CROSS_AT;
+  return u ** 3 * p0 + 3 * u * u * CROSS_AT * p1 + 3 * u * CROSS_AT ** 2 * p2 + CROSS_AT ** 3 * p3;
+});
+
 function Rule() {
+  const [from, c1, c2, to] = SHORTCUT.map((point) => point.join(" "));
   return (
     <g className="en en-fade" style={enter(1.4)}>
       <path
-        d="M716 386C774 300 762 112 580 88"
+        d={`M${from}C${c1} ${c2} ${to}`}
         className="fill-none stroke-danger"
         strokeWidth={2}
         strokeDasharray="5 6"
@@ -337,7 +362,7 @@ function Rule() {
         opacity={0.7}
       />
       <g className="en en-stamp" style={enter(1.62)}>
-        <Forbidden x={752} y={236} r={10} />
+        <Forbidden x={CROSS[0]} y={CROSS[1]} r={10} />
       </g>
     </g>
   );
@@ -350,7 +375,7 @@ function Universe({ x, name }: { x: number; name: string }) {
       <text x={x} y={168} textAnchor="middle" className="region-label fill-muted">
         {name.toUpperCase()}
       </text>
-      <g transform={`translate(${x - 250} 150) scale(0.5)`}>
+      <g transform={`translate(${x - 250} 155) scale(0.5)`}>
         {EDGES.map((e) => (
           <line
             key={e.id}
@@ -364,9 +389,12 @@ function Universe({ x, name }: { x: number; name: string }) {
         ))}
         {TREE.map((v) =>
           v.level === "onibus" ? (
-            <Vehicle key={v.id} x={v.x} y={v.y} w={BUS_W} />
+            <g key={v.id}>
+              <Vehicle x={v.x} y={v.y} w={BUS_W} />
+              <AgentNode x={v.x} y={RIDER_Y} s={RIDER} level="onibus" />
+            </g>
           ) : (
-            <AgentNode key={v.id} x={v.x} y={v.y} w={v.w} h={v.h} strong={v.level === "regional"} />
+            <AgentNode key={v.id} x={v.x} y={v.y} s={v.h} level={v.level} />
           ),
         )}
       </g>
@@ -380,7 +408,7 @@ const LABEL =
 function Canvas({ wide }: { wide: boolean }) {
   return (
     <svg
-      viewBox={wide ? "30 8 940 448" : "276 10 504 440"}
+      viewBox={wide ? "30 8 940 484" : "276 10 504 476"}
       className={`swarm-svg ${wide ? "swarm-wide" : "swarm-narrow"}`}
       role="img"
       aria-label={LABEL}
@@ -406,7 +434,7 @@ function Canvas({ wide }: { wide: boolean }) {
       <Messages />
       <text
         x={500}
-        y={438}
+        y={ROW.onibus + 38}
         textAnchor="middle"
         className="fig-label fill-muted en en-fade"
         style={enter(1.1)}
