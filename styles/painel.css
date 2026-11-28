@@ -25,11 +25,6 @@
     }
   }
 
-  /* The header's call to action leads here: on this screen it would point at itself. */
-  html:has(.dashboard) .header-cta {
-    display: none;
-  }
-
   /* Enxame de agentes: a fold in the city column. Open, it takes the column's remaining height
      and its message feed scrolls inside. */
   .traffic-overlay > .swarm-surface {
