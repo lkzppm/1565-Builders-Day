@@ -32,8 +32,28 @@ export function arrivalsEx(pts: TrackPt[], shp: Shape): ArrivalEx[] {
 
 /** Tempo observado no trecho que termina no ponto q do traçado (do ponto q-1 ao q). */
 export interface Obs { shape: string; q: number; a: string; b: string; t: number; av: number; dt: number; len: number }
-export interface DayObs { obs: Obs[]; arr: { key: string; t: number; av: number }[] }
-export const newDayObs = (): DayObs => ({ obs: [], arr: [] });
+/** Até esta distância do início do traçado o veículo ainda está no ponto de partida (m). */
+export const ORIGEM_M = 150;
+/**
+ * Uma permanência de um veículo na origem do traçado: os registros [t, m] feitos lá e o primeiro registro adiante
+ * (tDep; avDep é quando ele fica disponível). Infinity se o trecho acaba na origem.
+ */
+export interface Park { shape: string; v: string; pts: [number, number][]; tDep: number; avDep: number }
+export interface DayObs { obs: Obs[]; arr: { key: string; t: number; av: number }[]; park: Park[] }
+export const newDayObs = (): DayObs => ({ obs: [], arr: [], park: [] });
+
+export function parksOf(pts: TrackPt[], shape: string, v: string): Park[] {
+  const out: Park[] = [];
+  let cur: Park | null = null;
+  for (const p of pts) {
+    if (p.off > 60 || p.off < 0) continue;
+    if (p.dist <= ORIGEM_M) {
+      if (!cur) out.push((cur = { shape, v, pts: [], tDep: Infinity, avDep: Infinity }));
+      cur.pts.push([p.t, p.m]);
+    } else if (cur) { cur.tDep = p.t; cur.avDep = Math.max(p.t, p.m); cur = null; }
+  }
+  return out;
+}
 
 export function segObsOf(arr: ArrivalEx[], shp: Shape): Obs[] {
   const out: Obs[] = [];
@@ -51,6 +71,7 @@ export function observeRun(day: DayObs, run: Run, gtfs: Gtfs): void {
   const arr = arrivalsEx(run.pts, shp);
   for (const a of arr) day.arr.push({ key: shp.id + "|" + a.q, t: a.t, av: a.av });
   for (const o of segObsOf(arr, shp)) day.obs.push(o);
+  for (const pk of parksOf(run.pts, shp.id, run.v)) day.park.push(pk);
 }
 
 /** [mediana, p25, p75, n] em segundos */
@@ -64,6 +85,8 @@ export interface SegModel {
   /** velocidade típica por traçado, m/s */
   speed: Record<string, number>;
   speedGlobal: number;
+  /** traçado -> tempo na origem, do primeiro registro lá até o primeiro adiante (>= 3 permanências). Ausente em modelos antigos. */
+  dwell?: Record<string, Stat>;
 }
 
 export function quantile(sorted: ArrayLike<number>, p: number): number {
@@ -104,7 +127,14 @@ export function buildSegModel(days: DayObs[], dias: string[] = []): SegModel {
   for (const [k, a] of bp) pairs[k] = stat(a);
   const speed: Record<string, number> = {};
   for (const [s, a] of sp) if (a.length >= 10) speed[s] = Math.round(median(a) * 100) / 100;
-  return { dias, shapes, pairs, speed, speedGlobal: all.length ? Math.round(median(all) * 100) / 100 : 5 };
+  const dw = new Map<string, number[]>();
+  for (const d of days) for (const pk of d.park) if (Number.isFinite(pk.tDep)) {
+    let a = dw.get(pk.shape); if (!a) dw.set(pk.shape, (a = []));
+    a.push(pk.tDep - pk.pts[0][0]);
+  }
+  const dwell: Record<string, Stat> = {};
+  for (const [s, a] of dw) if (a.length >= 3) dwell[s] = stat(a);
+  return { dias, shapes, pairs, speed, speedGlobal: all.length ? Math.round(median(all) * 100) / 100 : 5, dwell };
 }
 
 export const speedOf = (m: SegModel, shape: string) => m.speed[shape] ?? m.speedGlobal;
@@ -130,6 +160,10 @@ export interface Cond {
   /** razão observado/histórico por traçado (>= 3 obs) e da rede */
   shapeRatio: Map<string, number>;
   netRatio: number;
+  /** traçado -> veículos parados na origem em T (id -> desde quando), pelo que já estava disponível */
+  fila: Map<string, Map<string, number>>;
+  /** traçado -> instantes das saídas da origem já disponíveis em T, em ordem */
+  saidas: Map<string, number[]>;
 }
 
 export function condAt(day: DayObs, T: number, seg: SegModel, gtfs: Gtfs, janela = 2400): Cond {
@@ -159,5 +193,20 @@ export function condAt(day: DayObs, T: number, seg: SegModel, gtfs: Gtfs, janela
   for (const a of day.arr) if (a.av < T && a.t < T) { const c = lastArr.get(a.key); if (c === undefined || a.t > c) lastArr.set(a.key, a.t); }
   const shapeRatio = new Map<string, number>();
   for (const [s, a] of rs) if (a.length >= 3) shapeRatio.set(s, median(a));
-  return { T, recent, lastArr, shapeRatio, netRatio: all.length >= 20 ? median(all) : 1 };
+  const fila = new Map<string, Map<string, number>>();
+  const sai = new Map<string, Set<number>>();
+  for (const pk of day.park) {
+    let first = -1, last = -1;
+    for (const [t, m] of pk.pts) if (t < T && m < T) { if (first < 0) first = t; last = t; }
+    if (first < 0) continue;
+    if (pk.avDep < T) { let s = sai.get(pk.shape); if (!s) sai.set(pk.shape, (s = new Set())); s.add(pk.tDep); continue; }
+    // sem registro novo há mais de 5 min: não dá para dizer que continua lá (mesmo limite do sinal velho)
+    if (T - last > 300) continue;
+    let f = fila.get(pk.shape); if (!f) fila.set(pk.shape, (f = new Map()));
+    const c = f.get(pk.v);
+    if (c === undefined || first < c) f.set(pk.v, first);
+  }
+  const saidas = new Map<string, number[]>();
+  for (const [s, a] of sai) saidas.set(s, [...a].sort((x, y) => x - y));
+  return { T, recent, lastArr, shapeRatio, netRatio: all.length >= 20 ? median(all) : 1, fila, saidas };
 }
