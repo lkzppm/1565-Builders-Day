@@ -53,7 +53,7 @@ A lógica do projeto (dados, mapa, agente, painéis) foi escrita no evento, a pa
 
 https://rioway.vercel.app
 
-**Para testar:** abra `/painel`, clique em "Analisar a cidade agora" e acompanhe o analista consultar a frota e marcar os pontos no mapa, e o revisor conferir cada decisão. Leia o parecer do revisor em cada cartão da aba "Decisões". Ligue e desligue as camadas Ônibus, Metrô e Agentes na base do mapa e aproxime para ver os veículos e os agentes em 3D. Depois abra `/mapa`, digite uma linha (por exemplo `474`) e siga um veículo.
+**Para testar:** abra `/painel`, clique em "Analisar a cidade agora" e acompanhe o analista consultar a frota e marcar os pontos no mapa, e o revisor conferir cada decisão. Leia o parecer do revisor em cada cartão da aba "Decisões". Ligue e desligue as camadas Ônibus, Metrô e Agentes na base do mapa e aproxime para ver os veículos e os agentes em 3D. Depois abra `/mapa`, digite uma linha (por exemplo `474`) e siga um veículo. Por fim abra `/previsao`, escolha a linha 629 e um ponto, toque o relógio simulado e compare cada previsão de chegada com a chegada observada.
 
 ## O que é real e o que é simulado
 
@@ -66,6 +66,7 @@ https://rioway.vercel.app
 **Simulado ou limitado**
 
 - **Uma decisão do analista não despacha nada.** Ela fica registrada só na tela; não há integração com sistemas do COR, da SMTR ou dos consórcios.
+- **A previsão de chegada em `/previsao` é um replay, não tempo real.** A página percorre, com relógio simulado, os 90 minutos de sábado, 21/11/2026, dos cinco exemplos do desafio: as previsões são do motor (`engine/onibus`), calculadas só com o GPS anterior a cada instante por um modelo treinado nos sábados 07/11 e 14/11, e as chegadas reais são o gabarito dos exemplos (arquivos gerados por `node engine/onibus/replay-previsao.ts`).
 - **O metrô é estimativa, não GPS.** Não encontramos feed aberto em tempo real do MetrôRio. Os trens das linhas 1, 2 e 4 são posicionados pela grade horária e pelos intervalos publicados, sobre o traçado do OpenStreetMap, e aparecem rotulados como "posição estimada pela grade horária" no mapa, na legenda e na busca. Eles não entram nos dados que o analista lê.
 - **O enxame no mapa é escrito por regras.** Os relatórios, consultas e diretivas dos personagens vêm de regras em código sobre o GPS ao vivo, e o painel diz isso. Os agentes LLM de cada nível estão no motor do time (`engine/`), que roda sobre o acervo do desafio e ainda não alimenta o mapa. Uma diretiva aparece como "sugerida por regra, não enviada à operação".
 - **O GPS dos ônibus é uma sonda do trânsito, não o trânsito.** Um ônibus parado pode estar num ponto. O agente trabalha com padrões e diz quando algo é hipótese.
