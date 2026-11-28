@@ -79,7 +79,7 @@ const DOORS = [
   {
     who: "Operador do CCO",
     title: "Painel do operador",
-    body: "A frota no mapa e um agente que propõe. Você aprova.",
+    body: "A frota no mapa e o trabalho dos agentes, passo a passo.",
     href: "/painel",
     action: "Abrir o painel",
     variant: "primary" as const,

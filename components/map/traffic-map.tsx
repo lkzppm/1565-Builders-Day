@@ -22,6 +22,7 @@ import type { Swarm } from "@/lib/swarm/types";
 import { SECTIONS, type SectionId } from "@/lib/traffic/sections";
 import { METRO_ATTRIBUTION, SMTR_ATTRIBUTION } from "@/lib/traffic/smtr-attribution";
 import type { TrafficCell, TrafficSnapshot } from "@/lib/traffic/types";
+import { useRetained } from "@/lib/use-retained";
 import { MAP_LAYERS, type MapFrame, type MapLayerId } from "./frame";
 import { buildMapStyle, type MapColors, readMapColors } from "./map-style";
 import { MetroFrame } from "./metro-frame";
@@ -114,12 +115,19 @@ export function TrafficMap({
   }));
   const offerAgents = swarm !== undefined;
 
-  // The map: created once, restyled when the theme flips. Its frame loop lives here too.
-  useEffect(() => {
+  // The highlights the camera last moved to, so showing the route again does not fly again.
+  const flown = useRef<MapHighlight[] | undefined>(undefined);
+
+  // The map: created once and kept while its route is hidden (lib/use-retained.ts), so coming
+  // back shows it as it was left instead of loading style, tiles and layers again. Restyled when
+  // the theme flips, including while it was hidden. Its frame loop lives here too, and stops
+  // while the route is hidden.
+  useRetained(() => {
     const element = host.current;
-    if (!element) return;
+    if (!element) return { show() {}, hide() {}, dispose() {} };
     setWorkerUrl("/maplibre/maplibre-gl-worker.mjs"); // scripts/copy-map-worker.mjs
     const first = readMapColors(element);
+    let painted = first;
     scene.colors = first;
     scene.colorVersion += 1;
     scene.dirty = true;
@@ -155,18 +163,15 @@ export function TrafficMap({
 
     const restyle = () => {
       const next = readMapColors(element);
+      if (JSON.stringify(next) === JSON.stringify(painted)) return;
+      painted = next;
       instance.setStyle(buildMapStyle(next));
       scene.colors = next;
       scene.colorVersion += 1;
       scene.dirty = true;
     };
     const theme = new MutationObserver(restyle);
-    theme.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme", "style"],
-    });
     const scheme = matchMedia("(prefers-color-scheme: light)");
-    scheme.addEventListener("change", restyle);
 
     const motionQuery = matchMedia("(prefers-reduced-motion: reduce)");
     const readMotion = () => {
@@ -174,8 +179,6 @@ export function TrafficMap({
       scene.metroClock = Date.now();
       scene.dirty = true;
     };
-    readMotion();
-    motionQuery.addEventListener("change", readMotion);
 
     // One loop for every animated layer. It rebuilds the deck layers only when something moved:
     // a bus still gliding, the trains (always running unless motion is reduced), the agents, a
@@ -268,20 +271,37 @@ export function TrafficMap({
         raf = requestAnimationFrame(tick);
       }
     };
-    document.addEventListener("visibilitychange", onVisibility);
-    if (!document.hidden) raf = requestAnimationFrame(tick);
-
-    return () => {
-      cancelAnimationFrame(raf);
-      document.removeEventListener("visibilitychange", onVisibility);
-      motionQuery.removeEventListener("change", readMotion);
-      theme.disconnect();
-      scheme.removeEventListener("change", restyle);
-      instance.remove();
-      map.current = null;
-      overlay.current = null;
+    return {
+      show() {
+        restyle();
+        theme.observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ["data-theme", "style"],
+        });
+        scheme.addEventListener("change", restyle);
+        readMotion();
+        motionQuery.addEventListener("change", readMotion);
+        document.addEventListener("visibilitychange", onVisibility);
+        onVisibility();
+      },
+      // Hidden, MapLibre stops drawing by itself; its ResizeObserver redraws at the right size
+      // on the way back. The frame loop is ours to stop.
+      hide() {
+        cancelAnimationFrame(raf);
+        lastTick = 0;
+        document.removeEventListener("visibilitychange", onVisibility);
+        motionQuery.removeEventListener("change", readMotion);
+        theme.disconnect();
+        scheme.removeEventListener("change", restyle);
+      },
+      dispose() {
+        instance.remove();
+        if (map.current === instance) map.current = null;
+        if (overlay.current === deck) overlay.current = null;
+        flown.current = undefined;
+      },
     };
-  }, [scene]);
+  });
 
   // A new reading, or another line picked: buses glide toward their new fixes.
   useEffect(() => {
@@ -310,6 +330,8 @@ export function TrafficMap({
   useEffect(() => {
     const instance = map.current;
     if (!instance || !highlights?.length) return;
+    const moved = flown.current !== highlights;
+    flown.current = highlights;
     const markers = highlights.map((highlight) => {
       const element = document.createElement("div");
       element.className = "map-pin";
@@ -318,13 +340,15 @@ export function TrafficMap({
         .setLngLat([highlight.lng, highlight.lat])
         .addTo(instance);
     });
-    setSection(null);
-    if (highlights.length === 1) {
-      instance.flyTo({ center: [highlights[0].lng, highlights[0].lat], zoom: 15, pitch: 55 });
-    } else {
-      const bounds = new LngLatBounds();
-      for (const highlight of highlights) bounds.extend([highlight.lng, highlight.lat]);
-      instance.fitBounds(bounds, { padding: 120, maxZoom: 15, pitch: 45 });
+    if (moved) {
+      setSection(null);
+      if (highlights.length === 1) {
+        instance.flyTo({ center: [highlights[0].lng, highlights[0].lat], zoom: 15, pitch: 55 });
+      } else {
+        const bounds = new LngLatBounds();
+        for (const highlight of highlights) bounds.extend([highlight.lng, highlight.lat]);
+        instance.fitBounds(bounds, { padding: 120, maxZoom: 15, pitch: 45 });
+      }
     }
     return () => {
       for (const marker of markers) marker.remove();

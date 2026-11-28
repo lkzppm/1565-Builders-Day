@@ -21,9 +21,9 @@ export default function HomePage() {
               Quando chega o próximo ônibus?
             </p>
             <p className="lede enter max-w-[29rem]" style={{ "--i": 13 } as React.CSSProperties}>
-              Um enxame de agentes cruza o GPS da frota com o plano da SMTR: prevê a chegada no
-              ponto, aponta o que saiu do planejado e leva cada alerta a um operador, que decide o
-              que avisar ao passageiro.
+              Um enxame de agentes autônomos cruza o GPS da frota com o plano da SMTR: prevê a
+              chegada no ponto, aponta o que saiu do planejado e decide sozinho o que avisar ao
+              passageiro.
             </p>
           </div>
           <div className="enter flex flex-wrap gap-4" style={{ "--i": 15 } as React.CSSProperties}>

@@ -6,7 +6,6 @@ import { EtaFigure } from "./eta-figure";
 import { EventsFigure } from "./events-figure";
 import { Explainer } from "./explainer";
 import { SwarmFigure } from "./swarm-figure";
-import { TriageFigure } from "./triage-figure";
 
 const FOCUSABLE = "a, button, input, select, textarea, [tabindex], [href]";
 
@@ -69,17 +68,6 @@ describe("EventsFigure", () => {
   });
 });
 
-describe("TriageFigure", () => {
-  test("names the four stations and the operator's three choices, nothing focusable", () => {
-    const { container } = render(<TriageFigure />);
-    const [picture] = screen.getAllByRole("img", { name: /operador aceita, ajusta ou rejeita/i });
-    for (const word of ["Regra", "IA", "Operador", "Registro", "Aceitar", "Ajustar", "Rejeitar"]) {
-      expect(picture.textContent).toContain(word);
-    }
-    expect(container.querySelectorAll(FOCUSABLE)).toHaveLength(0);
-  });
-});
-
 describe("Doors and the explainer", () => {
   test("link only to routes that exist", () => {
     const { container } = render(<Doors />);
@@ -89,12 +77,11 @@ describe("Doors and the explainer", () => {
 
   test("every section has a heading, and quoted targets are attributed to the challenge", () => {
     const { container } = render(<Explainer />);
-    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(5);
+    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(4);
     const notes = [...container.querySelectorAll(".meta-note")].map((p) => p.textContent);
     expect(notes).toEqual([
       "Meta do desafio: erro de até 2 minutos em 90% dos casos",
       "Meta do desafio: alerta disponível em até 2 minutos",
-      "Meta do desafio: 85% de concordância entre a IA e o operador",
     ]);
   });
 });
