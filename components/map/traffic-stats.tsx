@@ -1,3 +1,4 @@
+import { METRO_LINES } from "@/lib/traffic/metro";
 import { FREE_KMH, SLOW_KMH, type TrafficSnapshot } from "@/lib/traffic/types";
 import type { TrafficStatus } from "./use-traffic";
 
@@ -12,7 +13,8 @@ export function TrafficStats({
   snapshot: TrafficSnapshot | null;
   status: TrafficStatus;
 }) {
-  const vehicles = snapshot?.vehicles ?? [];
+  // GPS fixes only: estimated trains are not measured traffic.
+  const vehicles = (snapshot?.vehicles ?? []).filter((vehicle) => !vehicle.estimated);
   const average = vehicles.length
     ? vehicles.reduce((sum, vehicle) => sum + vehicle.speedKmh, 0) / vehicles.length
     : null;
@@ -41,13 +43,23 @@ export function TrafficStats({
 
 export function SpeedLegend() {
   return (
-    <ul className="traffic-legend" aria-label="Legenda de velocidade">
-      <li data-band="slow">até {SLOW_KMH} km/h</li>
-      <li data-band="medium">
-        {SLOW_KMH} a {FREE_KMH} km/h
-      </li>
-      <li data-band="free">acima de {FREE_KMH} km/h</li>
-    </ul>
+    <>
+      <ul className="traffic-legend" aria-label="Legenda de velocidade">
+        <li data-band="slow">até {SLOW_KMH} km/h</li>
+        <li data-band="medium">
+          {SLOW_KMH} a {FREE_KMH} km/h
+        </li>
+        <li data-band="free">acima de {FREE_KMH} km/h</li>
+      </ul>
+      <ul className="traffic-legend metro-legend" aria-label="Legenda do metrô">
+        {METRO_LINES.map((line) => (
+          <li key={line.id} data-line={line.id}>
+            Linha {line.id.slice(1)}
+          </li>
+        ))}
+        <li className="metro-legend-note">Metrô: posição estimada pela grade horária</li>
+      </ul>
+    </>
   );
 }
 
@@ -65,7 +77,7 @@ export function LiveStatus({
       ) : snapshot ? (
         <>
           <span className="live-dot" aria-hidden="true" /> GPS de ônibus e BRT, atualizado às{" "}
-          {time.format(snapshot.fetchedAt * 1000)}
+          {time.format(snapshot.fetchedAt * 1000)}. Metrô estimado pela grade horária, sem GPS.
         </>
       ) : (
         "Carregando posições…"

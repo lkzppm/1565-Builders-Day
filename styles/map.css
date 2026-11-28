@@ -20,15 +20,122 @@
     height: 100%;
   }
 
-  .traffic-sections {
-    padding: 0.75rem;
+  /* The map's own controls: one compact row at the bottom center, wrapping on small screens.
+     MapLibre's zoom and compass stay bottom right. */
+  /* Above MapLibre's attribution line, which spans the bottom until the map is first moved. */
+  .map-dock {
+    position: absolute;
+    z-index: 2;
+    bottom: 2.25rem;
+    left: 50%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    width: max-content;
+    max-width: calc(100% - 7rem);
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  .map-dock > * {
+    pointer-events: auto;
+  }
+
+  .traffic-sections,
+  .map-layers {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.25rem 0.25rem 0.75rem;
     border: 1px solid var(--line);
-    border-radius: var(--radius);
+    border-radius: 999px;
+  }
+
+  .traffic-sections [data-slot="field-label"],
+  .map-dock-label {
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+    font-weight: 550;
+    white-space: nowrap;
+  }
+
+  .traffic-sections [data-slot="segmented-control"] {
+    border-radius: 999px;
   }
 
   .traffic-sections [data-slot="segmented-control-item"] {
-    padding-inline: 0.5rem;
-    font-size: 0.875rem;
+    padding-inline: 0.625rem;
+    font-size: 0.8125rem;
+  }
+
+  .map-layers [data-slot="toggle-group"] {
+    display: flex;
+    gap: 0.25rem;
+  }
+
+  .map-layers [data-slot="toggle"] {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 2rem;
+    padding-inline: 0.625rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--fg-muted);
+    font-size: 0.8125rem;
+    font-weight: 550;
+    transition:
+      background-color 160ms var(--ease-out),
+      color 160ms var(--ease-out);
+  }
+
+  /* A swatch per layer: what it draws on the map. */
+  .map-layers [data-slot="toggle"]::before {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--swatch);
+    content: "";
+    opacity: 0.35;
+    transition: opacity 160ms var(--ease-out);
+  }
+
+  .map-layers [data-layer="onibus"] {
+    --swatch: var(--success);
+  }
+
+  .map-layers [data-layer="metro"] {
+    --swatch: var(--metro-1);
+  }
+
+  .map-layers [data-layer="agentes"] {
+    --swatch: var(--accent);
+  }
+
+  .map-layers [data-slot="toggle"][data-pressed] {
+    background: color-mix(in oklab, var(--accent) 16%, transparent);
+    color: var(--fg);
+  }
+
+  .map-layers [data-slot="toggle"][data-pressed]::before {
+    opacity: 1;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .map-layers [data-slot="toggle"]:hover {
+      color: var(--fg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .map-layers [data-slot="toggle"],
+    .map-layers [data-slot="toggle"]::before {
+      transition: none;
+    }
   }
 
   .traffic-stats {
@@ -80,6 +187,28 @@
 
   .traffic-legend [data-band="free"] {
     --band: var(--success);
+  }
+
+  .traffic-legend [data-line="L1"] {
+    --band: var(--metro-1);
+  }
+
+  .traffic-legend [data-line="L2"] {
+    --band: var(--metro-2);
+  }
+
+  .traffic-legend [data-line="L4"] {
+    --band: var(--metro-4);
+  }
+
+  /* Track-colored bars for the metro, round dots for speed: two different things. */
+  .metro-legend [data-line]::before {
+    height: 0.25rem;
+    border-radius: 0.125rem;
+  }
+
+  .traffic-legend .metro-legend-note::before {
+    display: none;
   }
 
   .traffic-status {

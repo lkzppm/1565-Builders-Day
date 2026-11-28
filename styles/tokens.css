@@ -86,6 +86,14 @@
   --ui-radius: 0.625rem;
   --ui-font-sans: var(--font-sans);
   --ui-font-mono: var(--font-mono);
+
+  /* metro lines */
+  /* MetrôRio's line colors as OpenStreetMap tags its route relations (scripts/build-metro.mjs):
+     #E77405 Linha 1, #028F34 Linha 2, #FFCC29 Linha 4. Darker on paper so the yellow still reads,
+     lighter on the navy ground. The 3D map draws track, stations and trains with them. */
+  --metro-1: light-dark(oklch(0.62 0.17 50), oklch(0.72 0.17 52));
+  --metro-2: light-dark(oklch(0.52 0.14 150), oklch(0.7 0.16 150));
+  --metro-4: light-dark(oklch(0.7 0.15 85), oklch(0.87 0.16 92));
 }
 
 :root[data-theme="light"] {
