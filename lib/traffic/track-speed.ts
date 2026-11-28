@@ -15,8 +15,8 @@ const MIN_BASELINE_S = 20;
 const MAX_BASELINE_S = 120;
 /** A vehicle unseen for this long is dropped from memory. */
 const FORGET_AFTER_S = 600;
-/** Faster than any bus: a position jump, not a speed. */
-const GLITCH_KMH = 120;
+/** Faster than a city bus gets, even on an expressway: a position jump, not a speed. */
+const GLITCH_KMH = 100;
 
 /**
  * Keeps each vehicle's last fixes and turns a fresh reading into one with measured speeds.
