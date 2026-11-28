@@ -1,12 +1,12 @@
 @AGENTS.md
 
-# Builders Day: hackathon starter
+# RioWay · Builders Day 1565 × Taicor
 
 Next.js 16.4 (App Router, Turbopack, Cache Components), React 19.3, ui-sdk, vgpu 0.6, Motion 14, Tailwind 4.3, Biome. pnpm.
 
 ## The hackathon (read `spec/` before designing anything)
 
-This repo is for **Builders Day · 1565 × Taicor** (Rio, 2026-11-28): build with AI agents, 10:00 to 16:30, teams of up to 4, delivered on GitHub, top five pitch to judges. Context gathered before the problem statement lives in `spec/`:
+This repo is for **Builders Day · 1565 × Taicor** (Rio, 2026-11-28): build with AI agents, 10:00 to 17:30, teams of up to 4. Delivery is a public GitHub repo plus a live deploy, both sent by 17:30; top five pitch to judges at 18:30 (6 minutes each). The product is **RioWay**, in the Prefeitura do Rio track ("Monitor Inteligente da Mobilidade"). Context gathered before the problem statement lives in `spec/`:
 
 | File                        | Read it for                                                                 |
 | --------------------------- | --------------------------------------------------------------------------- |
@@ -22,8 +22,8 @@ What the event requires of the product:
 
 - **An AI agent at the center**: a model choosing its own tool calls to finish a job, with its work visible in the UI. Not a chat box beside a form.
 - **A real user**, named by role, and one flow that works end to end. Cut scope before cutting that.
-- **New work, started at the event.** Don't import code from other projects. Small, frequent commits.
-- **Delivered on GitHub**: no secrets in the repo, `pnpm build` passing, README in pt-BR saying what is real and what is stubbed.
+- **New work, started at the event.** The project logic is written today. Whatever came ready (the UI template, libraries, data, images) is listed in the README under "O que veio pronto": keep that list true as things are added. Small, frequent commits.
+- **Delivered on GitHub and deployed**: no secrets in the repo, `pnpm build` passing, a live deploy a judge can test alone (localhost-only, or a fixed result presented as live, disqualifies), and a README in pt-BR with the mandatory sections from the official rules, saying what is real and what is stubbed.
 - User-facing copy in **pt-BR** unless the brief says otherwise; code and comments in English.
 - Any Claude API or agent code: load the `claude-api` skill first. Default model `claude-opus-5-5`. Keys only in `.env.local`, server side.
 - City or health data: synthetic records only, and an approval step before the agent acts on a person's data.
@@ -42,22 +42,22 @@ What the event requires of the product:
 
 ## Where things are
 
-| Path                               | What                                                                                |
-| ---------------------------------- | ----------------------------------------------------------------------------------- |
-| `spec/`                            | Hackathon context, agent playbook, problem intake                                   |
-| `app/page.tsx`, `app/kit/page.tsx` | Landing and the component gallery                                                   |
-| `components/ui/`                   | Button, theme switch, header/nav/footer, page transition, toaster, pill tabs, icons |
-| `components/motion/`               | Reveal, Stagger, CountUp, Spotlight                                                 |
-| `components/gpu/`                  | `<GpuBackdrop variant="halftone" \| "cells" \| "aurora">` and its vgpu renderer     |
-| `components/map/`, `app/mapa/`     | The 3D traffic map at `/mapa`: MapLibre GL (OSM buildings) + deck.gl layers         |
-| `lib/traffic/`, `app/api/traffic/` | Live bus/BRT positions from SMTR, normalized and gridded; `getTrafficSnapshot()`    |
-| `lib/agent/`, `app/api/agent/` | The allocation agent: prompt, tools, streaming Tool Runner route |
-| `components/painel/`, `app/painel/` | Prefeitura dashboard: map + agent panel with proposals to approve |
-| `components/cidadao/` | Citizen view at `/mapa`: pick a line, follow a vehicle |
-| `components/kit/`                  | Demos for /kit, HueTuner, StackRow                                                  |
-| `styles/`                          | tokens, motion, site chrome, buttons, ui-sdk part styles                            |
-| `lib/site.ts`                      | Project name, description, nav links                                                |
-| `lib/theme.ts`                     | Theme store and the circular reveal                                                 |
+| Path                                | What                                                                                |
+| ----------------------------------- | ----------------------------------------------------------------------------------- |
+| `spec/`                             | Hackathon context, agent playbook, problem intake                                   |
+| `app/page.tsx`, `app/kit/page.tsx`  | Landing and the component gallery                                                   |
+| `components/ui/`                    | Button, theme switch, header/nav/footer, page transition, toaster, pill tabs, icons |
+| `components/motion/`                | Reveal, Stagger, CountUp, Spotlight                                                 |
+| `components/gpu/`                   | `<GpuBackdrop variant="halftone" \| "cells" \| "aurora">` and its vgpu renderer     |
+| `components/map/`, `app/mapa/`      | The 3D traffic map at `/mapa`: MapLibre GL (OSM buildings) + deck.gl layers         |
+| `lib/traffic/`, `app/api/traffic/`  | Live bus/BRT positions from SMTR, normalized and gridded; `getTrafficSnapshot()`    |
+| `lib/agent/`, `app/api/agent/`      | The allocation agent: prompt, tools, streaming Tool Runner route                    |
+| `components/painel/`, `app/painel/` | Prefeitura dashboard: map + agent panel with proposals to approve                   |
+| `components/cidadao/`               | Citizen view at `/mapa`: pick a line, follow a vehicle                              |
+| `components/kit/`                   | Demos for /kit, HueTuner, StackRow                                                  |
+| `styles/`                           | tokens, motion, site chrome, buttons, ui-sdk part styles                            |
+| `lib/site.ts`                       | Project name, description, nav links                                                |
+| `lib/theme.ts`                      | Theme store and the circular reveal                                                 |
 
 ## Skills (.claude/skills)
 

@@ -1,6 +1,6 @@
 // Rename the project here: the header, the footer and the page titles read it.
 export const site = {
-  name: "Fluxo Rio",
+  name: "RioWay",
   description:
     "Painel 3D do trânsito do Rio com um agente de IA que indica onde alocar ônibus reserva e agentes de trânsito, e uma visão para o passageiro achar o seu ônibus.",
 };

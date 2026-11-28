@@ -57,17 +57,17 @@ Two views over the same live data:
 - **`/painel`, for the Prefeitura**: a planning operator at COR or SMTR decides where to put scarce resources (reserve buses, traffic agents, passenger notices). The agent investigates the live fleet and files proposals with evidence; the operator approves or declines each. Nothing is dispatched: approval is recorded on screen only.
 - **`/mapa`, for the citizen**: pick a line, see its vehicles now, follow one.
 
-| Path                           | What                                                                                   |
-| ------------------------------ | -------------------------------------------------------------------------------------- |
-| `lib/traffic/analysis.ts`      | `cityOverview`, `slowSpots`, `lineStatus`, `lineDetail`: pure functions the tools call |
-| `lib/traffic/places.ts`        | 45 neighborhood centers for "perto de" labels and zones (approximate)                  |
-| `lib/traffic/routes.json`      | route id to line number and name, from the static GTFS (`scripts/build-routes.mjs`)    |
-| `lib/agent/prompt.ts`          | System prompt (pt-BR, byte-stable for caching)                                         |
-| `lib/agent/tools.ts`           | Six `betaZodTool`s; each reports its start and end to the request's stream             |
-| `lib/agent/events.ts`          | The NDJSON event types shared by route and page                                        |
-| `app/api/agent/route.ts`       | Tool Runner on `claude-opus-5-5`, streaming, `maxDuration` 300                          |
-| `components/painel/`           | Dashboard, agent panel (steps, proposals, approve/decline), `useAgent`                 |
-| `components/cidadao/`          | Line picker (ui-sdk Combobox) and vehicle list                                         |
+| Path                      | What                                                                                   |
+| ------------------------- | -------------------------------------------------------------------------------------- |
+| `lib/traffic/analysis.ts` | `cityOverview`, `slowSpots`, `lineStatus`, `lineDetail`: pure functions the tools call |
+| `lib/traffic/places.ts`   | 45 neighborhood centers for "perto de" labels and zones (approximate)                  |
+| `lib/traffic/routes.json` | route id to line number and name, from the static GTFS (`scripts/build-routes.mjs`)    |
+| `lib/agent/prompt.ts`     | System prompt (pt-BR, byte-stable for caching)                                         |
+| `lib/agent/tools.ts`      | Six `betaZodTool`s; each reports its start and end to the request's stream             |
+| `lib/agent/events.ts`     | The NDJSON event types shared by route and page                                        |
+| `app/api/agent/route.ts`  | Tool Runner on `claude-opus-5-5`, streaming, `maxDuration` 300                         |
+| `components/painel/`      | Dashboard, agent panel (steps, proposals, approve/decline), `useAgent`                 |
+| `components/cidadao/`     | Line picker (ui-sdk Combobox) and vehicle list                                         |
 
 Surface choice: Tool Runner in a route handler (the playbook's default), because every tool is a function over data this app already holds. Managed Agents would add a sandbox the job does not need.
 

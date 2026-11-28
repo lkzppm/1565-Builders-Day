@@ -1,13 +1,72 @@
-# Fluxo Rio
+# RioWay
 
-Painel 3D do trânsito do Rio de Janeiro com um agente de IA que indica à Prefeitura onde alocar recursos (ônibus reserva, agentes de trânsito, avisos ao passageiro), e uma visão para o cidadão achar o seu ônibus em tempo real.
+Monitor inteligente da mobilidade do Rio de Janeiro: um painel 3D da frota de ônibus e BRT em tempo real, com um agente de IA que investiga a operação e propõe à Prefeitura onde alocar recursos, e uma visão para o passageiro achar o seu ônibus.
 
 Feito no **Builders Day · 1565 × Taicor** (Rio, 28/11/2026).
 
-## Para quem
+- **Nome do time:** _a preencher_
+- **Integrantes:** Lucas Pacheco, _a completar_
+- **Trilha:** Prefeitura do Rio (Monitor Inteligente da Mobilidade)
 
-- **Operador de planejamento do COR ou da SMTR** (`/painel`): vê a frota ao vivo no mapa 3D e pede ao agente uma análise. O agente consulta os dados, investiga, marca os pontos no mapa e registra propostas com evidência. O operador aprova ou recusa cada uma.
-- **Passageiro** (`/mapa`): escolhe a linha e vê onde está cada veículo dela agora.
+## Problema
+
+Quem opera o transporte na Prefeitura (COR e SMTR) decide o dia inteiro onde colocar recursos escassos: ônibus reserva, agentes de trânsito, avisos ao passageiro. Hoje isso depende de olhar câmeras e painéis separados e de quem está de plantão perceber o problema. Do outro lado, o passageiro no ponto não sabe onde está o ônibus que espera.
+
+_Custo em tempo e dinheiro: a preencher com os números do desafio._
+
+## Resumo
+
+- **`/painel`, para o servidor que opera o serviço:** a frota ao vivo no mapa 3D e um agente que consulta os dados, encontra onde a operação está travando, marca os pontos no mapa e registra propostas com a evidência que as sustenta. O operador aprova ou recusa cada uma.
+- **`/mapa`, para o cidadão:** escolhe a linha e vê onde está cada veículo dela agora.
+
+## Arquitetura e abordagem
+
+- **Dados:** os feeds GTFS-Realtime da SMTR são lidos no servidor (`lib/traffic`), normalizados e agregados numa grade de 400 m. `/api/traffic` entrega a leitura ao navegador com cache de 15 segundos.
+- **Agente:** Claude Opus 5.5 com o Tool Runner do SDK da Anthropic, em `app/api/agent/route.ts`. Ele escolhe sozinho quais ferramentas chamar e em que ordem, e cada chamada aparece no painel enquanto acontece.
+- **Decisão humana:** o agente só propõe. Cada proposta fica pendente até o operador aprovar ou recusar, e nada é despachado sem isso.
+- **Mapa:** MapLibre GL com prédios em 3D do OpenStreetMap e camadas deck.gl.
+- **IA na construção:** o código foi escrito com o Claude Code, com revisão do time.
+
+| Ferramenta do agente  | O que faz                                                                 |
+| --------------------- | ------------------------------------------------------------------------- |
+| `panorama_da_cidade`  | Veículos, velocidade média e parcela lenta na cidade, por modo e por zona |
+| `pontos_de_lentidao`  | Quadras de 400 m onde vários veículos estão lentos ao mesmo tempo         |
+| `situacao_das_linhas` | Ranking das linhas: mais lentas, mais veículos, mais comboios             |
+| `detalhe_da_linha`    | Cada veículo de uma linha: onde está, sentido, velocidade                 |
+| `mostrar_no_mapa`     | Marca lugares no mapa 3D do operador e leva a câmera até eles             |
+| `propor_acao`         | Registra uma recomendação para o operador aprovar ou recusar              |
+
+## O que veio pronto
+
+Nada da lógica do projeto (dados, mapa, agente, painéis) existia antes das 10h de 28/11. O que não foi feito no dia:
+
+- **Template de UI do time**, preparado antes do início e sem lógica do projeto. É o primeiro commit do repositório: botões, tokens de cor, estilos dos componentes do ui-sdk, fundos em WebGPU, transições de página, a galeria `/kit` e as notas de pesquisa sobre o evento em `spec/00` a `spec/04`.
+- **Skills de frontend para agentes de código** em `.claude/skills`, de terceiros (licenças na própria pasta).
+- **Bibliotecas:** Next.js, React, ui-sdk, Motion, vgpu, Tailwind, MapLibre GL, deck.gl, SDK da Anthropic, zod, gtfs-realtime-bindings, Biome, Vitest.
+- **Dados:** feeds GTFS-Realtime e GTFS estático da SMTR (`lib/traffic/routes.json` é gerado a partir dele), mapa do OpenStreetMap via OpenFreeMap, e o acervo fornecido pela organização.
+- **Modelo:** Claude Opus 5.5, pela API da Anthropic.
+
+## Deploy
+
+_Link a preencher._
+
+**Para testar:** abra `/painel`, clique em "Analisar a cidade agora" e acompanhe o agente consultar a frota, marcar os pontos no mapa e registrar propostas. Aprove ou recuse uma proposta. Depois abra `/mapa`, digite uma linha (por exemplo `474`) e siga um veículo.
+
+## O que é real e o que é simulado
+
+**Real**
+
+- Posições e velocidades: feeds da SMTR (`dados.mobilidade.rio`), sem chave, CC BY 4.0, lidos a cada 15 a 20 segundos.
+- Nomes das linhas: GTFS estático da SMTR.
+- O agente: chamadas reais ao modelo, ferramentas reais sobre os dados ao vivo.
+
+**Simulado ou limitado**
+
+- **Aprovar uma proposta não despacha nada.** A decisão fica registrada só na tela; não há integração com sistemas do COR, da SMTR ou dos consórcios.
+- **O GPS dos ônibus é uma sonda do trânsito, não o trânsito.** Um ônibus parado pode estar num ponto. O agente trabalha com padrões e diz quando algo é hipótese.
+- **Bairros são aproximados:** "perto de" usa o centro de bairro mais próximo numa lista de 45.
+- **Metrô, trem e VLT não aparecem:** não encontramos feed aberto em tempo real para eles.
+- Sem login: a rota do agente é aberta, com limite de tamanho e de iterações.
 
 ## Como rodar
 
@@ -17,47 +76,10 @@ cp .env.example .env.local   # e preencha ANTHROPIC_API_KEY
 pnpm dev                     # http://localhost:3000
 ```
 
-Sem a chave, o mapa e a visão do passageiro funcionam; só o agente fica indisponível (o painel avisa).
+| Comando      |                                           |
+| ------------ | ----------------------------------------- |
+| `pnpm dev`   | Servidor de desenvolvimento               |
+| `pnpm check` | Biome, TypeScript, Vitest, validação WGSL |
+| `pnpm build` | Build de produção                         |
 
-## O agente
-
-Claude Opus 5.5 com o Tool Runner do SDK da Anthropic, em `app/api/agent/route.ts`. Ele escolhe sozinho quais ferramentas chamar e em que ordem; cada chamada aparece no painel enquanto acontece.
-
-| Ferramenta            | O que faz                                                                    |
-| --------------------- | ---------------------------------------------------------------------------- |
-| `panorama_da_cidade`  | Veículos, velocidade média e parcela lenta na cidade, por modo e por zona    |
-| `pontos_de_lentidao`  | Quadras de 400 m onde vários veículos estão lentos ao mesmo tempo            |
-| `situacao_das_linhas` | Ranking das linhas: mais lentas, mais veículos, mais comboios                |
-| `detalhe_da_linha`    | Cada veículo de uma linha: onde está, sentido, velocidade                    |
-| `mostrar_no_mapa`     | Marca lugares no mapa 3D do operador e leva a câmera até eles                |
-| `propor_acao`         | Registra uma recomendação para o operador aprovar ou recusar                 |
-
-## O que é real e o que é simulado
-
-**Real**
-
-- Posições e velocidades: feeds GTFS-Realtime da SMTR (`dados.mobilidade.rio`), sem chave, CC BY 4.0, lidos a cada 15 a 20 segundos. Cerca de 1.800 veículos num sábado de manhã.
-- Nomes das linhas: GTFS estático da SMTR (`lib/traffic/routes.json`, gerado por `scripts/build-routes.mjs`).
-- Mapa: OpenStreetMap via OpenFreeMap, com prédios em 3D.
-- O agente: chamadas reais ao modelo, ferramentas reais sobre os dados ao vivo.
-
-**Simulado ou limitado**
-
-- **Aprovar uma proposta não despacha nada.** A decisão fica registrada só na tela; não há integração com sistemas do COR, da SMTR ou dos consórcios.
-- **O GPS dos ônibus é uma sonda do trânsito, não o trânsito.** Um ônibus parado pode estar num ponto. O agente trabalha com padrões (vários veículos lentos juntos) e diz quando algo é hipótese. Ele não vê carros, acidentes, chuva nem lotação.
-- **Bairros são aproximados**: "perto de" usa o centro de bairro mais próximo numa lista de 45 (`lib/traffic/places.ts`).
-- **Sem histórico**: tudo é o instante atual; não há comparação com o "normal" do horário.
-- **Metrô, trem e VLT não aparecem**: não encontramos feed aberto em tempo real para eles.
-- Sem login: a rota do agente é aberta, com limite de tamanho e de iterações.
-
-## Stack
-
-Next.js 16.4, React 19.3, MapLibre GL 6 + deck.gl 9, `@anthropic-ai/sdk`, ui-sdk, Tailwind 4.3, Biome, Vitest.
-
-| Comando          |                                          |
-| ---------------- | ---------------------------------------- |
-| `pnpm dev`       | Servidor de desenvolvimento              |
-| `pnpm check`     | Biome, TypeScript, Vitest, validação WGSL |
-| `pnpm build`     | Build de produção                        |
-
-Contexto do hackathon, pesquisa e decisões: `spec/`.
+RioWay é um protótipo de hackathon e não é um serviço oficial da Prefeitura do Rio.
