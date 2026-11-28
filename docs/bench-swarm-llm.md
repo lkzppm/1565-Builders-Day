@@ -41,3 +41,19 @@ Na leitura medida, a Zona Norte tinha 485 veículos com linha (77 acordados) e 9
 - **O valor por nível não é igual.** O agente de veículo quase só repete o achado da regra com a hora ("em comboio a 260 m, sábado à tarde"): tem pouca informação para pensar. O de linha já separa "problema da linha" de "problema da via" e manda segurar só um dos dois ônibus colados. O regional liga os comboios de várias linhas ao corredor de Madureira. Veículo é onde se gasta mais (60% das chamadas) e se ganha menos.
 - **A amostra pega os piores primeiro** (estado mais grave), então o custo médio deve estar um pouco acima do de uma leitura típica. O sábado à tarde tem menos frota que um dia útil no pico: num dia útil a contagem de acordados deve ser maior.
 - Preço usado: US$ 4 por milhão de tokens de entrada e US$ 20 de saída (o raciocínio conta como saída). O prompt de sistema é curto demais para o cache de prompt valer.
+
+## Cidade inteira, 3 minutos seguidos
+
+Rodado em 28/11/2026, 17:05 a 17:08 (sábado), sobre a frota ao vivo: as cinco regiões em paralelo, 6 chamadas por região (30 ao mesmo tempo), **todos** os agentes acordados, sem limite. Leituras seguidas da frota durante 3 min. Números brutos em [`bench-city-llm.json`](bench-city-llm.json); teste em `lib/swarm/llm-city.bench.live.test.ts`.
+
+| Leitura | Frota | Chamadas | Tempo   | US$  |
+| ------- | ----- | -------- | ------- | ---- |
+| 17:05   | 1.679 | 303      | 95,7 s  | 2,92 |
+| 17:06   | 1.767 | 291      | 65,2 s  | 2,81 |
+| 17:07   | 1.757 | 129      | cortada pelo prazo | 0,96 |
+
+- **723 chamadas, 723 válidas, nenhum erro nem limite de taxa** (até 470 por minuto). Custo total: **US$ 6,69**.
+- Uma leitura completa da cidade: **~297 chamadas, US$ 2,86, 65 a 96 s**.
+- Latência p50 / p95: veículo 2,9 s / 5,6 s; linha 3,6 s / 5,6 s; regional 15 s / 31 s. O regional é o gargalo: ele espera todos os níveis de baixo e é a chamada mais longa.
+- Projeção por hora: US$ 128 rodando sem parar (uma leitura a cada ~80 s), US$ 34 a cada 5 min, US$ 11 a cada 15 min.
+- Onde o modelo discordou da regra: em 7 das 10 leituras regionais o modelo deu "atenção" ou "crítico" onde a regra dizia outra coisa, quase sempre por juntar comboios de várias linhas no mesmo eixo (Engenho de Dentro–Madureira–Cascadura, Campo Grande, Rio Comprido), que a regra por corredor não junta.
