@@ -4,7 +4,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { type Gtfs, iso, ts } from "../core.ts";
 import type { Diretiva, Estado, Evento, Pedido, Relatorio } from "../types.ts";
-import { type AllocOpts, type AllocResult, demanda, espera, planejar, type Proposta } from "./allocate.ts";
+import { type AllocOpts, type AllocResult, demanda, espera, frotaNaLinha, planejar, type Proposta } from "./allocate.ts";
 import { concordancia, type Decisao, readDecisions } from "./decisions.ts";
 import { buildRegionIndex, REGIOES, type RegiaoId, regionOf } from "./regions.ts";
 import { applyLineReports, CACHE_DIR, type LineStats, snapshotFromFile } from "./stats.ts";
@@ -45,8 +45,7 @@ export interface RegionalOutput {
   contagem: { eventos_ate_T: number; abertos: number; expirados: number; sem_regiao: number; triados: number; sem_triagem: number; avisos_emitidos: number; sem_acao_por_duvida: number };
 }
 
-/** Frota que o GPS mostra na linha: veículos em movimento mais os parados com sinal recente (terminal, ponto final). */
-export const frotaObservada = (l: Pick<LineStats, "n_ativa" | "n_parados">) => l.n_ativa + (l.n_parados ?? 0);
+export const frotaObservada = frotaNaLinha;
 
 /**
  * Linha crítica só com frota de fato abaixo do planejado estimado: menos de 60%, ou menos de 80% com evento de confiança >= 0,7.
@@ -83,7 +82,7 @@ export function relatoriosRegionais(inp: RegionalInput): RegionalOutput {
     avisosTot += avisos.length; duvidaTot += duvida.length;
     const props: Proposta[] = [...plano.realocacoes.filter((p) => p.regiao === id), ...plano.sem_frota.filter((p) => p.regiao === id).slice(0, inp.maxPropostasPorRegiao ?? 5)];
     // quem emite é o Regional, sem aprovação: a diretiva de frota já passou pelas restrições do otimizador
-    diretivas.push(...props.map((p) => ({ ...p.diretiva, aprovado_por: "auto" as const })));
+    diretivas.push(...props.map((p) => p.diretiva));
     diretivas.push(...avisos.map(({ t, e }): Diretiva => ({ de: "regional:" + id, para: "linha:" + e.servico, tick: iso(T), acao: "avisar_publico", aprovado_por: "auto", motivo: t.justificativa,
       parametros: { id_evento: t.id_evento, texto: t.texto_sugerido, confianca_triagem: t.confianca_triagem, modelo_triagem: t.modelo_triagem } })));
     const pr = plano.por_regiao[id];
@@ -94,13 +93,13 @@ export function relatoriosRegionais(inp: RegionalInput): RegionalOutput {
     // crítico: mais de 25% das linhas em operação críticas; atenção: qualquer linha crítica, aviso emitido ou diretiva de frota
     const estado: Estado = criticas.length > 0.25 * Math.max(ativos.length, 1) ? "critico" : criticas.length || avisos.length || props.length ? "atencao" : "ok";
     const decReg = decisoes.filter((d) => regEv.get(d.id_evento) === id);
-    const ganho = props.reduce((a, p) => a + p.ganho_min_pax_h, 0);
+    const ganho = props.reduce((a, p) => a + p.ganho_indice, 0);
     relatorios.push({ agente: "regional:" + id, nivel: "regional", tick: iso(T), estado,
       resumo: nome + ": " + ativos.length + " linhas em operação, " + criticas.length + " crítica(s); " + evs.length + " alerta(s) aberto(s) nos últimos " + JANELA_EVENTO_S / 60 + " min, " + avisos.length + " aviso(s) emitido(s), " + duvida.length + " sem ação por dúvida; " + props.length + " diretiva(s) de frota emitida(s)" + (pr ? " (espera ponderada " + pr.antes_min + " -> " + pr.depois_min + " min com as realocações, estimativa)" : ""),
       metricas: { linhas: ls.length, linhas_em_operacao: ativos.length, linhas_criticas: criticas.length, linhas_atencao: atencao.length, linhas_sem_veiculo_observado: ls.length - ativos.length,
         eventos_abertos: evs.length, eventos_expirados: ateT.filter((e) => regEv.get(e.id_evento) === id).length - evs.length, eventos_sem_triagem: evs.length - pend.length,
         avisos_emitidos: avisos.length, sem_acao_por_duvida: duvida.length, frota_ativa: ls.reduce((a, l) => a + l.n_ativa, 0), frota_parada: ls.reduce((a, l) => a + (l.n_parados ?? 0), 0), frota_plan: ativos.reduce((a, l) => a + l.n_plan, 0),
-        espera_ponderada_s: pr ? Math.round(pr.antes_min * 60) : null, espera_ponderada_depois_s: pr ? Math.round(pr.depois_min * 60) : null, diretivas_emitidas: props.length, ganho_proposto_min_pax_h: ganho,
+        espera_ponderada_s: pr ? Math.round(pr.antes_min * 60) : null, espera_ponderada_depois_s: pr ? Math.round(pr.depois_min * 60) : null, diretivas_emitidas: props.length, ganho_indice_estimado: ganho,
         concordancia: concordancia(decReg).concordancia, decisoes: decReg.length,
         criticas: criticas.slice(0, 12).map((l) => l.servico + " (" + frotaObservada(l) + "/" + l.n_plan + ")").join(", ") || null },
       eventos: evs.filter((e) => e.confianca >= 0.7).slice(0, 20), pedidos,

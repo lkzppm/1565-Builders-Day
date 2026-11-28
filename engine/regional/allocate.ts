@@ -1,4 +1,6 @@
-// Otimizador de frota do agente Regional. Determinístico; toda saída é proposta ("pendente") para o humano.
+// Otimizador de frota do agente Regional. Determinístico. O sistema é autônomo: o que passa pelas restrições daqui sai como diretiva "auto".
+// O ganho é um ÍNDICE ESTIMADO (demanda proxy x minutos de espera), não passageiros medidos; e o "planejado" de cada linha é estimado
+// (ciclo medido no GPS / intervalo do GTFS), não a frota programada pela SMTR.
 //
 // NÃO HÁ DADO DE PASSAGEIROS. A demanda é um proxy declarado:
 //   demanda_l = (3600 / intervalo_planejado_l) x (nº de pontos atendidos)^alfa      [alfa = 1 por padrão]
@@ -32,7 +34,7 @@ export interface AllocOpts {
   fatorDesvio: number;
   /** horizonte em que o ganho é contado; o deslocamento come parte dele */
   horizonteMin: number;
-  /** ganho líquido mínimo por movimento, em minutos-passageiro (proxy) por hora */
+  /** ganho líquido mínimo por movimento, no índice estimado (demanda proxy x minutos de espera, por hora) */
   ganhoMinimo: number;
   /** queda relativa mínima da espera na receptora */
   quedaMinRel: number;
@@ -49,12 +51,17 @@ export const demanda = (l: Pick<LineStats, "headway_plan_s" | "pontos">, alfa = 
 /** Espera média em segundos com n veículos. */
 export const espera = (l: Pick<LineStats, "ciclo_s" | "cv">, n: number) => (n > 0 ? (l.ciclo_s / n / 2) * (1 + l.cv * l.cv) : Infinity);
 
+/** Como nomear o ganho em tela e relatório: é um índice, não minutos de passageiros contados. */
+export const UNIDADE_GANHO = "índice estimado (demanda proxy x min de espera, por hora)";
+/** Frota que o GPS mostra na linha: em movimento mais parados com sinal recente. Parado em terminal é frota da linha, só não está rodando. */
+export const frotaNaLinha = (l: Pick<LineStats, "n_ativa" | "n_parados">) => l.n_ativa + (l.n_parados ?? 0);
+
 export interface Proposta {
   tipo: "realocar" | "segurar" | "encurtar";
   regiao: RegiaoId;
   diretiva: Diretiva;
-  /** minutos-passageiro (proxy) por hora, já líquido da perda na doadora e do deslocamento */
-  ganho_min_pax_h: number;
+  /** índice estimado: demanda proxy x minutos de espera a menos, por hora, já líquido da perda na doadora e do deslocamento. Não é passageiro medido. */
+  ganho_indice: number;
   evidencia: string;
 }
 export interface AllocResult {
@@ -64,7 +71,7 @@ export interface AllocResult {
   linhas_sem_veiculo: string[];
   /** linhas com menos de fracMinObservada do planejado: fora do modelo, humano deve verificar (pode ser falta de GPS) */
   linhas_a_verificar: string[];
-  /** soma demanda x espera (minutos-passageiro proxy por hora) e espera média ponderada (min) */
+  /** soma demanda proxy x espera (índice estimado, por hora) e espera média ponderada pela demanda proxy (min) */
   antes: { J: number; espera_pond_min: number };
   depois: { J: number; espera_pond_min: number };
   por_regiao: Record<string, { antes_min: number; depois_min: number; movimentos: number }>;
@@ -99,6 +106,8 @@ export function alocar(linhasIn: LineStats[], T: number, opts: Partial<AllocOpts
     for (const r of ls) {
       if (papel.get(r.servico) === "doou" || (movReg[r.regiao] ?? 0) >= o.maxPorRegiao) continue;
       const nr = n.get(r.servico)!;
+      // receptora só se a frota dela, contando os parados no terminal, está abaixo do planejado estimado: quem tem ônibus parado não precisa do ônibus de outra linha
+      if (frotaNaLinha(r) + (nr - r.n_ativa) >= r.n_plan) continue;
       const w0 = espera(r, nr), w1 = espera(r, nr + 1);
       if ((w0 - w1) / w0 < o.quedaMinRel) continue;
       const gR = (demanda(r, o.alfaPontos) * (w0 - w1)) / 60;
@@ -120,15 +129,15 @@ export function alocar(linhasIn: LineStats[], T: number, opts: Partial<AllocOpts
     if (!best) break;
     const { d, r, veh } = best;
     const nd = n.get(d.servico)!, nr = n.get(r.servico)!;
-    const motivo = "Linha " + r.servico + " roda com " + nr + " veículo(s) (planejado " + r.n_plan + "): espera estimada cai de " + mmss(espera(r, nr)) + " para " + mmss(espera(r, nr + 1)) +
-      ". Linha " + d.servico + " tem " + nd + " (planejado " + d.n_plan + ") e fica com " + (nd - 1) + ": espera sobe de " + mmss(espera(d, nd)) + " para " + mmss(espera(d, nd - 1)) +
+    const motivo = "Linha " + r.servico + " roda com " + nr + " veículo(s)" + (r.n_parados ? " e " + r.n_parados + " parado(s)" : "") + " (planejado estimado " + r.n_plan + "): espera estimada cai de " + mmss(espera(r, nr)) + " para " + mmss(espera(r, nr + 1)) +
+      ". Linha " + d.servico + " tem " + nd + " (planejado estimado " + d.n_plan + ") e fica com " + (nd - 1) + ": espera sobe de " + mmss(espera(d, nd)) + " para " + mmss(espera(d, nd - 1)) +
       ". Deslocamento de " + r1(best.distKm).toLocaleString("pt-BR") + " km (cerca de " + Math.round(best.tMin) + " min).";
-    realocacoes.push({ tipo: "realocar", regiao: r.regiao, ganho_min_pax_h: Math.round(best.liquido),
-      diretiva: { de: "regional:" + r.regiao, para: "linha:" + r.servico, tick: iso(T), acao: "injetar_veiculo", aprovado_por: "pendente", motivo,
+    realocacoes.push({ tipo: "realocar", regiao: r.regiao, ganho_indice: Math.round(best.liquido),
+      diretiva: { de: "regional:" + r.regiao, para: "linha:" + r.servico, tick: iso(T), acao: "injetar_veiculo", aprovado_por: "auto", motivo,
         parametros: { doadora: "linha:" + d.servico, id_veiculo: veh.v, dist_km: r1(best.distKm), t_desloc_s: Math.round(best.tMin * 60),
           espera_antes_s: Math.round(espera(r, nr)), espera_depois_s: Math.round(espera(r, nr + 1)), doadora_espera_antes_s: Math.round(espera(d, nd)), doadora_espera_depois_s: Math.round(espera(d, nd - 1)),
-          ganho_min_pax_h: Math.round(best.liquido), estimativa: "sim, demanda por proxy" } },
-      evidencia: "receptora " + r.servico + ": n=" + nr + ", plan=" + r.n_plan + ", ciclo=" + r.ciclo_s + " s, cv=" + r.cv + " (" + r.cv_fonte + "), intervalo plan=" + r.headway_plan_s + " s, obs=" + (r.headway_obs_s ?? "s/d") + " s, demanda proxy=" + Math.round(demanda(r, o.alfaPontos)) +
+          ganho_indice: Math.round(best.liquido), unidade_ganho: UNIDADE_GANHO, cv_receptora: r.cv_fonte === "padrao" ? "não medido (padrão " + r.cv + ")" : "medido no GPS", estimativa: "sim, demanda por proxy" } },
+      evidencia: "receptora " + r.servico + ": n=" + nr + ", parados=" + (r.n_parados ?? 0) + ", plan estimado=" + r.n_plan + ", ciclo=" + r.ciclo_s + " s, cv=" + r.cv + " (" + r.cv_fonte + "), intervalo plan=" + r.headway_plan_s + " s, obs=" + (r.headway_obs_s ?? "s/d") + " s, demanda proxy=" + Math.round(demanda(r, o.alfaPontos)) +
         " | doadora " + d.servico + ": n=" + nd + ", plan=" + d.n_plan + ", ciclo=" + d.ciclo_s + " s, cv=" + d.cv + " (" + d.cv_fonte + "), demanda proxy=" + Math.round(demanda(d, o.alfaPontos)) +
         " | ganho bruto " + Math.round(best.gR) + ", perda doadora " + Math.round(best.pD) + ", veículo " + veh.v + " visto às " + iso(veh.t) });
     n.set(d.servico, nd - 1); n.set(r.servico, nr + 1);
@@ -148,7 +157,10 @@ export function alocar(linhasIn: LineStats[], T: number, opts: Partial<AllocOpts
 }
 
 interface Gap { a: VehPos; b: VehPos; g_s: number; G_s: number; atras: string }
-/** Pares em comboio num traçado: b logo atrás de a, com o intervalo G atrás de b (até o próximo veículo, ou até o início do traçado). */
+/**
+ * Pares em comboio num traçado: b logo atrás de a, com o intervalo G atrás de b até o próximo veículo OBSERVADO.
+ * Sem veículo observado atrás não há intervalo medido (o próximo pode estar no terminal ou sem sinal), então o par não gera proposta.
+ */
 function comboios(s: ShapeStat, o: AllocOpts): Gap[] {
   const out: Gap[] = [];
   const v = s.veiculos;
@@ -157,7 +169,8 @@ function comboios(s: ShapeStat, o: AllocOpts): Gap[] {
     const g = a.dist - b.dist;
     if (g < 0 || g >= o.comboioM || b.dist < 300 || a.dist > s.len_m - 300) continue;
     const c = v[i + 2];
-    out.push({ a, b, g_s: g / s.vel_ms, G_s: ((c ? b.dist - c.dist : b.dist)) / s.vel_ms, atras: c ? c.v : "início do traçado" });
+    if (!c) continue;
+    out.push({ a, b, g_s: g / s.vel_ms, G_s: (b.dist - c.dist) / s.vel_ms, atras: c.v });
   }
   return out;
 }
@@ -165,7 +178,7 @@ function comboios(s: ShapeStat, o: AllocOpts): Gap[] {
 /**
  * Diretivas que não mexem em frota: segurar_no_ponto (desfaz comboio) e encurtar_viagem (veículo em comboio num sentido
  * retorna antes para cobrir buraco no sentido oposto). Ganho pela fórmula W = soma(h^2) / (2 soma(h)) recalculada.
- * Não medido: passageiros a bordo do veículo segurado ou encurtado (sem dado de lotação). Por isso é sempre "pendente".
+ * Não medido: passageiros a bordo do veículo segurado ou encurtado (sem dado de lotação); o ganho é o índice estimado, não passageiros.
  */
 export function diretivasSemFrota(linhas: LineStats[], T: number, gtfs: Gtfs | null = null, opts: Partial<AllocOpts> = {}): Proposta[] {
   const o = { ...ALLOC_DEFAULTS, ...opts };
@@ -179,10 +192,10 @@ export function diretivasSemFrota(linhas: LineStats[], T: number, gtfs: Gtfs | n
         const x = Math.min(o.maxSegurarS, Math.floor((c.G_s - c.g_s) / 2));
         if (x >= 30) {
           const dW = (c.g_s ** 2 + c.G_s ** 2 - (c.g_s + x) ** 2 - (c.G_s - x) ** 2) / (2 * s.tempo_s);
-          cands.push({ tipo: "segurar", regiao: l.regiao, ganho_min_pax_h: Math.round((w * dW) / 60),
-            diretiva: { de: "regional:" + l.regiao, para: "linha:" + l.servico + ":" + s.shape, tick: iso(T), acao: "segurar_no_ponto", aprovado_por: "pendente",
+          cands.push({ tipo: "segurar", regiao: l.regiao, ganho_indice: Math.round((w * dW) / 60),
+            diretiva: { de: "regional:" + l.regiao, para: "linha:" + l.servico + ":" + s.shape, tick: iso(T), acao: "segurar_no_ponto", aprovado_por: "auto",
               parametros: { id_veiculo: c.b.v, segurar_s: x, veiculo_a_frente: c.a.v, intervalo_frente_s: Math.round(c.g_s), intervalo_atras_s: Math.round(c.G_s), espera_reducao_s: Math.round(dW), estimativa: "sim" },
-              motivo: "Comboio na linha " + l.servico + " sentido " + s.destino + ": " + c.b.v + " está " + Math.round(c.a.dist - c.b.dist) + " m atrás de " + c.a.v + " (cerca de " + Math.round(c.g_s) + " s), e " + (c.atras === "início do traçado" ? "não há outro veículo atrás até o início do traçado (" + mmss(c.G_s) + ")" : "o próximo atrás (" + c.atras + ") vem a " + mmss(c.G_s)) + ". Segurar " + c.b.v + " por " + x + " s no próximo ponto reequilibra os intervalos." },
+              motivo: "Comboio na linha " + l.servico + " sentido " + s.destino + ": " + c.b.v + " está " + Math.round(c.a.dist - c.b.dist) + " m atrás de " + c.a.v + " (cerca de " + Math.round(c.g_s) + " s), e o próximo atrás (" + c.atras + ") vem a " + mmss(c.G_s) + ". Segurar " + c.b.v + " por " + x + " s no próximo ponto reequilibra os intervalos." },
             evidencia: s.shape + ": " + c.a.v + " em " + c.a.dist + " m às " + iso(c.a.t) + "; " + c.b.v + " em " + c.b.dist + " m às " + iso(c.b.t) + "; atrás: " + c.atras + "; velocidade do traçado " + s.vel_ms + " m/s (" + s.vel_fonte + "); intervalo planejado " + s.headway_plan_s + " s" });
         }
         // encurtar: o veículo de trás do comboio está perto do traçado do sentido oposto, dentro de um buraco dele?
@@ -199,8 +212,8 @@ export function diretivasSemFrota(linhas: LineStats[], T: number, gtfs: Gtfs | n
               const ganho = (Gb ** 2 - G1 ** 2 - G2 ** 2) / (2 * shp2.tempo_s), perda = (c.g_s * c.G_s) / s.tempo_s;
               let ponto = g2.stops[0];
               for (const st of g2.stops) if (Math.abs(st.dist - along) < Math.abs(ponto.dist - along)) ponto = st;
-              if (ganho > perda) cands.push({ tipo: "encurtar", regiao: l.regiao, ganho_min_pax_h: Math.round((w * (ganho - perda)) / 60),
-                diretiva: { de: "regional:" + l.regiao, para: "linha:" + l.servico + ":" + s.shape, tick: iso(T), acao: "encurtar_viagem", aprovado_por: "pendente",
+              if (ganho > perda) cands.push({ tipo: "encurtar", regiao: l.regiao, ganho_indice: Math.round((w * (ganho - perda)) / 60),
+                diretiva: { de: "regional:" + l.regiao, para: "linha:" + l.servico + ":" + s.shape, tick: iso(T), acao: "encurtar_viagem", aprovado_por: "auto",
                   parametros: { id_veiculo: c.b.v, retornar_no_sentido: shp2.shape, entrar_no_stop_id: ponto.id, buraco_antes_s: Math.round(Gb), buraco_depois_s: Math.round(Math.max(G1, G2)), espera_reducao_s: Math.round(ganho - perda), estimativa: "sim" },
                   motivo: "Linha " + l.servico + ": buraco de " + mmss(Gb) + " no sentido " + shp2.destino + " (planejado " + mmss(shp2.headway_plan_s) + ") e comboio no sentido " + s.destino + ". Encurtar a viagem de " + c.b.v + " e retornar daqui divide o buraco em " + mmss(G1) + " e " + mmss(G2) + ". Passageiros a bordo precisam trocar para " + c.a.v + ", que está logo à frente." },
                 evidencia: shp2.shape + ": " + v2[i].v + " em " + v2[i].dist + " m e " + v2[i + 1].v + " em " + v2[i + 1].dist + " m; " + c.b.v + " a " + Math.round(off) + " m desse traçado na posição " + Math.round(along) + " m | " + s.shape + ": " + c.a.v + " " + Math.round(c.a.dist - c.b.dist) + " m à frente de " + c.b.v });
@@ -208,12 +221,12 @@ export function diretivasSemFrota(linhas: LineStats[], T: number, gtfs: Gtfs | n
             }
           }
         }
-        cands.sort((p, q) => q.ganho_min_pax_h - p.ganho_min_pax_h);
-        if (cands[0] && cands[0].ganho_min_pax_h > 0) out.push(cands[0]);
+        cands.sort((p, q) => q.ganho_indice - p.ganho_indice);
+        if (cands[0] && cands[0].ganho_indice > 0) out.push(cands[0]);
       }
     }
   }
-  return out.sort((a, b) => b.ganho_min_pax_h - a.ganho_min_pax_h);
+  return out.sort((a, b) => b.ganho_indice - a.ganho_indice);
 }
 
 /** Tudo junto: realocações + diretivas sem frota. */
@@ -233,16 +246,16 @@ if (process.argv[1] && process.argv[1].endsWith("regional/allocate.ts")) {
   const t0 = Date.now();
   const snap = await snapshotFromFile(nome, gtfs, T);
   const res = planejar(snap.linhas, T, gtfs, { maxPorRegiao: Number(mpr), maxMovimentos: Number(mm) });
-  const abaixo = snap.linhas.filter((l) => l.n_ativa > 0 && l.n_ativa < l.n_plan).length, acima = snap.linhas.filter((l) => l.n_ativa > l.n_plan).length;
+  const abaixo = snap.linhas.filter((l) => l.n_ativa > 0 && frotaNaLinha(l) < l.n_plan).length, acima = snap.linhas.filter((l) => frotaNaLinha(l) > l.n_plan).length;
   console.log("# " + nome + " em " + res.tick + " (" + (Date.now() - t0) + " ms)");
   console.log("proxy: " + res.proxy);
-  console.log("linhas com plano ativo: " + snap.linhas.length + " | no modelo: " + res.linhas_no_modelo + " | sem veículo observado: " + res.linhas_sem_veiculo.length + " | a verificar (< 30% do plano): " + res.linhas_a_verificar.length + " | abaixo do planejado: " + abaixo + " | acima: " + acima + " | cv medido no GPS: " + snap.linhas.filter((l) => l.cv_fonte === "gps").length);
+  console.log("linhas com plano ativo: " + snap.linhas.length + " | no modelo: " + res.linhas_no_modelo + " | sem veículo observado: " + res.linhas_sem_veiculo.length + " | a verificar (< 30% do plano): " + res.linhas_a_verificar.length + " | abaixo do planejado estimado (contando parados): " + abaixo + " | acima: " + acima + " | cv medido no GPS: " + snap.linhas.filter((l) => l.cv_fonte === "gps").length);
   const rat = snap.linhas.filter((l) => l.n_ativa > 0).map((l) => l.n_ativa / l.n_plan).sort((a, b) => a - b);
   console.log("razão em operação/planejado: p25 " + r1(rat[rat.length >> 2]) + ", mediana " + r1(rat[rat.length >> 1]) + ", p75 " + r1(rat[(rat.length * 3) >> 2]) + " | velocidade mediana da rede " + snap.vel_rede_ms + " m/s");
-  console.log("espera proxy total (min-pax/h): antes " + res.antes.J + " -> depois " + res.depois.J + " (" + r1(((res.antes.J - res.depois.J) / res.antes.J) * 100) + "%) | espera ponderada: " + res.antes.espera_pond_min + " -> " + res.depois.espera_pond_min + " min");
+  console.log("espera proxy total (" + UNIDADE_GANHO + "): antes " + res.antes.J + " -> depois " + res.depois.J + " (" + r1(((res.antes.J - res.depois.J) / res.antes.J) * 100) + "%) | espera ponderada: " + res.antes.espera_pond_min + " -> " + res.depois.espera_pond_min + " min");
   for (const [k, v] of Object.entries(res.por_regiao)) console.log("  " + nomeRegiao(k).padEnd(18) + v.antes_min + " -> " + v.depois_min + " min, " + v.movimentos + " movimento(s)");
   console.log("\nRealocações (" + res.realocacoes.length + "), por ganho líquido:");
-  [...res.realocacoes].sort((a, b) => b.ganho_min_pax_h - a.ganho_min_pax_h).slice(0, 10).forEach((p, i) => console.log((i + 1) + ". [" + p.regiao + "] +" + p.ganho_min_pax_h + " min-pax/h | " + p.diretiva.parametros.id_veiculo + " de " + p.diretiva.parametros.doadora + " para " + p.diretiva.para + "\n   " + p.diretiva.motivo));
+  [...res.realocacoes].sort((a, b) => b.ganho_indice - a.ganho_indice).slice(0, 10).forEach((p, i) => console.log((i + 1) + ". [" + p.regiao + "] +" + p.ganho_indice + " (índice estimado) | " + p.diretiva.parametros.id_veiculo + " de " + p.diretiva.parametros.doadora + " para " + p.diretiva.para + "\n   " + p.diretiva.motivo));
   console.log("\nSem mover frota: " + res.sem_frota.filter((p) => p.tipo === "segurar").length + " segurar_no_ponto, " + res.sem_frota.filter((p) => p.tipo === "encurtar").length + " encurtar_viagem. Top 5:");
-  res.sem_frota.slice(0, 5).forEach((p, i) => console.log((i + 1) + ". [" + p.regiao + "] " + p.diretiva.acao + " +" + p.ganho_min_pax_h + " min-pax/h | " + p.diretiva.motivo));
+  res.sem_frota.slice(0, 5).forEach((p, i) => console.log((i + 1) + ". [" + p.regiao + "] " + p.diretiva.acao + " +" + p.ganho_indice + " (índice estimado) | " + p.diretiva.motivo));
 }
