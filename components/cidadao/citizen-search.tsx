@@ -112,6 +112,8 @@ export function CitizenSearch({
   if (shownKey !== shown) {
     setShown(shownKey);
     if (shownLabel) setQuery(shownLabel);
+    // A pick taken away elsewhere (route mode closed) leaves no title behind in the bar.
+    else if (query === shown.slice(shown.indexOf("|") + 1)) setQuery("");
   }
   // Only a highlight the keyboard moved counts for Enter; otherwise Enter takes the first result.
   const keyboardHighlight = useRef<string | null>(null);

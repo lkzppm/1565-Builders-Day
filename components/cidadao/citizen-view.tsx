@@ -154,8 +154,14 @@ export function CitizenView() {
   );
   const trip = opcoes[chosenIndex] ?? null;
 
+  // Route mode only: it answers "what passes where I am", next to the bar that says where that is.
   const showNearby =
-    from !== null && to === null && !showResult && !nearbyClosed && busLines !== null;
+    state.route &&
+    from !== null &&
+    to === null &&
+    !showResult &&
+    !nearbyClosed &&
+    busLines !== null;
   const chegadas = useMemo(
     () => (showNearby && from ? nearby(from, now, data).slice(0, NEARBY_LIMIT) : []),
     [showNearby, from, now, data],
@@ -232,6 +238,9 @@ export function CitizenView() {
     setToOverride(null);
     setPicking(null);
     setTripId(null);
+    // Search mode opens clean. Left picked, the trip's destination would come back as a result
+    // card in the middle of the screen while the origin bar is still leaving.
+    dispatch({ type: "clear" });
     dispatch({ type: "route", on: false });
   }
 
