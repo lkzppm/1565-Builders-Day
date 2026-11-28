@@ -310,7 +310,7 @@ Com isso o analista decide pelo `propor_acao` que já existe (um `comunicado` ou
 Pontos de atenção:
 
 - Isto mexe em `lib/agent/tools.ts`, em `lib/agent/events.ts` (`TOOL_LABELS`) e no prompt. **Combinar antes com quem cuida do agente.**
-- O modo simulado (`AGENT_MOCK=1`, `lib/agent/mock.ts`) precisa de um passo com a ferramenta nova, senão ela nunca aparece nos testes do painel.
+- O modo simulado (`AGENT_MODE=mock`, `lib/agent/mock.ts`) precisa de um passo com a ferramenta nova, senão ela nunca aparece nos testes do painel.
 - Um relato é candidato, nunca fato, como o `Evento` de `engine/types.ts`. "Não passou" corresponde a `buraco` e "Fora do trajeto" a `desvio`; os outros dois não têm tipo no motor.
 - Relatos ao vivo **não entram** em `entregas/eventos.csv`: aquele arquivo é do acervo da organização, em horário simulado.
 
@@ -381,5 +381,5 @@ O prazo é 17h30. Congelar às 16h45 para o README, o `dev → main` e a confer�
 
 - No computador: abrir `/mapa`, escrever a origem ("Central do Brasil"), escrever o destino ("Copacabana") e ler os caminhos.
 - No celular: `pnpm dev --experimental-https`, abrir pelo IP da máquina na mesma rede, aceitar o certificado e tocar em "Usar minha localização".
-- Ao mexer no painel, usar `AGENT_MOCK=1` para não gastar crédito da API.
+- Ao mexer no painel, usar `AGENT_MODE=mock` para não gastar crédito da API.
 - Lugares de teste da tabela, em longitude e latitude aproximadas: Central do Brasil (-43.1915, -22.9035), Copacabana (-43.1868, -22.9680), Madureira (-43.3390, -22.8740) e Terminal Alvorada (-43.3655, -23.0010).

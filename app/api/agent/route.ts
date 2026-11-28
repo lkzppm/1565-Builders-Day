@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   const mock = mockEnabled();
   if (!mock && !process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
     return Response.json(
-      { error: "Falta ANTHROPIC_API_KEY em .env.local: o agente não pode rodar." },
+      { error: "Falta ANTHROPIC_API_KEY no servidor: o agente não pode rodar." },
       { status: 503 },
     );
   }

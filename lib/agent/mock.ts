@@ -2,14 +2,20 @@ import { lineStatus, slowSpots } from "@/lib/traffic/analysis";
 import type { ProposalDraft, Review } from "./events";
 import { analystTools, readTools, type ToolContext } from "./tools";
 
-// A scripted run for working on the panel without spending model credits. The tools are the real
+// A scripted run for showing or working on the panel without spending model credits. The tools are the real
 // ones over the live reading, so the numbers on screen are true; only the reasoning, the choice of
 // steps and the verdicts are canned. The stream opens with a `simulated` event and the panel
 // labels the turn, so a canned run is never mistaken for the agents.
 
-/** On with AGENT_MOCK=1, and never in the production deploy, which has to run the real agents. */
+/**
+ * AGENT_MODE picks who answers /api/agent, in every environment, the production deploy included:
+ * "mock" replays the script below and never reads ANTHROPIC_API_KEY; "real", any other value or
+ * no value calls the model. AGENT_MOCK=1 is the older spelling of "mock" and loses to AGENT_MODE.
+ */
 export function mockEnabled() {
-  return process.env.AGENT_MOCK === "1" && process.env.VERCEL_ENV !== "production";
+  const mode = process.env.AGENT_MODE?.trim().toLowerCase();
+  if (mode) return mode === "mock";
+  return process.env.AGENT_MOCK === "1";
 }
 
 type MockRun = Pick<ToolContext, "emit" | "read"> & {
