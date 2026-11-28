@@ -1,8 +1,8 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { MODEL } from "@/lib/agent/roles";
 import type { RegionId } from "./build-swarm";
+import { callStructured, type ModelCall } from "./llm-call";
 import type { RegionalBrief } from "./regional-brief";
 import type { Swarm, SwarmMessage } from "./types";
 
@@ -65,28 +65,24 @@ export async function readRegion(
   brief: RegionalBrief,
   signal?: AbortSignal,
 ): Promise<RegionalRead | null> {
-  const message = await client.beta.messages.parse(
-    {
-      model: MODEL,
-      max_tokens: 16000,
-      thinking: { type: "adaptive" },
-      output_config: { effort: "medium", format: betaZodOutputFormat(RegionalReadSchema) },
-      // If a safety classifier declines, the API retries on a fallback model.
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      cache_control: { type: "ephemeral" },
-      system: REGIONAL_PROMPT,
-      messages: [
-        {
-          role: "user",
-          content: `Resumo da região nesta leitura:\n\n${JSON.stringify(brief, null, 2)}`,
-        },
-      ],
-    },
-    { signal },
-  );
-  if (message.stop_reason === "refusal") throw new Error("O modelo recusou este pedido.");
-  return cleanRead(message.parsed_output ?? null, brief);
+  const call = await readRegionCall(client, brief, signal);
+  return call.parsed;
+}
+
+/** readRegion with the tokens and time of the call. */
+export async function readRegionCall(
+  client: Anthropic,
+  brief: RegionalBrief,
+  signal?: AbortSignal,
+): Promise<ModelCall<RegionalRead>> {
+  const call = await callStructured(client, {
+    system: REGIONAL_PROMPT,
+    content: `Resumo da região nesta leitura:\n\n${JSON.stringify(brief, null, 2)}`,
+    schema: RegionalReadSchema,
+    effort: "medium",
+    signal,
+  });
+  return { ...call, parsed: cleanRead(call.parsed, brief) };
 }
 
 /** Holds a read to the brief: directives only to its corridors, at most three of each list. */
