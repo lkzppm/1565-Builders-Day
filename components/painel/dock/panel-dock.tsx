@@ -100,6 +100,7 @@ export function PanelDock({
         status={status}
         full={full}
         onSelect={onSelect}
+        onHighlights={onHighlights}
       />
     ) : (
       <AgentPanel
