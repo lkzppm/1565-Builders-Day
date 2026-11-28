@@ -105,6 +105,13 @@ type Props = {
   children?: ReactNode;
   /** The screen's own controls, stacked above the map's zoom buttons at the bottom right. */
   corner?: ReactNode;
+  /**
+   * A phone: trade detail for speed. The map draws at most LITE_PIXEL_RATIO device pixels per CSS
+   * pixel, the moving layers are rebuilt about 15 times a second instead of on every frame (the
+   * camera itself still moves at full rate), the buildings rise only from zoom 15, and vehicles
+   * are dots until then.
+   */
+  lite?: boolean;
 };
 
 export const LAYER_LABELS: Record<MapLayerId, string> = {
@@ -241,6 +248,15 @@ function focusPadding(instance: MapLibreMap): Padding {
   };
 }
 
+// The lite form (Props.lite). A phone's screen has up to 3 device pixels per CSS pixel: at 1.5 the
+// map fills a quarter of them and still reads sharp at arm's length.
+const LITE_PIXEL_RATIO = 1.5;
+// Buses glide a few pixels a second: 15 rebuilds a second is as smooth to the eye as 60.
+const LITE_FRAME_MS = 66;
+const LITE_MESH_ZOOM = 15;
+
+const litePixelRatio = () => Math.min(window.devicePixelRatio || 1, LITE_PIXEL_RATIO);
+
 // A camera fit that leaves less than this share of the map free is worse than the fixed room.
 const MIN_FREE = 0.4;
 // On a phone the bars on top and the sheet at the bottom take most of the height by design: what
@@ -329,6 +345,9 @@ type Scene = {
   following: boolean;
   /** Tags the flight to the picked vehicle, so only its own end starts the following. */
   flyToken: number;
+  /** Props.lite, and when the layers were last rebuilt under it. */
+  lite: boolean;
+  built: number;
   /** The swarm agent picked: its branch is lit. */
   agent: string | null;
   /** The side panel's room at the right, in rem (`insetRight`), and how much of it the padding has. */
@@ -379,6 +398,7 @@ export function TrafficMap({
   picking = false,
   children,
   corner,
+  lite = false,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
@@ -394,6 +414,8 @@ export function TrafficMap({
     onLayersChange?.(next);
   };
   const start = useRef(initialSection);
+  // What the map was last told about Props.lite: its pixel ratio and style were set for it.
+  const liteApplied = useRef(false);
   const chromeAtStart = useRef(chrome);
   const layersLabel = useId();
   const [scene] = useState<Scene>(() => ({
@@ -417,6 +439,8 @@ export function TrafficMap({
     flyPending: false,
     following: false,
     flyToken: 0,
+    lite: false,
+    built: 0,
     agent: null,
     inset: insetRight,
     insetApplied: 0,
@@ -458,9 +482,11 @@ export function TrafficMap({
     scene.colorVersion += 1;
     scene.dirty = true;
     const view = SECTIONS.find((item) => item.id === start.current) ?? SECTIONS[0];
+    liteApplied.current = scene.lite;
     const instance = new MapLibreMap({
       container: element,
-      style: buildMapStyle(first),
+      style: buildMapStyle(first, scene.lite),
+      ...(scene.lite ? { pixelRatio: litePixelRatio() } : null),
       center: [...view.center],
       zoom: view.zoom,
       pitch: view.pitch,
@@ -498,6 +524,7 @@ export function TrafficMap({
     const tripOf = tripLayerCache();
     const deck = new MapboxOverlay({
       layers: [],
+      useDevicePixels: scene.lite ? litePixelRatio() : true,
       // deck.gl calls this for every click on the map, picked or not; MapLibre does not count a
       // drag as a click.
       onClick: (info) => {
@@ -555,7 +582,7 @@ export function TrafficMap({
       const next = readMapColors(element);
       if (JSON.stringify(next) === JSON.stringify(painted)) return;
       painted = next;
-      instance.setStyle(buildMapStyle(next));
+      instance.setStyle(buildMapStyle(next, scene.lite));
       scene.colors = next;
       scene.colorVersion += 1;
       scene.dirty = true;
@@ -595,6 +622,9 @@ export function TrafficMap({
       raf = requestAnimationFrame(tick);
       const colors = scene.colors;
       if (!colors) return;
+      // Lite: unless something was asked for (a reading, a pick, a toggle), wait out the interval.
+      if (scene.lite && !scene.dirty && now - scene.built < LITE_FRAME_MS) return;
+      scene.built = now;
       const zoom = instance.getZoom();
       const gliding = scene.motion.step(now);
       const agents = Boolean(scene.swarm) && scene.layers.has("agentes");
@@ -655,6 +685,7 @@ export function TrafficMap({
         zoom,
       });
       const layers = trafficLayers({
+        meshZoom: scene.lite ? LITE_MESH_ZOOM : undefined,
         colors,
         colorVersion: scene.colorVersion,
         dataVersion: scene.dataVersion,
@@ -742,6 +773,19 @@ export function TrafficMap({
       },
     };
   });
+
+  // The lite form coming or going (the screen learns it is a phone only after hydration): the
+  // frame loop reads it from the scene; the resolution and the buildings are set here.
+  useEffect(() => {
+    scene.lite = lite;
+    scene.dirty = true;
+    const instance = map.current;
+    if (!instance || liteApplied.current === lite) return;
+    liteApplied.current = lite;
+    instance.setPixelRatio(lite ? litePixelRatio() : window.devicePixelRatio || 1);
+    overlay.current?.setProps({ useDevicePixels: lite ? litePixelRatio() : true });
+    if (scene.colors) instance.setStyle(buildMapStyle(scene.colors, lite));
+  }, [scene, lite]);
 
   // A new reading, or another line picked: buses glide toward their new fixes.
   // A trip, too: only its lines' vehicles are kept.

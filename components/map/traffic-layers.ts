@@ -37,6 +37,8 @@ export type SceneInput = {
   frame: number;
   zoom: number;
   line: string | null;
+  /** From this zoom in vehicles are models instead of dots. Default: MESH_ZOOM. */
+  meshZoom?: number;
   /** The vehicle picked: a ring on the ground under it. */
   selected: string | null;
   layers: ReadonlySet<MapLayerId>;
@@ -258,7 +260,7 @@ function regionsOf(colors: MapColors, version: number, near: boolean) {
  */
 export function trafficLayers(scene: SceneInput): Layer[] {
   const { colors, layers, line, motion, metro } = scene;
-  const near = scene.zoom >= MESH_ZOOM;
+  const near = scene.zoom >= (scene.meshZoom ?? MESH_ZOOM);
   const out: Layer[] = [];
   const bandColor = (vehicle: Vehicle) => colors[speedBand(vehicle.speedKmh)];
 
