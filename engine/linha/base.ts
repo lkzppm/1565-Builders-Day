@@ -89,6 +89,26 @@ export function tracadosDoServico(gtfs: Gtfs, servico: string): Shape[] {
   if (!m) { m = new Map(); for (const s of gtfs.shapes.values()) { let a = m.get(s.servico); if (!a) m.set(s.servico, (a = [])); a.push(s); } porServico.set(gtfs, m); }
   return m.get(servico) ?? [];
 }
+/** Raio (m) em volta do início ou do fim de um traçado tratado como terminal ou ponto de regulagem. */
+export const EXTREMO_M = 150;
+export const PARECE_TERMINAL = /terminal|garagem|esta[cç][aã]o/i;
+const extremos = new WeakMap<Gtfs, Float64Array>();
+/**
+ * Distância (m) de (x, y) ao extremo mais próximo de qualquer traçado do GTFS. O início e o fim de um traçado são
+ * terminal ou ponto de regulagem de alguma linha, mesmo quando ficam no meio do traçado de outra.
+ */
+export function distAoExtremo(gtfs: Gtfs, x: number, y: number): number {
+  let e = extremos.get(gtfs);
+  if (!e) {
+    e = new Float64Array(gtfs.shapes.size * 4);
+    let i = 0;
+    for (const s of gtfs.shapes.values()) { const n = s.x.length - 1; e[i++] = s.x[0]; e[i++] = s.y[0]; e[i++] = s.x[n]; e[i++] = s.y[n]; }
+    extremos.set(gtfs, e);
+  }
+  let best = Infinity;
+  for (let i = 0; i < e.length; i += 2) { const d = Math.hypot(e[i] - x, e[i + 1] - y); if (d < best) best = d; }
+  return best;
+}
 const caixas = new WeakMap<Shape, [number, number, number, number]>();
 /** A posição (x, y) está a até raio metros do traçado? A caixa envolvente evita projetar em traçado distante. */
 export function pertoDoTracado(x: number, y: number, s: Shape, raio: number): boolean {

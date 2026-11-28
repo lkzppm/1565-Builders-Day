@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { makeShape, toLat, toLon } from "../core.ts";
 import type { Gtfs, Run } from "../core.ts";
 import type { HistShape } from "./base.ts";
-import { cruzamentosNoPonto, DESVIO_HABITUAL, detectarDesvio } from "./detect.ts";
+import { COMBOIO_HEADWAY_MIN_S, cruzamentosNoPonto, DESVIO_HABITUAL, detectarDesvio, referenciasComboio } from "./detect.ts";
 import type { DadosLinha, VeicLinha } from "./detect.ts";
 
 // traçado reto de 2 km no eixo x, um ponto a cada 500 m; o ponto de índice 2 fica em x = 1000
@@ -70,4 +70,15 @@ test("desvio: saída em trecho que se repete no histórico perde confiança em v
   expect(habitual[0].descricao).toContain("histórico");
   const emOutroTrecho = detectarDesvio(corrida, ida, { gtfs, hist: { ida: perfil([7]) } }, "teste");
   expect(emOutroTrecho[0].confianca).toBeCloseTo(0.6, 5);
+});
+
+test("comboio: a referência é o menor entre planejado, histórico e mediana do dia", () => {
+  // planejado folgado, mas a linha roda colada no histórico: fica abaixo do mínimo e não alerta
+  const colada = referenciasComboio(600, 125, [100, 140, 130]);
+  expect(colada[0]).toEqual({ s: 125, nome: "mediana histórica do ponto" });
+  expect(colada[0].s).toBeLessThan(COMBOIO_HEADWAY_MIN_S);
+  expect(referenciasComboio(600, 480, [500, 520, 300, 700])[0].nome).toBe("mediana histórica do ponto");
+  // menos de 3 intervalos no dia não formam mediana
+  expect(referenciasComboio(600, null, [60, 70]).map((r) => r.nome)).toEqual(["planejado"]);
+  expect(referenciasComboio(null, null, [])).toEqual([]);
 });

@@ -3,7 +3,7 @@
 import type { Run, Shape } from "../core.ts";
 import { pointAt, toX, toY } from "../core.ts";
 import type { Gtfs } from "../core.ts";
-import { DESVIO_FAIXA_M, headwayPlanejado, inicioFaixaPlano, hl, hz, knowTick, mediana, minPt, mkEvento, nomePonto, partidaIdx, pertoDoTracado, refIdx, TERMINAL_M, tracadosDoServico } from "./base.ts";
+import { DESVIO_FAIXA_M, distAoExtremo, EXTREMO_M, headwayPlanejado, inicioFaixaPlano, hl, hz, knowTick, mediana, minPt, mkEvento, nomePonto, partidaIdx, PARECE_TERMINAL, pertoDoTracado, refIdx, TERMINAL_M, tracadosDoServico } from "./base.ts";
 import type { Ctx, EventoLinha, Passagem } from "./base.ts";
 
 // ---- Nomes/versões dos detectores (coluna modelo_detector) ----
@@ -16,7 +16,10 @@ export const MODELO_DESVIO = "distancia-ao-shape-v1";
 // ---- Limiares ----
 /** Comboio: intervalo entre dois veículos diferentes no mesmo ponto abaixo disto. */
 export const COMBOIO_MAX_S = 120;
-/** Não alerta comboio em linha cujo intervalo de referência já é menor que isto (proximidade esperada). */
+/**
+ * Não alerta comboio em linha cujo intervalo de referência já é menor que isto (proximidade esperada). A referência é o
+ * menor entre o planejado, a mediana histórica do ponto e a mediana do dia até T: basta um deles dizer que a linha roda colada.
+ */
 export const COMBOIO_HEADWAY_MIN_S = 240;
 /** Persistência: o par também estava a menos disto N pontos antes. */
 export const COMBOIO_PERSISTE_S = 180;
@@ -79,7 +82,7 @@ export const CRUZA_FOLGA_S = 30;
 // ---------------------------------------------------------------------------------------------
 // Dados de uma linha (servico), montados por dados.ts a partir dos trechos.
 export interface VeicLinha { v: string; t: number[]; k: number[]; dist: number[]; /** índice em DadosLinha.shapes, -1 = sem traçado */ sh: number[]; /** posição em metros (core.toX/toY), qualquer que seja o shape_id informado */ x: number[]; y: number[] }
-export interface IndiceShape { ref: Passagem[]; persiste: Passagem[]; partidas: Passagem[]; refIdx: number }
+export interface IndiceShape { ref: Passagem[]; persiste: Passagem[]; partidas: Passagem[]; refIdx: number; /** o ponto de medição é terminal, estação ou extremo de algum traçado */ refTerminal?: boolean }
 export interface DadosLinha {
   servico: string; fonte: string;
   shapes: string[];
@@ -152,7 +155,10 @@ export function indice(linha: DadosLinha, ctx: Ctx): Map<string, IndiceShape> {
     const prim = new Map<string, Passagem>();
     for (const p of ps) if (p.idx >= pi && p.idx < pi + PARTIDA_PONTOS) { const key = p.r + "|" + p.volta; const q = prim.get(key); if (!q || p.t < q.t) prim.set(key, p); }
     const partidas = dedupeVeic([...prim.values()].sort(byT), 600);
-    idx.set(sid, { ref, persiste, partidas, refIdx: ri });
+    const st = shp.stops[ri], g = ctx.gtfs.stops.get(st.id);
+    const [sx, sy] = g ? [toX(g.lon), toY(g.lat)] : pointAt(shp, st.dist);
+    const refTerminal = PARECE_TERMINAL.test(nomePonto(ctx.gtfs, st.id)) || distAoExtremo(ctx.gtfs, sx, sy) < EXTREMO_M;
+    idx.set(sid, { ref, persiste, partidas, refIdx: ri, refTerminal });
   }
   linha._idx = idx; linha._idxN = linha.passagens.length;
   return idx;
@@ -232,6 +238,18 @@ export function cruzamentosNoPonto(linha: DadosLinha, gtfs: Gtfs, shp: Shape, id
   return out.sort((p, q) => p.t - q.t);
 }
 
+/**
+ * Intervalos de referência disponíveis para o comboio, do menor para o maior. antesDoPar = intervalos do dia no ponto,
+ * sem o do próprio par avaliado.
+ */
+export function referenciasComboio(plano: number | null, histMed: number | null, antesDoPar: number[]): { s: number; nome: string }[] {
+  const refs: { s: number; nome: string }[] = [];
+  if (plano) refs.push({ s: plano, nome: "planejado" });
+  if (histMed) refs.push({ s: histMed, nome: "mediana histórica do ponto" });
+  if (antesDoPar.length >= BURACO_MIN_INTERVALOS) refs.push({ s: mediana(antesDoPar), nome: "mediana de hoje até o par" });
+  return refs.sort((x, y) => x.s - y.s);
+}
+
 /** Estatística de intervalos no ponto de medição conhecida em T (janela de 1 h). */
 export function intervalosEm(ix: IndiceShape, T: number): { conhecidas: Passagem[]; ints: number[] } {
   const conhecidas = ix.ref.filter((p) => p.k <= T && p.t > T - JANELA_S);
@@ -299,8 +317,10 @@ export function detectarLinha(linha: DadosLinha, T: number, ctx: Ctx, frota: Fro
     if (conhecidas.length >= 2) {
       const b = conhecidas[conhecidas.length - 1], a = conhecidas[conhecidas.length - 2];
       const gap = b.t - a.t;
-      const refH = plano ?? h?.hwMed ?? (ints.length >= BURACO_MIN_INTERVALOS ? mediana(ints) : null);
-      if (Math.max(a.k, b.k) === T && a.v !== b.v && gap < COMBOIO_MAX_S && refH !== null && refH >= COMBOIO_HEADWAY_MIN_S) {
+      const refs = referenciasComboio(plano, h?.hwMed ?? null, ints.slice(0, -1));
+      const refH = refs.length ? refs[0].s : null;
+      // em terminal ou estação os veículos se encostam para regular horário: par colado ali não é comboio
+      if (Math.max(a.k, b.k) === T && a.v !== b.v && gap < COMBOIO_MAX_S && refH !== null && refH >= COMBOIO_HEADWAY_MIN_S && !ix.refTerminal) {
         const pa = ix.persiste.filter((p) => p.r === a.r && p.volta === a.volta && p.k <= T).pop();
         const pb = ix.persiste.filter((p) => p.r === b.r && p.volta === b.volta && p.k <= T).pop();
         const persiste = pa && pb && Math.abs(pb.t - pa.t) < COMBOIO_PERSISTE_S;
@@ -311,7 +331,7 @@ export function detectarLinha(linha: DadosLinha, T: number, ctx: Ctx, frota: Fro
         const antStop = shp.stops[ix.refIdx - COMBOIO_PERSISTE_PONTOS];
         out.push(mkEvento(linha.fonte, "comboio|" + sid + "|" + a.v + "|" + b.v, T, b.t, "comboio", linha.servico, sid, b.v, stop.id,
           "Linha " + linha.servico + ", " + sentidoDe(shp) + ": " + b.v + " passou " + Math.round(gap) + " s atrás de " + a.v + " no ponto " + nome + " (intervalo de referência " + minPt(refH, 0) + " min)." + (persiste ? " Já vinham juntos " + COMBOIO_PERSISTE_PONTOS + " pontos antes." : "") + (buracoAFrente ? " Intervalo anterior de " + minPt(antes!, 0) + " min." : ""),
-          a.v + " às " + hz(a.t) + " e " + b.v + " às " + hz(b.t) + " no ponto " + stop.id + " (" + Math.round(gap) + " s)" + (pa && pb && antStop ? "; no ponto " + antStop.id + ": " + a.v + " às " + hz(pa.t) + " e " + b.v + " às " + hz(pb.t) : "") + (antes !== null ? "; intervalo anterior no ponto " + Math.round(antes) + " s" : "") + "; intervalo de referência " + Math.round(refH) + " s (" + (plano ? "planejado" : "mediana") + ")",
+          a.v + " às " + hz(a.t) + " e " + b.v + " às " + hz(b.t) + " no ponto " + stop.id + " (" + Math.round(gap) + " s)" + (pa && pb && antStop ? "; no ponto " + antStop.id + ": " + a.v + " às " + hz(pa.t) + " e " + b.v + " às " + hz(pb.t) : "") + (antes !== null ? "; intervalo anterior no ponto " + Math.round(antes) + " s" : "") + "; intervalo de referência " + Math.round(refH) + " s (" + refs[0].nome + "; o menor entre " + refs.map((r) => r.nome + " " + Math.round(r.s) + " s").join(", ") + ")",
           conf, MODELO_INTERVALO));
       }
     }
