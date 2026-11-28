@@ -137,6 +137,8 @@ A lógica do projeto (dados, mapa, agente, painéis) foi escrita no evento, a pa
 
 https://rioway.vercel.app
 
+**Vídeo de showcase:** [pasta no Google Drive](https://drive.google.com/drive/folders/1Vg6yR4ndVyP-XVKbbM-1cs6X9-5FimTd?usp=sharing)
+
 **Para testar:** abra `/painel` e clique em "Críticos", na faixa de números do alto: percorra os problemas de "Agora no Rio" com as setas, responda a um deles com "Aceitar" ou "Recusar" e clique em "Pedir análise ao analista". Depois clique em "Analisar a cidade agora" e acompanhe o analista consultar a frota e marcar os pontos no mapa, e o revisor conferir cada decisão. Leia o parecer do revisor em cada cartão da aba "Decisões". Ligue e desligue as camadas na base do mapa e aproxime para ver os veículos e os agentes em 3D. Abra `/agentes` para ver cada agente do enxame. Depois abra `/mapa`: em "Rotas", informe a origem em "De" (pela localização do aparelho, escrevendo um lugar como `Central do Brasil` ou marcando no mapa) e o destino em "Para" (por exemplo `Copacabana` ou `Rua Mariz e Barros, 612`). Troque para "Linhas e veículos", digite uma linha (por exemplo `474`) e clique num veículo para abrir o cartão dele. Por fim abra `/previsao`, escolha a linha 629 e um ponto, toque o relógio simulado e compare cada previsão de chegada com a chegada observada.
 
 ## O que é real e o que é simulado
