@@ -17,7 +17,7 @@ _Custo em tempo e dinheiro: a preencher com os números do desafio._
 ## Resumo
 
 - **`/painel` (aba Prefeitura), para o servidor que opera o serviço:** a frota ao vivo no mapa 3D, o enxame de agentes desenhado sobre ele (um personagem por veículo, linha, corredor e região, cada um reportando ao seu superior) e dois agentes de alocação: o analista consulta os dados, encontra onde a operação está travando, marca os pontos no mapa e toma decisões com a evidência que as sustenta; o revisor refaz as consultas de cada decisão e só deixa registrar a que confere. O operador acompanha e audita.
-- **`/mapa` (aba Civil), para o cidadão:** uma busca só, por linha, estação de metrô, bairro ou ponto de referência: o mapa voa até o resultado e liga as camadas que ele pede. Com a localização do aparelho, ou uma origem escrita ou marcada no mapa, a tela mostra as linhas que passam perto e em quantos minutos chega o próximo veículo, e traça até três caminhos de A a B, com o ônibus a pegar acompanhado pelo GPS. Clicar num ônibus ou num trem abre o cartão dele.
+- **`/mapa` (aba Civil), para o cidadão:** dois modos, trocados num seletor sobre a busca. Em "Rotas", duas barras, "De" e "Para", aceitam bairro, estação de metrô, ponto de referência ou endereço. Em "Linhas e veículos", uma barra só acha a linha ou o veículo pelo número. O mapa voa até o resultado e liga as camadas que ele pede. Com a localização do aparelho, ou uma origem escrita ou marcada no mapa, a tela mostra as linhas que passam perto e em quantos minutos chega o próximo veículo, e traça até três caminhos de A a B, com o ônibus a pegar acompanhado pelo GPS. Clicar num ônibus ou num trem abre o cartão dele.
 
 ## Arquitetura e abordagem
 
@@ -54,7 +54,7 @@ A lógica do projeto (dados, mapa, agente, painéis) foi escrita no evento, a pa
 
 https://rioway.vercel.app
 
-**Para testar:** abra `/painel`, clique em "Analisar a cidade agora" e acompanhe o analista consultar a frota e marcar os pontos no mapa, e o revisor conferir cada decisão. Leia o parecer do revisor em cada cartão da aba "Decisões". Ligue e desligue as camadas na base do mapa e aproxime para ver os veículos e os agentes em 3D. Depois abra `/mapa`: digite uma linha (por exemplo `474`) e clique num veículo para abrir o cartão dele. Busque um destino (por exemplo `Copacabana`), toque em "Como chegar" e informe a origem pela localização do aparelho, escrevendo um lugar (por exemplo `Central do Brasil`) ou marcando no mapa. Por fim abra `/previsao`, escolha a linha 629 e um ponto, toque o relógio simulado e compare cada previsão de chegada com a chegada observada.
+**Para testar:** abra `/painel`, clique em "Analisar a cidade agora" e acompanhe o analista consultar a frota e marcar os pontos no mapa, e o revisor conferir cada decisão. Leia o parecer do revisor em cada cartão da aba "Decisões". Ligue e desligue as camadas na base do mapa e aproxime para ver os veículos e os agentes em 3D. Depois abra `/mapa`: em "Rotas", informe a origem em "De" (pela localização do aparelho, escrevendo um lugar como `Central do Brasil` ou marcando no mapa) e o destino em "Para" (por exemplo `Copacabana` ou `Rua Mariz e Barros, 612`). Troque para "Linhas e veículos", digite uma linha (por exemplo `474`) e clique num veículo para abrir o cartão dele. Por fim abra `/previsao`, escolha a linha 629 e um ponto, toque o relógio simulado e compare cada previsão de chegada com a chegada observada.
 
 ## O que é real e o que é simulado
 
