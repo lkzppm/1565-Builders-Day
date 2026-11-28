@@ -1,0 +1,361 @@
+{
+  "janela_s": 180,
+  "concorrencia": {
+    "por_regiao": 6,
+    "cidade": 30
+  },
+  "leituras": 3,
+  "leituras_completas": 2,
+  "chamadas": 723,
+  "validas": 723,
+  "erros": {},
+  "custo_medido_usd": 6.69,
+  "por_nivel": {
+    "veiculo": {
+      "chamadas": 548,
+      "validas": 548,
+      "erros": 0,
+      "ms_p50": 2870,
+      "ms_p95": 5554,
+      "ms_max": 20724,
+      "tokens_entrada_media": 1057,
+      "tokens_saida_media": 150,
+      "usd_media": 0.0072,
+      "usd_total": 3.965
+    },
+    "linha": {
+      "chamadas": 164,
+      "validas": 164,
+      "erros": 0,
+      "ms_p50": 3602,
+      "ms_p95": 5569,
+      "ms_max": 6351,
+      "tokens_entrada_media": 1916,
+      "tokens_saida_media": 252,
+      "usd_media": 0.0127,
+      "usd_total": 2.082
+    },
+    "regional": {
+      "chamadas": 11,
+      "validas": 11,
+      "erros": 0,
+      "ms_p50": 15267,
+      "ms_p95": 31486,
+      "ms_max": 31486,
+      "tokens_entrada_media": 6962,
+      "tokens_saida_media": 1523,
+      "usd_media": 0.0583,
+      "usd_total": 0.641
+    }
+  },
+  "por_leitura": [
+    {
+      "leitura": "2026-11-28T20:05:09.000Z",
+      "completa": true,
+      "tempo_s": 95.7,
+      "chamadas": 303,
+      "validas": 303,
+      "usd": 2.921,
+      "chamadas_por_minuto": 190,
+      "frota": 1679,
+      "censo": [
+        {
+          "regiao": "centro",
+          "veiculos": 104,
+          "veiculos_acordados": 13,
+          "linhas": 22,
+          "linhas_acordadas": 3
+        },
+        {
+          "regiao": "zona-sul",
+          "veiculos": 205,
+          "veiculos_acordados": 44,
+          "linhas": 35,
+          "linhas_acordadas": 21
+        },
+        {
+          "regiao": "zona-norte",
+          "veiculos": 578,
+          "veiculos_acordados": 78,
+          "linhas": 104,
+          "linhas_acordadas": 30
+        },
+        {
+          "regiao": "barra-jacarepagua",
+          "veiculos": 275,
+          "veiculos_acordados": 32,
+          "linhas": 46,
+          "linhas_acordadas": 14
+        },
+        {
+          "regiao": "zona-oeste",
+          "veiculos": 517,
+          "veiculos_acordados": 45,
+          "linhas": 103,
+          "linhas_acordadas": 18
+        }
+      ],
+      "por_nivel": {
+        "veiculo": {
+          "chamadas": 212,
+          "validas": 212,
+          "erros": 0,
+          "ms_p50": 3088,
+          "ms_p95": 5581,
+          "ms_max": 20724,
+          "tokens_entrada_media": 1057,
+          "tokens_saida_media": 150,
+          "usd_media": 0.0072,
+          "usd_total": 1.532
+        },
+        "linha": {
+          "chamadas": 86,
+          "validas": 86,
+          "erros": 0,
+          "ms_p50": 3789,
+          "ms_p95": 6183,
+          "ms_max": 6351,
+          "tokens_entrada_media": 1888,
+          "tokens_saida_media": 247,
+          "usd_media": 0.0125,
+          "usd_total": 1.075
+        },
+        "regional": {
+          "chamadas": 5,
+          "validas": 5,
+          "erros": 0,
+          "ms_p50": 19987,
+          "ms_p95": 31486,
+          "ms_max": 31486,
+          "tokens_entrada_media": 7285,
+          "tokens_saida_media": 1692,
+          "usd_media": 0.063,
+          "usd_total": 0.315
+        }
+      }
+    },
+    {
+      "leitura": "2026-11-28T20:06:45.000Z",
+      "completa": true,
+      "tempo_s": 65.2,
+      "chamadas": 291,
+      "validas": 291,
+      "usd": 2.807,
+      "chamadas_por_minuto": 268,
+      "frota": 1767,
+      "censo": [
+        {
+          "regiao": "centro",
+          "veiculos": 87,
+          "veiculos_acordados": 12,
+          "linhas": 19,
+          "linhas_acordadas": 4
+        },
+        {
+          "regiao": "zona-sul",
+          "veiculos": 262,
+          "veiculos_acordados": 43,
+          "linhas": 42,
+          "linhas_acordadas": 17
+        },
+        {
+          "regiao": "zona-norte",
+          "veiculos": 612,
+          "veiculos_acordados": 72,
+          "linhas": 110,
+          "linhas_acordadas": 25
+        },
+        {
+          "regiao": "barra-jacarepagua",
+          "veiculos": 308,
+          "veiculos_acordados": 32,
+          "linhas": 50,
+          "linhas_acordadas": 13
+        },
+        {
+          "regiao": "zona-oeste",
+          "veiculos": 498,
+          "veiculos_acordados": 50,
+          "linhas": 97,
+          "linhas_acordadas": 18
+        }
+      ],
+      "por_nivel": {
+        "veiculo": {
+          "chamadas": 209,
+          "validas": 209,
+          "erros": 0,
+          "ms_p50": 2751,
+          "ms_p95": 5809,
+          "ms_max": 7060,
+          "tokens_entrada_media": 1057,
+          "tokens_saida_media": 150,
+          "usd_media": 0.0072,
+          "usd_total": 1.51
+        },
+        "linha": {
+          "chamadas": 77,
+          "validas": 77,
+          "erros": 0,
+          "ms_p50": 3503,
+          "ms_p95": 4694,
+          "ms_max": 4812,
+          "tokens_entrada_media": 1952,
+          "tokens_saida_media": 256,
+          "usd_media": 0.0129,
+          "usd_total": 0.996
+        },
+        "regional": {
+          "chamadas": 5,
+          "validas": 5,
+          "erros": 0,
+          "ms_p50": 14996,
+          "ms_p95": 18146,
+          "ms_max": 18146,
+          "tokens_entrada_media": 7407,
+          "tokens_saida_media": 1526,
+          "usd_media": 0.0601,
+          "usd_total": 0.301
+        }
+      }
+    },
+    {
+      "leitura": "2026-11-28T20:07:44.000Z",
+      "completa": false,
+      "tempo_s": 16.5,
+      "chamadas": 129,
+      "validas": 129,
+      "usd": 0.96,
+      "chamadas_por_minuto": 470,
+      "frota": 1757,
+      "censo": [
+        {
+          "regiao": "centro",
+          "veiculos": 55,
+          "veiculos_acordados": 2,
+          "linhas": 16,
+          "linhas_acordadas": 1
+        },
+        {
+          "regiao": "zona-sul",
+          "veiculos": 244,
+          "veiculos_acordados": 45,
+          "linhas": 39,
+          "linhas_acordadas": 17
+        },
+        {
+          "regiao": "zona-norte",
+          "veiculos": 613,
+          "veiculos_acordados": 81,
+          "linhas": 114,
+          "linhas_acordadas": 29
+        },
+        {
+          "regiao": "barra-jacarepagua",
+          "veiculos": 361,
+          "veiculos_acordados": 42,
+          "linhas": 56,
+          "linhas_acordadas": 17
+        },
+        {
+          "regiao": "zona-oeste",
+          "veiculos": 484,
+          "veiculos_acordados": 56,
+          "linhas": 95,
+          "linhas_acordadas": 25
+        }
+      ],
+      "por_nivel": {
+        "veiculo": {
+          "chamadas": 127,
+          "validas": 127,
+          "erros": 0,
+          "ms_p50": 2743,
+          "ms_p95": 4881,
+          "ms_max": 5638,
+          "tokens_entrada_media": 1058,
+          "tokens_saida_media": 152,
+          "usd_media": 0.0073,
+          "usd_total": 0.923
+        },
+        "linha": {
+          "chamadas": 1,
+          "validas": 1,
+          "erros": 0,
+          "ms_p50": 3365,
+          "ms_p95": 3365,
+          "ms_max": 3365,
+          "tokens_entrada_media": 1629,
+          "tokens_saida_media": 251,
+          "usd_media": 0.0115,
+          "usd_total": 0.012
+        },
+        "regional": {
+          "chamadas": 1,
+          "validas": 1,
+          "erros": 0,
+          "ms_p50": 7175,
+          "ms_p95": 7175,
+          "ms_max": 7175,
+          "tokens_entrada_media": 3117,
+          "tokens_saida_media": 657,
+          "usd_media": 0.0256,
+          "usd_total": 0.026
+        }
+      }
+    }
+  ],
+  "cidade_por_leitura_completa": {
+    "usd": 2.86,
+    "tempo_s": 80.5,
+    "chamadas": 297
+  },
+  "projecao_usd_por_hora": {
+    "continuo": 128,
+    "a_cada_1min": 172,
+    "a_cada_5min": 34,
+    "a_cada_15min": 11
+  },
+  "exemplos_regionais": [
+    {
+      "id": "regional:centro",
+      "resumo": "Centro em atenção, como na regra: Corredor Centro com 43% de lentos, lentidão do corredor. Rio Comprido aparece 'ok' (16%), mas concentra comboios das linhas 426 e 133."
+    },
+    {
+      "id": "regional:zona-sul",
+      "resumo": "Zona Sul em atenção, como a regra: Copacabana crítico (69% lentos) e Botafogo e Leblon lentos no corredor, mas a frota roda e não há via travada confirmada."
+    },
+    {
+      "id": "regional:zona-norte",
+      "resumo": "Atenção (regra diz ok): comboios de 9 linhas concentrados no eixo Engenho de Dentro–Madureira–Cascadura, e Madureira com 35% de lentos. Intervalos desfeitos, sem via travada."
+    },
+    {
+      "id": "regional:barra-jacarepagua",
+      "resumo": "Atenção: lentidão do Corredor Freguesia (45% lentos em 13 linhas) e ônibus parados perto da Freguesia em linhas de outros corredores. Taquara (37% lentos) merece vigiar."
+    },
+    {
+      "id": "regional:zona-oeste",
+      "resumo": "Atenção: Anchieta com 40% lentos (só 10 veículos), mas o foco é Campo Grande, com comboios de 5 linhas a 6–14 km/h, apesar de o corredor constar como ok."
+    },
+    {
+      "id": "regional:centro",
+      "resumo": "Centro em atenção (regra diz ok): comboios de 426 e 133 concentrados perto do Rio Comprido com corredor a só 3% lentos; Lapa com 30% lentos."
+    },
+    {
+      "id": "regional:zona-sul",
+      "resumo": "Zona Sul crítica (regra: atenção): Copacabana tem 67% lentos em 57 veículos, com carros parados, e Jardim Botânico e Leblon também lentos no corredor inteiro."
+    },
+    {
+      "id": "regional:zona-norte",
+      "resumo": "Zona Norte em atenção (regra diz ok): corredores fluindo, mas comboios espalhados (371 com 13 de 27) e sinais de via lenta na Tijuca e em São Cristóvão/Maracanã."
+    },
+    {
+      "id": "regional:barra-jacarepagua",
+      "resumo": "Atenção, não ok como na regra: Freguesia tem 26% lentos, comboio de 3 da 550 a 14–18 km/h e 3 ônibus parados (862 e 550). Resto da região é espaçamento desfeito."
+    },
+    {
+      "id": "regional:zona-oeste",
+      "resumo": "Atenção (regra diz ok): vias fluem, mas há comboios de 5 linhas em Campo Grande, 838 com 11 de 16 carros colados. A 852 anda a 9 km/h no mesmo corredor."
+    }
+  ]
+}
