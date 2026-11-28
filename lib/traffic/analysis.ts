@@ -41,6 +41,13 @@ export function cityOverview(snapshot: TrafficSnapshot) {
       timeZone: "America/Sao_Paulo",
     }),
     cidade: summarize(snapshot.vehicles),
+    // Share of the fleet whose speed is distance over time between fixes. The rest still carries
+    // the instant GPS speed, which reads 0 at stops: low right after the server starts.
+    velocidade_medida_por_deslocamento: round(
+      snapshot.vehicles.filter((vehicle) => vehicle.speedFrom === "track").length /
+        (snapshot.vehicles.length || 1),
+      2,
+    ),
     onibus: summarize(snapshot.vehicles.filter((vehicle) => vehicle.mode === "onibus")),
     brt: summarize(snapshot.vehicles.filter((vehicle) => vehicle.mode === "brt")),
     por_zona: [...zones.entries()].map(([zona, vehicles]) => ({ zona, ...summarize(vehicles) })),

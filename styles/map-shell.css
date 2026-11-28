@@ -1,8 +1,10 @@
 /* The map screens (/painel, /mapa): one viewport of map, and what floats over it. */
 @layer components {
-  /* Exactly one viewport: the map runs under the translucent header, and the page never scrolls. */
-  html:has(.map-screen),
-  html:has(.map-screen) body {
+  /* Exactly one viewport: the map runs under the translucent header, and the page never scrolls.
+   * Only while the screen is the one shown: Next.js keeps a route you leave in the document,
+   * hidden, and marks it data-away (components/ui/page-main.tsx). */
+  html:has(.map-screen:not([data-away])),
+  html:has(.map-screen:not([data-away])) body {
     overflow: hidden;
     overscroll-behavior: none;
   }

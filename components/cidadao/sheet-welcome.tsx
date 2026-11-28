@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
 type Props = {
-  /** Route mode (the "De" and "Para" bars) or the single search bar for lines. */
+  /** "Rotas" (the "De" and "Para" bars) or "Linhas e veículos" (the single bar). */
   route: boolean;
   /** The location is being read. */
   asking: boolean;
@@ -14,7 +14,6 @@ type Props = {
   loading: boolean;
   onLocate: () => void;
   onMark: () => void;
-  onStartRoute: () => void;
   /** What closes the sheet's content (the map's controls). */
   after?: ReactNode;
 };
@@ -24,16 +23,7 @@ type Props = {
  * are, in route mode, or what the single bar looks for. The sheet never closes, so it never sits
  * empty.
  */
-export function SheetWelcome({
-  route,
-  asking,
-  problem,
-  loading,
-  onLocate,
-  onMark,
-  onStartRoute,
-  after,
-}: Props) {
+export function SheetWelcome({ route, asking, problem, loading, onLocate, onMark, after }: Props) {
   const copy = loading
     ? {
         eyebrow: "Perto de você",
@@ -42,9 +32,9 @@ export function SheetWelcome({
       }
     : !route
       ? {
-          eyebrow: "Buscar",
+          eyebrow: "Linhas e veículos",
           title: "Qual linha você procura?",
-          text: "Escreva o número da linha, uma estação ou um lugar no campo acima e veja onde os veículos estão agora.",
+          text: "Escreva o número da linha ou do veículo no campo acima e veja onde ele está agora.",
         }
       : problem && !asking
         ? { eyebrow: "Perto de você", title: "De onde você sai?", text: problem }
@@ -83,13 +73,7 @@ export function SheetWelcome({
               perto de você.
             </p>
           </>
-        ) : (
-          <div className="sheet-actions">
-            <Button variant="secondary" onClick={onStartRoute}>
-              Traçar uma rota
-            </Button>
-          </div>
-        )}
+        ) : null}
         {after}
       </div>
     </section>

@@ -171,9 +171,11 @@ export async function computeLineStats(runs: AsyncIterable<Run> | Iterable<Run>,
 }
 
 /**
- * Interface com o nível Linha: sobrepõe às estatísticas próprias o que vier nos Relatorio de linha
- * (agente "linha:<servico>:<sentido|shape>", metricas n_ativa, n_plan, headway_plan_s, headway_obs_s, cv, ciclo_s).
- * Geometria e posições continuam vindo do snapshot.
+ * Interface com o nível Linha: sobrepõe às estatísticas próprias o que vier nos Relatorio de linha.
+ * A Linha publica um relatório por traçado ("linha:<servico>:<shape_id>") com frota_ativa, frota_planejada, cv_headway, tempo_ciclo_s,
+ * headway_plan_s e headway_obs_s (engine/linha/agent.ts). frota_ativa e frota_planejada são por sentido, então somam; a frota planejada
+ * só substitui a daqui quando todos os sentidos que o Regional modela trouxeram a sua. Os nomes antigos (n_ativa, n_plan, cv, ciclo_s)
+ * continuam aceitos, já por linha. Geometria e posições continuam vindo do snapshot.
  */
 export function applyLineReports(linhas: LineStats[], rels: Relatorio[]): LineStats[] {
   const by = new Map<string, Relatorio[]>();
@@ -183,9 +185,13 @@ export function applyLineReports(linhas: LineStats[], rels: Relatorio[]): LineSt
     const rs = by.get(l.servico);
     if (!rs) return l;
     const out = { ...l };
-    const na = num(rs, "n_ativa"), np = num(rs, "n_plan"), hp = num(rs, "headway_plan_s"), ho = num(rs, "headway_obs_s"), cv = num(rs, "cv"), ci = num(rs, "ciclo_s");
-    if (na.length) out.n_ativa = Math.max(...na);
+    const soma = (a: number[]) => a.reduce((x, y) => x + y, 0);
+    const na = num(rs, "n_ativa"), np = num(rs, "n_plan"), hp = num(rs, "headway_plan_s"), ho = num(rs, "headway_obs_s");
+    const cv = [...num(rs, "cv"), ...num(rs, "cv_headway")], ci = [...num(rs, "ciclo_s"), ...num(rs, "tempo_ciclo_s")];
+    const fa = num(rs, "frota_ativa"), comPlano = rs.filter((r) => typeof r.metricas.frota_planejada === "number" && Number.isFinite(r.metricas.frota_planejada));
+    if (na.length) out.n_ativa = Math.max(...na); else if (fa.length) out.n_ativa = soma(fa);
     if (np.length) out.n_plan = Math.max(...np);
+    else if (comPlano.length && l.shapes.every((s) => comPlano.some((r) => r.agente.split(":").slice(2).join(":") === s.shape))) out.n_plan = soma(comPlano.map((r) => r.metricas.frota_planejada as number));
     if (hp.length) out.headway_plan_s = hp.reduce((a, b) => a + b, 0) / hp.length;
     if (ho.length) out.headway_obs_s = ho.reduce((a, b) => a + b, 0) / ho.length;
     if (cv.length) { out.cv = cv.reduce((a, b) => a + b, 0) / cv.length; out.cv_fonte = "linha"; }

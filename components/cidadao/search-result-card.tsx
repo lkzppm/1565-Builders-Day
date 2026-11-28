@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import type { SearchIndex, SearchResult } from "@/lib/search";
-import { FADE_EXIT, useGlide, useLeaving } from "./presence";
+import { FADE_EXIT, useLeaving } from "./presence";
 import { focusCenter, kindTag } from "./search-state";
 
 const kmh = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
@@ -48,7 +48,6 @@ export function SearchResultCard({
 }: Props) {
   const isLine = result.kind === "linha" || result.kind === "metro";
   const leaving = useLeaving();
-  const glide = useGlide();
   const label = `Resultado: ${result.title}`;
   const head = (
     <header className="search-card-head">
@@ -86,7 +85,6 @@ export function SearchResultCard({
   }
   return (
     <motion.section
-      {...glide}
       className="search-card material"
       aria-label={label}
       inert={leaving}

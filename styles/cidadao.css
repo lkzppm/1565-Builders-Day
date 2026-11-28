@@ -13,7 +13,57 @@
     gap: 0.5rem;
     width: min(36rem, 100% - 2 * var(--chrome-edge, 1rem));
     translate: -50% 0;
+    /* Only what is drawn takes clicks: the map shows through the gaps. */
+    pointer-events: none;
+    /* A bar: 3.25rem and its border. */
+    --bar-height: 3.375rem;
+  }
+
+  /*
+   * What sits over the bars: the card of the moment and the mode switch. In "Rotas" the origin bar
+   * appears between it and the "Para" bar, so it rises by one bar. Transform only: the "Para" bar
+   * is anchored to the bottom and nothing is laid out again when the mode changes.
+   */
+  .search-above {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    transition: translate 220ms var(--ease-out);
+  }
+
+  .citizen-search[data-route] .search-above {
+    translate: 0 calc(-1 * (var(--bar-height) + 0.5rem));
+  }
+
+  .search-above > *,
+  .search-bars {
     pointer-events: auto;
+  }
+
+  /* "Rotas | Linhas e veículos": which of the two the bars below are asking. */
+  .mode-switch[data-slot="segmented-control"] {
+    align-self: center;
+    border: 1px solid var(--line);
+    background: var(--glass);
+    backdrop-filter: blur(20px) saturate(170%);
+    -webkit-backdrop-filter: blur(20px) saturate(170%);
+    box-shadow: var(--shadow-pop);
+  }
+
+  .mode-switch [data-slot="segmented-control-item"] {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    height: 2rem;
+    padding-inline: 0.75rem;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+    touch-action: manipulation;
+  }
+
+  .mode-switch svg {
+    width: 1rem;
+    height: 1rem;
   }
 
   /* One rounded bar, read as a chat composer: icon, text, one round action. */
@@ -433,12 +483,41 @@
     line-height: 1.4;
   }
 
-  /* Route mode: two bars, "De" over "Para", the swap between them at the right edge. */
+  /* The "Para" (or search) bar, with the origin bar and the swap hung above it in "Rotas". */
   .search-bars {
     position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
+  }
+
+  /*
+   * "De": always there, out of the flow, shown only in "Rotas". It fades and moves by itself, not
+   * through a wrapper: a faded parent would switch off the bar's glass for as long as the fade runs.
+   */
+  .search-bars .trip-bar {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 0.5rem);
+    left: 0;
+    /* Coming in, it waits a moment for the mode switch to rise out of its place. */
+    transition:
+      opacity 180ms var(--ease-out) 60ms,
+      translate 220ms var(--ease-out) 40ms,
+      border-color 160ms var(--ease-out),
+      visibility 0s;
+  }
+
+  .search-bars:not([data-route]) .trip-bar {
+    visibility: hidden;
+    opacity: 0;
+    translate: 0 0.75rem;
+    /* Going out, it is gone before the mode switch comes down over where it was. */
+    transition:
+      opacity 90ms var(--ease-out),
+      translate 120ms var(--ease-out),
+      visibility 0s 120ms;
+  }
+
+  .trip-bar .search-bar-go[data-live] {
+    color: var(--accent);
   }
 
   .trip-bar-key {
@@ -458,7 +537,8 @@
   .trip-swap.btn {
     position: absolute;
     z-index: 1;
-    top: 50%;
+    /* The middle of the gap between the two bars. */
+    top: -0.25rem;
     right: 3.75rem;
     width: 2rem;
     height: 2rem;
@@ -468,6 +548,12 @@
     background: var(--bg-raised);
     box-shadow: var(--shadow-pop);
     translate: 0 -50%;
+    transition: opacity 160ms var(--ease-out);
+  }
+
+  .search-bars:not([data-route]) .trip-swap.btn {
+    opacity: 0;
+    pointer-events: none;
   }
 
   .route-refresh {
@@ -482,7 +568,7 @@
     height: 1rem;
   }
 
-  /* The bar's leading face: "Para" in route mode, the route button otherwise, cross-faded in place. */
+  /* The bar's leading face: "Para" in route mode, the search icon otherwise, cross-faded in place. */
   .search-bar-lead {
     display: grid;
     flex: none;
@@ -498,21 +584,6 @@
   .search-bar-lead > :not([data-shown]) {
     opacity: 0;
     pointer-events: none;
-  }
-
-  .search-bar-route.btn {
-    flex: none;
-    width: 2.25rem;
-    height: 2.25rem;
-    margin-left: -0.625rem;
-    padding: 0;
-    border-radius: 999px;
-    color: var(--fg-muted);
-  }
-
-  .search-bar-route svg {
-    width: 1.25rem;
-    height: 1.25rem;
   }
 
   .trip-fixed-tag {
@@ -973,14 +1044,46 @@
       translate: 0 -6px;
     }
 
-    /* Under the bar, or under both in route mode. */
+    /* The mode switch is the first thing under the header and stays there: nothing rises. */
+    .citizen-search[data-route] .search-above {
+      translate: none;
+    }
+
+    /* "De" takes the top of the bars' box and "Para" steps down one bar to make room: the mirror
+       of the wide layout, where "De" hangs above a "Para" anchored to the bottom. Transform only,
+       like there: changing modes lays nothing out again. */
+    .search-bars .trip-bar {
+      top: 0;
+      bottom: auto;
+    }
+
+    .search-bars:not([data-route]) .trip-bar {
+      translate: 0 -0.75rem;
+    }
+
+    .search-bars .search-bar:not(.trip-bar) {
+      transition:
+        translate 220ms var(--ease-out),
+        border-color 160ms var(--ease-out);
+    }
+
+    .search-bars[data-route] .search-bar:not(.trip-bar) {
+      translate: 0 calc(var(--bar-height) + 0.5rem);
+    }
+
+    /* The seam of the two bars is one bar down from the top now. */
+    .trip-swap.btn {
+      top: calc(var(--bar-height) + 0.25rem);
+    }
+
+    /* Under the switch and the bar, or under both bars in "Rotas". */
     .pick-hint {
-      top: calc(var(--chrome-top, 4.5rem) + 4.125rem);
+      top: calc(var(--chrome-top, 4.5rem) + 7rem);
       width: max-content;
     }
 
     .traffic-map:has(.search-bars[data-route]) .pick-hint {
-      top: calc(var(--chrome-top, 4.5rem) + 8.25rem);
+      top: calc(var(--chrome-top, 4.5rem) + 10.875rem);
     }
   }
 
@@ -1312,6 +1415,21 @@
     .sheet-layers [data-slot="toggle"]:active {
       transform: none;
       transition: none;
+    }
+
+    /* On a phone "Para" changes rows with the mode: in place, like the rest. */
+    .search-bars .search-bar:not(.trip-bar) {
+      transition: border-color 160ms var(--ease-out);
+    }
+
+    /* The modes change in place: a short fade, nothing travels. */
+    .search-above {
+      transition: none;
+    }
+
+    .search-bars .trip-bar,
+    .search-bars:not([data-route]) .trip-bar {
+      translate: none;
     }
 
     .locate-button[data-state="asking"] svg {

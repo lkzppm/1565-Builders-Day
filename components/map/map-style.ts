@@ -30,6 +30,7 @@ const TOKENS = {
   locationRing: "light-dark(var(--bg), var(--fg))",
   raised: "var(--bg-raised)",
   bg: "var(--bg)",
+  paper: "var(--paper)",
   L1: "var(--metro-1)",
   L2: "var(--metro-2)",
   L4: "var(--metro-4)",

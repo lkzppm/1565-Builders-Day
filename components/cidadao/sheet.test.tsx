@@ -18,7 +18,6 @@ test("the welcome asks for the location first, and says it stays on the phone", 
       loading={false}
       onLocate={onLocate}
       onMark={onMark}
-      onStartRoute={noop}
     />,
   );
   expect(screen.getByRole("heading", { name: "Quando chega o próximo ônibus?" })).toBeVisible();
@@ -38,7 +37,6 @@ test("while the phone is being located the button waits", () => {
       loading={false}
       onLocate={noop}
       onMark={noop}
-      onStartRoute={noop}
     />,
   );
   expect(screen.getByRole("heading", { name: "Procurando você…" })).toBeVisible();
@@ -54,7 +52,6 @@ test("a location that failed leaves the map as the way to say where you are", ()
       loading={false}
       onLocate={noop}
       onMark={noop}
-      onStartRoute={noop}
     />,
   );
   expect(screen.getByRole("status")).toHaveTextContent("Sem acesso à localização");
@@ -62,8 +59,7 @@ test("a location that failed leaves the map as the way to say where you are", ()
   expect(screen.getByRole("button", { name: "Marcar no mapa" })).toBeVisible();
 });
 
-test("with the single search bar the welcome offers the way back to a route", async () => {
-  const onStartRoute = vi.fn();
+test("with the single bar the welcome says what it looks for, and ends with the map's controls", () => {
   render(
     <SheetWelcome
       route={false}
@@ -72,13 +68,12 @@ test("with the single search bar the welcome offers the way back to a route", as
       loading={false}
       onLocate={noop}
       onMark={noop}
-      onStartRoute={onStartRoute}
       after={<p>controles do mapa</p>}
     />,
   );
   expect(screen.getByRole("heading", { name: "Qual linha você procura?" })).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "Traçar uma rota" }));
-  expect(onStartRoute).toHaveBeenCalledOnce();
+  // The mode switch over the bars is the way back to a route: the welcome repeats no button.
+  expect(screen.queryByRole("button")).toBeNull();
   expect(screen.getByText("controles do mapa")).toBeVisible();
 });
 
