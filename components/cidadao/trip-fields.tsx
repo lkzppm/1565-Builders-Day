@@ -83,6 +83,8 @@ function gpsHint(location: LocationState, imprecise: boolean): string {
 }
 
 type OriginBarProps = {
+  /** False in "Linhas e veículos": the bar stays mounted, hidden and out of reach. */
+  active: boolean;
   index: SearchIndex;
   from: Place | null;
   location: LocationState;
@@ -94,11 +96,13 @@ type OriginBarProps = {
   onFrom: (place: Place) => void;
   onUseLocation: () => void;
   onPickOnMap: () => void;
-  onClose: () => void;
+  /** Drop an origin typed or marked by hand. */
+  onClear: () => void;
 };
 
 /** "De": the origin bar, with the search bar's look, over the places the index knows. */
 export function OriginBar({
+  active,
   index,
   from,
   location,
@@ -108,10 +112,11 @@ export function OriginBar({
   onFrom,
   onUseLocation,
   onPickOnMap,
-  onClose,
+  onClear,
 }: OriginBarProps) {
   const [query, setQuery] = useState(from?.label ?? "");
   const [open, setOpen] = useState(false);
+  if (open && !active) setOpen(false);
   const [bar, setBar] = useState<HTMLDivElement | null>(null);
   const input = useRef<HTMLInputElement>(null);
   // The field shows the origin whenever it changes from outside (GPS, the map, the swap).
@@ -164,7 +169,7 @@ export function OriginBar({
       openOnFocus
       modal={false}
     >
-      <div className="search-bar trip-bar material" ref={setBar}>
+      <div className="search-bar trip-bar material" ref={setBar} inert={!active}>
         <span className="trip-bar-key" aria-hidden="true">
           De
         </span>
@@ -195,15 +200,31 @@ export function OriginBar({
             }
           }}
         />
-        <Button
-          variant="secondary"
-          iconOnly
-          className="search-bar-go"
-          aria-label="Fechar rota"
-          onClick={onClose}
-        >
-          <CloseIcon aria-hidden="true" />
-        </Button>
+        {from && from.source !== "gps" ? (
+          <Button
+            variant="secondary"
+            iconOnly
+            className="search-bar-go"
+            aria-label="Limpar origem"
+            onClick={() => {
+              onClear();
+              input.current?.focus();
+            }}
+          >
+            <CloseIcon aria-hidden="true" />
+          </Button>
+        ) : (
+          <Button
+            variant="secondary"
+            iconOnly
+            className="search-bar-go"
+            aria-label="Usar minha localização"
+            data-live={from?.source === "gps" || undefined}
+            onClick={onUseLocation}
+          >
+            <LocateIcon aria-hidden="true" />
+          </Button>
+        )}
       </div>
       <AutocompleteContent
         side="top"
@@ -260,7 +281,16 @@ export function OriginBar({
 }
 
 /** Between the two bars, at the right edge. */
-export function SwapButton({ disabled, onSwap }: { disabled: boolean; onSwap: () => void }) {
+export function SwapButton({
+  active,
+  disabled,
+  onSwap,
+}: {
+  /** False in "Linhas e veículos": hidden with the origin bar. */
+  active: boolean;
+  disabled: boolean;
+  onSwap: () => void;
+}) {
   // Half a turn per press, always the same way round: the arrows trade places like the bars do.
   const [turns, setTurns] = useState(0);
   return (
@@ -270,6 +300,7 @@ export function SwapButton({ disabled, onSwap }: { disabled: boolean; onSwap: ()
       className="trip-swap"
       aria-label="Inverter origem e destino"
       disabled={disabled}
+      inert={!active}
       onClick={() => {
         setTurns((n) => n + 1);
         onSwap();
