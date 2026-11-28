@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { makeShape, toLat, toLon } from "../core.ts";
 import type { Gtfs, Run } from "../core.ts";
 import type { HistShape } from "./base.ts";
-import { COMBOIO_HEADWAY_MIN_S, cruzamentosNoPonto, DESVIO_HABITUAL, detectarDesvio, referenciasComboio } from "./detect.ts";
+import { COMBOIO_HEADWAY_MIN_S, cruzamentosNoPonto, DESVIO_HABITUAL, detectarDesvio, detectarParado, referenciasComboio } from "./detect.ts";
 import type { DadosLinha, VeicLinha } from "./detect.ts";
 
 // traçado reto de 2 km no eixo x, um ponto a cada 500 m; o ponto de índice 2 fica em x = 1000
@@ -81,4 +81,18 @@ test("comboio: a referência é o menor entre planejado, histórico e mediana do
   // menos de 3 intervalos no dia não formam mediana
   expect(referenciasComboio(600, null, [60, 70]).map((r) => r.nome)).toEqual(["planejado"]);
   expect(referenciasComboio(null, null, [])).toEqual([]);
+});
+
+// ---- parado: anda de x = 100 a 1000 e fica 9 min parado em x = 1000, no meio do traçado
+const paradoNoMeio: Run = {
+  v: "A", shape: "ida", servico: "100", sentido: "0", modo: "onibus",
+  pts: Array.from({ length: 28 }, (_, i) => ({ t: 30 * i, m: 60 * Math.floor(i / 2), dist: Math.min(1000, 100 * (i + 1)), off: 0, lat: toLat(0), lon: toLon(Math.min(1000, 100 * (i + 1))), vel: 0 })),
+};
+
+test("parado em rota vira candidato, mas não junto ao extremo do traçado de outra linha", () => {
+  expect(detectarParado(paradoNoMeio, ida, { gtfs, hist: {} }, "teste")).toHaveLength(1);
+  // outra linha termina a 40 m de onde o veículo está parado: ali é terminal ou ponto de regulagem
+  const outra = makeShape("outra", ["200", "r200", "0", "Bairro"], [1040, 3000, 1040, 0], [[1, "o0", 0], [2, "o1", 3000]], []);
+  const comOutra: Gtfs = { stops: new Map(), shapes: new Map([[ida.id, ida], [outra.id, outra]]) };
+  expect(detectarParado(paradoNoMeio, ida, { gtfs: comOutra, hist: {} }, "teste")).toEqual([]);
 });

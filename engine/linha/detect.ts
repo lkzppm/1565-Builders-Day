@@ -48,7 +48,7 @@ export const ATRASO_TRECHOS = 8;
 export const ATRASO_FATOR = 1.8;
 export const ATRASO_MIN_EXCESSO_S = 300;
 export const ATRASO_MIN_N_HIST = 5;
-/** Parado em rota: deslocamento <= RAIO por >= MIN, a mais de TERMINAL dos extremos, com registros chegando. */
+/** Parado em rota: deslocamento <= RAIO por >= MIN, a mais de TERMINAL dos extremos do próprio traçado e de EXTREMO_M do extremo de qualquer outro, com registros chegando. */
 export const PARADO_MIN_S = 480;
 export const PARADO_RAIO_M = 30;
 export const PARADO_TERMINAL_M = 500;
@@ -431,6 +431,9 @@ export function detectarParado(run: Run, shp: Shape, ctx: Ctx, fonte: string): E
     if (emitido || dur < PARADO_MIN_S) continue;
     const d = pts[a].dist;
     if (d - d0 < PARADO_TERMINAL_M || dN - d < PARADO_TERMINAL_M) continue;
+    // parado junto ao início ou fim de qualquer traçado do GTFS está em terminal ou ponto de regulagem de alguma linha
+    const extremo = distAoExtremo(ctx.gtfs, toX(pts[a].lon), toY(pts[a].lat));
+    if (extremo < EXTREMO_M) continue;
     if (!(d - minDist >= PARADO_MIN_PERCORRIDO_M)) continue;
     emitido = true;
     let prox = shp.stops.findIndex((s) => s.dist >= d);
@@ -442,7 +445,7 @@ export function detectarParado(run: Run, shp: Shape, ctx: Ctx, fonte: string): E
     const conf = 0.6 - (terminal ? 0.15 : 0);
     out.push(mkEvento(fonte, "parado|" + run.v + "|" + run.shape + "|" + Math.round(pts[a].t), kMax, pts[a].t + PARADO_MIN_S, "atraso", run.servico, run.shape, run.v, st.id,
       "Linha " + run.servico + ", " + sentidoDe(shp) + ": " + run.v + " parado em rota há " + minPt(dur, 0) + " min, " + Math.round(st.dist - d) + " m antes do ponto " + nome + ", fora de terminal." + (terminal ? " O ponto seguinte parece terminal ou estação: pode ser regulagem." : ""),
-      (i - a + 1) + " registros de " + run.v + " entre " + hz(pts[a].t) + " e " + hz(p.t) + " dentro de " + PARADO_RAIO_M + " m (a " + Math.round(d) + " m do início do traçado " + run.shape + ", de " + Math.round(dN) + " m); antes disso percorreu " + Math.round(d - minDist) + " m neste trecho; posição " + p.lat + "," + p.lon,
+      (i - a + 1) + " registros de " + run.v + " entre " + hz(pts[a].t) + " e " + hz(p.t) + " dentro de " + PARADO_RAIO_M + " m (a " + Math.round(d) + " m do início do traçado " + run.shape + ", de " + Math.round(dN) + " m); antes disso percorreu " + Math.round(d - minDist) + " m neste trecho; posição " + p.lat + "," + p.lon + "; extremo de traçado mais próximo a " + Math.round(extremo) + " m",
       conf, MODELO_PARADO));
   }
   return out;
