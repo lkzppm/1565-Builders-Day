@@ -5,6 +5,9 @@ import type { SwarmAgent } from "@/lib/swarm/types";
 // The pt-BR words for who read the swarm: the model, a simulation, or the rules alone. A
 // simulation must never pass for the model, and a failure must say what is still on screen.
 
+export const LLM_OFF =
+  "Agentes com modelo desligados: os relatórios são das regras. Ligue-os no mapa, abaixo dos trechos.";
+
 /** The status line beside "Ler com o modelo". */
 export function llmStatus(reading: LlmReading | null, loading: boolean): string {
   if (!reading) {

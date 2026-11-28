@@ -12,6 +12,7 @@ import { indexSwarm } from "@/lib/swarm/tree";
 import type { MapSpotlight } from "@/lib/traffic/view";
 import { PanelDock } from "./dock/panel-dock";
 import { Inspector } from "./inspector/inspector";
+import { LlmSwitch, useLlmEnabled } from "./llm-switch";
 import { CityPulse } from "./reports/city-pulse";
 import { ProblemTour } from "./ronda/problem-tour";
 import { useTour } from "./ronda/use-tour";
@@ -143,6 +144,7 @@ function DashboardScreen() {
         onSelectAgent={(id) => select({ kind: "agent", id })}
         insetRight={beside ? PANEL_REM : 0}
         spotlight={spotlight}
+        sectionsAddon={<LlmSwitch />}
       >
         <CityPulse
           swarm={swarm}
@@ -189,7 +191,8 @@ function DashboardScreen() {
 
 /** The screen, with the model's reading of the swarm shared with every panel under it. */
 export function Dashboard() {
-  const llm = useSwarmLlm();
+  // Null until the stored choice is read: nothing asks the model before that.
+  const llm = useSwarmLlm(useLlmEnabled() === true);
   return (
     <SwarmLlmContext value={llm}>
       <DashboardScreen />

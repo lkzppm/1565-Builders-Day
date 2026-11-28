@@ -6,6 +6,7 @@ import {
   type LlmReadingResponse,
 } from "@/lib/swarm/llm-reading";
 import type { SwarmAgent } from "@/lib/swarm/types";
+import { LlmSwitch } from "./llm-switch";
 import { agentReadNote, llmFailure, llmStatus } from "./llm-words";
 import { LlmReadingBar } from "./reports/llm-reading-bar";
 import { type SwarmLlm, SwarmLlmContext, useSwarmLlm } from "./use-swarm-llm";
@@ -136,7 +137,13 @@ test("the words say who read the swarm, in Rio's time and pt-BR money", () => {
 });
 
 test("the button is labelled and says it is reading while a request runs", () => {
-  const llm: SwarmLlm = { reading: null, loading: true, error: null, refresh: vi.fn() };
+  const llm: SwarmLlm = {
+    enabled: true,
+    reading: null,
+    loading: true,
+    error: null,
+    refresh: vi.fn(),
+  };
   render(
     <SwarmLlmContext value={llm}>
       <LlmReadingBar />
@@ -145,4 +152,78 @@ test("the button is labelled and says it is reading while a request runs", () =>
   const button = screen.getByRole("button", { name: "Ler o enxame com o modelo agora" });
   expect(button).toHaveTextContent("Lendo…");
   expect(button).toHaveAttribute("aria-disabled", "true");
+});
+
+test("switched off it asks nothing and drops the reading; switched on it asks once", async () => {
+  fetchMock.mockImplementation(() => answer({ reading: reading(), cached: false, nextRunAt: 0 }));
+  const { result, rerender } = renderHook(({ on }) => useSwarmLlm(on), {
+    initialProps: { on: false },
+  });
+  await flush();
+  await act(async () => {
+    vi.advanceTimersByTime(LLM_READING_INTERVAL_MS * 2);
+    await result.current.refresh();
+  });
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(result.current.enabled).toBe(false);
+
+  rerender({ on: true });
+  await flush();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(result.current.reading).not.toBeNull();
+
+  rerender({ on: false });
+  await flush();
+  expect(result.current.reading).toBeNull();
+  expect(result.current.loading).toBe(false);
+});
+
+test("switching off aborts the request in flight", async () => {
+  let signal: AbortSignal | undefined;
+  fetchMock.mockImplementation((_url: string, init: RequestInit) => {
+    signal = init.signal ?? undefined;
+    return new Promise<Response>(() => {});
+  });
+  const { rerender } = renderHook(({ on }) => useSwarmLlm(on), { initialProps: { on: true } });
+  await flush();
+  rerender({ on: false });
+  expect(signal?.aborted).toBe(true);
+});
+
+test("the switch is on by default, toggles and keeps the choice", async () => {
+  vi.useRealTimers();
+  localStorage.clear();
+  render(<LlmSwitch />);
+  const toggle = screen.getByRole("switch", { name: "Agentes com modelo ao vivo" });
+  expect(toggle).toHaveAttribute("aria-checked", "true");
+  await act(async () => {
+    toggle.click();
+  });
+  expect(toggle).toHaveAttribute("aria-checked", "false");
+  expect(localStorage.getItem("rioway:agentes-modelo")).toBe("0");
+  cleanup();
+  render(<LlmSwitch />);
+  expect(screen.getByRole("switch", { name: "Agentes com modelo ao vivo" })).toHaveAttribute(
+    "aria-checked",
+    "false",
+  );
+  localStorage.clear();
+});
+
+test("with the agents off the button is disabled and says why", () => {
+  const llm: SwarmLlm = {
+    enabled: false,
+    reading: null,
+    loading: false,
+    error: null,
+    refresh: vi.fn(),
+  };
+  render(
+    <SwarmLlmContext value={llm}>
+      <LlmReadingBar />
+    </SwarmLlmContext>,
+  );
+  const button = screen.getByRole("button", { name: "Ler o enxame com o modelo agora" });
+  expect(button).toHaveAttribute("aria-disabled", "true");
+  expect(button).toHaveAccessibleDescription(/Agentes com modelo desligados/);
 });

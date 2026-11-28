@@ -1,7 +1,8 @@
 "use client";
 
+import { useId } from "react";
 import { Button } from "@/components/ui/button";
-import { llmFailure, llmStatus } from "../llm-words";
+import { LLM_OFF, llmFailure, llmStatus } from "../llm-words";
 import { useSwarmLlmContext } from "../use-swarm-llm";
 
 /**
@@ -10,13 +11,14 @@ import { useSwarmLlmContext } from "../use-swarm-llm";
  */
 export function LlmReadingBar() {
   const llm = useSwarmLlmContext();
+  const statusId = useId();
   if (!llm) return null;
-  const { reading, loading, error, refresh } = llm;
+  const { enabled, reading, loading, error, refresh } = llm;
   return (
     <div className="rp-llm">
       <div className="rp-llm-text">
-        <p className="rp-llm-status" role="status">
-          {llmStatus(reading, loading)}
+        <p id={statusId} className="rp-llm-status" role="status">
+          {enabled ? llmStatus(reading, loading) : LLM_OFF}
         </p>
         {error && !loading ? <p className="rp-llm-error">{llmFailure(error, reading)}</p> : null}
       </div>
@@ -24,7 +26,8 @@ export function LlmReadingBar() {
         variant="secondary"
         size="sm"
         aria-label="Ler o enxame com o modelo agora"
-        disabled={loading}
+        disabled={loading || !enabled}
+        aria-describedby={enabled ? undefined : statusId}
         focusableWhenDisabled
         onClick={() => {
           void refresh();
