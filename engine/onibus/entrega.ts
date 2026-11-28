@@ -4,6 +4,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { csvCell, iso, loadGtfs, readCsv, ts } from "../core.ts";
+import { exigirEntrega, type ChavePedido } from "./conferencia.ts";
 import type { Gbm } from "./gbm.ts";
 import { CACHE, FEATS, OCACHE, ROOT, type Ctx } from "./predict.ts";
 import { buildSegModel, condAt, newDayObs, type DayObs } from "./segments.ts";
@@ -55,7 +56,10 @@ async function main() {
     const out = ["feita_em,id_veiculo,stop_id,chegada_prevista"];
     rows.forEach((row, i) => out.push([row.feita_em, row.id_veiculo, row.stop_id, iso(ped[i].T + r.seg[i])].map(csvCell).join(",")));
     const dest = join(ROOT, "entregas/previsoes-caso-" + caso + ".csv");
-    writeFileSync(dest, out.join("\n") + "\n");
+    const texto = out.join("\n") + "\n";
+    // chave errada ou chegada em branco perde nota sem avisar: melhor falhar aqui e não gravar
+    exigirEntrega(dest, rows as unknown as ChavePedido[], texto);
+    writeFileSync(dest, texto);
     log(dest, "pedidos", ped.length, "pelo modelo", r.modelo, "regra de bolso", r.fallback, JSON.stringify(r.motivos));
   }
 }
