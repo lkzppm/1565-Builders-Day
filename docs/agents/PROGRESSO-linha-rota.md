@@ -1,6 +1,6 @@
 # Progresso: agentes de Linha e Rota (Tiago)
 
-Atualizado em **28/11, 14h12**. Entrega: 17h30.
+Atualizado em **28/11, 14h20**. Entrega: 17h30.
 
 ## Painel (leia só isto para saber onde estamos)
 
@@ -11,6 +11,7 @@ Atualizado em **28/11, 14h12**. Entrega: 17h30.
 | Linha de **metrô** | persona, travas, ferramentas e motor (`engine/agentes/metro.ts`); **sem gerador de dados**, testada com leituras montadas no teste |
 | Motor dos agentes | comum aos três (`engine/agentes/laco.ts`) |
 | **Conexão para o time** | um arquivo, `engine/agentes/index.ts`; [guia por colega](spec-revisores/conectividade.md) |
+| Fluxo ponta a ponta **simulado** | Ônibus → Linha → Rota → formato do mapa, e Linha de metrô, sem IA e assinado `simulado`: 61 ônibus acordados, 63 linhas e 10 corredores revisados (`engine/simulado/`, [como rodar](spec-revisores/conectividade.md)) |
 | IA real chamada | **não** (sem `ANTHROPIC_API_KEY`) |
 | Encaixe com os dados de Pedro | sim, em cópia de teste; as branches dele ainda não estão na `dev` |
 | Tela (parte de Lucas) | saída da Linha de ônibus pronta para o mapa; a tela é de Lucas |

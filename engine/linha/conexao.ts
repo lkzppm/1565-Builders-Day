@@ -5,7 +5,8 @@ import type { Relatorio } from "../types.ts";
 /** Report metadata that engine/types.ts does not carry yet (docs/SPEC.md section 3). */
 export interface Envelope {
   relatorio: Relatorio;
-  autor: "regra" | `llm:${string}`;
+  /** "simulado": a scripted stand-in answered, no model was called */
+  autor: "regra" | "simulado" | `llm:${string}`;
   verificacao: "ok" | "falhou" | "nao_rodou";
   atrasado: boolean;
 }

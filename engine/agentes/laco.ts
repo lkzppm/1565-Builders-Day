@@ -3,7 +3,14 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { LIMITES } from "../linha/gates.ts";
 
-export type Cliente = { messages: Pick<Anthropic["messages"], "create"> };
+export type Cliente = {
+  messages: Pick<Anthropic["messages"], "create">;
+  /** set by the scripted stand-in (engine/simulado/): it signs reports in place of a model id */
+  rotulo?: "simulado";
+};
+
+export const autorDe = (modelo: string | null) =>
+  modelo === "simulado" ? ("simulado" as const) : (`llm:${modelo}` as const);
 
 type Desfecho = "modelo" | "regra" | "sem_gatilho" | "falhou" | "atrasado" | "desligado";
 
@@ -67,7 +74,7 @@ export async function julgar<P>(
   const prazo = opcoes.prazoMs ?? LIMITES.ms;
   const resta = () => prazo - (agora() - inicio);
   const { messages: iniciais, ...base } = passos.requisicao;
-  registro.modelo = base.model;
+  registro.modelo = opcoes.cliente.rotulo ?? base.model;
   const messages: Anthropic.MessageParam[] = [...iniciais];
   try {
     // Turns are bounded too: a model asking for tools forever must not outlive the budget.

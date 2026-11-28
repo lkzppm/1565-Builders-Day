@@ -14,7 +14,7 @@ import {
   type Parecer,
 } from "../linha/gates.ts";
 import type { Evento, Relatorio } from "../types.ts";
-import { type Cliente, julgar, novoRegistro, type Registro } from "./laco.ts";
+import { autorDe, type Cliente, julgar, novoRegistro, type Registro } from "./laco.ts";
 
 export type { Cliente, Registro } from "./laco.ts";
 
@@ -112,7 +112,7 @@ export async function revisarLinha(entrada: EntradaLinha, opcoes: Opcoes) {
   const houve = (d: Registro["desfecho"]) => registros.some((r) => r.desfecho === d);
   const envelope: Envelope = {
     relatorio: aplicarPareceres(relatorio, pareceres),
-    autor: doModelo ? `llm:${modelo}` : "regra",
+    autor: doModelo ? autorDe(opcoes.cliente?.rotulo ?? modelo) : "regra",
     verificacao: houve("falhou") ? "falhou" : doModelo ? "ok" : "nao_rodou",
     atrasado: houve("atrasado"),
   };

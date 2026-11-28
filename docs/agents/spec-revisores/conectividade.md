@@ -35,3 +35,17 @@ Tudo sai de um arquivo: `engine/agentes/index.ts`. Os agentes rodam no servidor.
 - Nenhum gerador entrega `EntradaMetro`: a Linha de metrô é esqueleto testado com leituras montadas no teste.
 - Não há consulta a um trem individual (o Agente Metrô não tem dono) nem Rota combinando ônibus e metrô.
 - A Rota não consulta o metrô e não pergunta ao Ônibus.
+
+## Rodar tudo simulado, sem chave
+
+`pnpm exec vitest run engine/simulado --disableConsoleIntercept`
+
+| Peça simulada (`engine/simulado/`) | O que é real e o que é inventado |
+| --- | --- |
+| `modelo.ts` | **Não é IA.** Roteiro fixo: uma chamada de ferramenta e um veredito por regra. Assina `simulado` no `autor` e no registro |
+| `onibus.ts` | Posições gravadas do dataset são reais. O relatório de regra é mínimo (o real é o `engine/onibus` de Pedro) e o diagnóstico sai de regra, nas listas e campos da ficha de Caio. Quando o código dele chegar, substitui este arquivo |
+| `metro.ts` | Estações e traçado reais; trens do gerador do mapa (`lib/traffic/metro.ts`), com intervalo fixo e sem problema injetado |
+
+Nada disso é exportado por `engine/agentes/index.ts`. **Não ligar no deploy:** resultado fixo apresentado como ao vivo desclassifica, e o evento exige agente de IA de verdade. Os vereditos simulados não medem qualidade nenhuma. A parte sobre dados gravados só roda onde existe `data/cache` (no CI é pulada).
+
+Não usados da branch de Caio: os arquivos `data/metro/` (o gerador do mapa já traz estações e traçado) e o rascunho do prompt, que é do agente dele.

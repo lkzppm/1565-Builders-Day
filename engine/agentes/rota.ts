@@ -9,7 +9,7 @@ import {
 } from "../rota/gates.ts";
 import type { Envelope } from "../linha/conexao.ts";
 import type { Relatorio } from "../types.ts";
-import { type Cliente, julgar, novoRegistro } from "./laco.ts";
+import { autorDe, type Cliente, julgar, novoRegistro } from "./laco.ts";
 
 export interface EntradaRota {
   /** one corridor report of relatoriosRota(); "rota:rede" has no event and is not reviewed */
@@ -58,7 +58,7 @@ export async function revisarRota(entrada: EntradaRota, opcoes: OpcoesRota) {
   }
   const envelope: Envelope = {
     relatorio: aplicarParecer(relatorio, parecer),
-    autor: parecer ? `llm:${registro.modelo}` : "regra",
+    autor: parecer ? autorDe(registro.modelo) : "regra",
     verificacao: registro.desfecho === "falhou" ? "falhou" : parecer ? "ok" : "nao_rodou",
     atrasado: registro.desfecho === "atrasado",
   };

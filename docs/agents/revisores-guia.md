@@ -97,3 +97,4 @@ Acrescentar ao fim, com horário; não apagar entradas antigas.
 - 28/11, 13h57: criadas com o BMad Workflow Builder as personas `revisor-rota` e `revisor-linha-metro`, só o texto, sem conexão (pedido de Tiago).
 - 28/11, 14h05: atendidos os pedidos da ficha de Caio das 14h02 (`esta_atrasado`, `troca_de_servico`, `diagnostico_base`, espera de 10 s). Decisão: diagnóstico sem base `real` não chega ao modelo da Linha.
 - 28/11, 14h12: Tiago definiu a função: esqueleto dos agentes e conectividade para o time; o front é de Lucas. Motor comum em `engine/agentes/laco.ts`, esqueletos de Rota e Linha de metrô, ponto único `engine/agentes/index.ts` e guia `spec-revisores/conectividade.md`.
+- 28/11, 14h20: Tiago pediu para simular o que falta e conectar com a ficha de Caio. Criado `engine/simulado/` (modelo roteirizado, agente Ônibus por regra, metrô pelo gerador do mapa), assinado `simulado` e fora do ponto de conexão.
