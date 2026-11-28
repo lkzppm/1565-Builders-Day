@@ -12,6 +12,9 @@ export type BackdropCamera = {
   ahead: Vec3;
   /** The scene's linear fog over view depth, as three.js Fog: [near, far]. */
   fog: readonly [number, number];
+  /** A light in the scene's sky (its sun or moon): world position, halo color in 0..1 sRGB, and
+   * how much of it shows (0..1). Shaders glow around it and mirror it on water. */
+  sky?: { at: Vec3; color: Vec3; strength: number };
 };
 
 export type CameraFeed = {

@@ -1,4 +1,5 @@
 import {
+  Color,
   DirectionalLight,
   Fog,
   HemisphereLight,
@@ -30,8 +31,10 @@ import {
   setDoors,
   TRACK_Z,
 } from "./build";
+import { stepNight } from "./celestial";
 import { cruise, stopAndGo } from "./motion";
 import { type Palette, readPalette } from "./palette";
+import { makeSky } from "./sky";
 import { heroView } from "./view";
 
 export type SceneOptions = {
@@ -50,6 +53,9 @@ const FOV = 26;
 const TARGET = new Vector3(0, -1.4, -1.2);
 const YAW = 0.3;
 const PITCH = 0.32;
+// The key light comes from the sun's side by day and, cooler and dimmer, from the moon's by night.
+const KEY_DAY = new Vector3(9, 22, 16);
+const KEY_NIGHT = new Vector3(14, 19, 9);
 
 // Draws the diorama on `canvas`, sized to `host`, colored from `host`'s tokens. Pauses off screen
 // and in hidden tabs, follows theme changes, and reports a missing or lost WebGL context.
@@ -78,7 +84,7 @@ export function startHeroScene(
 
   const hemi = new HemisphereLight(0, 0, 1);
   const sun = new DirectionalLight(0, 2.4);
-  sun.position.set(9, 22, 16);
+  sun.position.copy(KEY_DAY);
   sun.target.position.set(0, -1, -1);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -108,6 +114,8 @@ export function startHeroScene(
   train.group.position.set(0, RAIL_TOP, TRACK_Z);
   train.group.rotation.y = Math.PI;
   scene.add(brt.group, bus.group, taxi.group, train.group);
+  const sky = makeSky(paint);
+  scene.add(sky.group);
 
   // Paths: the BRT stops with its front doors at the shelter; the bus and taxi pass the other way;
   // the train runs the tunnel. Phases put everyone in view at the still frame.
@@ -153,6 +161,7 @@ export function startHeroScene(
     const vfov = (FOV * Math.PI) / 180;
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect);
     const wide = aspect > 1.2;
+    sky.place(wide);
     const room = wide ? 0.56 : 1.08;
     distance = Math.max(16.5 / Math.tan((hfov * room) / 2), 7 / Math.tan(vfov / 2));
     if (wide) camera.setViewOffset(w, h, -w * 0.19, -h * 0.05, w, h);
@@ -178,18 +187,27 @@ export function startHeroScene(
     fog.far = distance * 2.3;
   };
 
+  // Night: 0 in the light theme, 1 in the dark one, eased between over a theme flip (celestial.ts).
   let palette: Palette = readPalette(host);
+  let night = palette.dark ? 1 : 0;
+  const keyDay = new Color();
+  const keyNight = new Color();
   const recolor = () => {
     palette = readPalette(host);
     paint.apply(palette);
     setColor(fog.color, palette.bg);
     setColor(hemi.color, palette.sky);
     setColor(hemi.groundColor, palette.ground);
-    setColor(sun.color, palette.tunnelLight);
-    hemi.intensity = palette.dark ? 1.5 : 2.2;
-    sun.intensity = palette.dark ? 1.3 : 2.1;
+    setColor(keyDay, palette.tunnelLight);
+    setColor(keyNight, palette.moonLight);
   };
   recolor();
+  const light = () => {
+    sun.color.lerpColors(keyDay, keyNight, night);
+    sun.position.lerpVectors(KEY_DAY, KEY_NIGHT, night);
+    hemi.intensity = 2.2 - 0.7 * night;
+    sun.intensity = 2.1 - 0.8 * night;
+  };
 
   // The loop.
   let disposed = false;
@@ -200,6 +218,7 @@ export function startHeroScene(
   let clock = stillAt - 7;
   let first = true;
   const animating = () => !still && visible && !document.hidden && !lost && !disposed;
+  const nightTarget = () => (palette.dark ? 1 : 0);
 
   // The camera as the hero's backdrop reads it (view.ts), so the map behind continues this world.
   const inverse = new Matrix4();
@@ -213,12 +232,15 @@ export function startHeroScene(
       eye: [x, y, z],
       ahead: [ahead.x, ahead.y, ahead.z],
       fog: [fog.near, fog.far],
+      sky: sky.light(),
     });
   };
 
   const render = () => {
     place(still ? stillAt : clock);
     placeCamera(still ? 0 : clock);
+    light();
+    sky.update(night, still ? 0 : clock, camera, palette.dark);
     renderer.render(scene, camera);
     publish();
     if (first) {
@@ -232,6 +254,7 @@ export function startHeroScene(
     const dt = last ? Math.min((now - last) / 1000, 1 / 20) : 0;
     last = now;
     clock += dt;
+    night = stepNight(night, nightTarget(), dt);
     const k = 1 - Math.exp(-dt * 3);
     lean.x += (aim.x - lean.x) * k;
     lean.y += (aim.y - lean.y) * k;
@@ -272,8 +295,11 @@ export function startHeroScene(
   document.addEventListener("visibilitychange", onVisibility);
   cleanups.push(() => document.removeEventListener("visibilitychange", onVisibility));
 
+  // A theme flip sets the sun and raises the moon (or back) while the loop runs; paused or still,
+  // the sky jumps to the new end at once.
   const onTheme = () => {
     recolor();
+    if (!animating()) night = nightTarget();
     redraw();
   };
   const theme = new MutationObserver(onTheme);
@@ -328,6 +354,7 @@ export function startHeroScene(
   return {
     setStill(next) {
       still = next;
+      if (still) night = nightTarget();
       cancelAnimationFrame(raf);
       raf = 0;
       if (still) redraw();

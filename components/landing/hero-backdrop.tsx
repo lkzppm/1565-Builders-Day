@@ -4,7 +4,8 @@ import { GpuBackdrop } from "@/components/gpu/backdrop";
 import { heroView } from "./hero-scene/view";
 
 // The hero's vgpu backdrop (components/gpu/shaders/city.wgsl): the city around the 3D diorama drawn
-// as a map in the diorama's own perspective, read from its camera, so the two read as one picture.
+// as a map in the diorama's own perspective, read from its camera (and the glow of its sun or moon),
+// so the two read as one picture.
 // Without WebGPU a token-colored pool of light and haze sits where the diorama does instead.
 // Decorative: aria-hidden, never focusable, no pointer capture. Fills its positioned parent.
 export function HeroBackdrop({ className }: { className?: string }) {

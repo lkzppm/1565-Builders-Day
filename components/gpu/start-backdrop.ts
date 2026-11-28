@@ -30,6 +30,10 @@ function step(s: Spring, target: number, [w, z]: readonly [number, number], dt: 
   s.x += s.v * dt;
 }
 
+const skyOf = ({ sky }: BackdropCamera) =>
+  sky ? [...sky.at, Math.max(0, Math.min(1, sky.strength))] : [0, 0, 0, 0];
+const haloOf = ({ sky }: BackdropCamera) => (sky ? [...sky.color, 0] : [0, 0, 0, 0]);
+
 function ease(from: Rgba, to: Rgba, k: number) {
   for (let i = 0; i < 4; i++) from[i] += (to[i] - from[i]) * k;
 }
@@ -128,6 +132,8 @@ export function startBackdrop(
               eye: [...lens.eye, seen],
               ahead: [...lens.ahead, 0],
               fog: [...lens.fog, 0, 0],
+              sky: skyOf(lens),
+              halo: haloOf(lens),
             },
           },
         });
@@ -201,6 +207,8 @@ export function startBackdrop(
           eye: [...lens.eye, seen],
           ahead: [...lens.ahead, 0],
           fog: [...lens.fog, 0, 0],
+          sky: skyOf(lens),
+          halo: haloOf(lens),
         },
       });
       frame(gpu, (f) => f.pass(target, fx));

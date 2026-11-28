@@ -19,6 +19,8 @@ export struct Params {
   eye: vec4f, // camera position; w: 0..1, how much of the camera-bound layer shows
   ahead: vec4f, // camera forward (unit); w unused
   fog: vec4f, // the scene's linear fog over view depth: near, far; zw unused
+  sky: vec4f, // a light in the scene's sky (sun or moon): world position; w: 0..1, how much shows
+  halo: vec4f, // that light's halo color (sRGB); w unused
 }
 
 export fn sd_round_box(p: vec2f, half: f32, r: f32) -> f32 {

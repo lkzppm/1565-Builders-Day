@@ -6,9 +6,10 @@
 //
 // The camera is the scene's own (params.view, params.eye, params.ahead), so perspective, drift and
 // parallax agree exactly, and the map fades with the scene's fog (three.js linear fog, smoothstep
-// over view depth) into the page. eye.w fades that layer: without a camera only the pool remains,
-// placed in screen space where the diorama sits. Kept faint, and fainter on the copy's side.
-// Output is premultiplied over the page.
+// over view depth, reaching a little further) into the page. eye.w fades that layer: without a
+// camera only the pool remains, placed in screen space where the diorama sits. The scene's sun or
+// moon (params.sky, params.halo) glows in the sky around it and lays a glittering path on the sea.
+// Present enough to read at a glance, calmer on the copy's side. Premultiplied over the page.
 
 import { hash2 } from "@vgpu/wgsl-std/hash";
 import { simplex3d } from "@vgpu/wgsl-std/noise/simplex";
@@ -93,7 +94,9 @@ fn traffic(x: f32, z: f32, lane: f32, dir: f32, speed: f32, seed: f32) -> f32 {
   let x = w.x;
   let z = w.y;
   let depth = dot(dir * max(ta, 0.0), params.ahead.xyz);
-  let fog = smoothstep(params.fog.x, params.fog.y, depth);
+  // The map reaches a little further into the haze than the scene's own fog, so the city behind
+  // the hills still reads; it fades into the page all the same.
+  let fog = smoothstep(params.fog.x, params.fog.y * 1.2, depth);
   let hit = step(0.0, ta);
   // In front of the cut the ground is gone.
   let kept = 1.0 - smoothstep(FRONT - px * 0.5, FRONT + px * 0.5, z);
@@ -106,6 +109,7 @@ fn traffic(x: f32, z: f32, lane: f32, dir: f32, speed: f32, seed: f32) -> f32 {
   var sea = 0.0; // coverage in the accent
   var lane_a = 0.0; // light in the accent (the BRT lane)
   var lane_b = 0.0; // light in accent-2 (the bus lane)
+  var sky_on_sea = 0.0; // the sky's light on the water, in its halo color
 
   // The avenue: curbs, the double center line, the bus lane's tint, and traffic.
   let on_avenue = band(z, -STREET, STREET, px);
@@ -136,7 +140,7 @@ fn traffic(x: f32, z: f32, lane: f32, dir: f32, speed: f32, seed: f32) -> f32 {
   let edge = min(min(rz, ROW_BLOCK - rz), min(rx, COL_BLOCK - rx));
   let beach_side = 1.0 - smoothstep(shore + 1.4 - px, shore + 1.4 + px, z);
   let blocks = step(0.0, back) * (1.0 - beach_side) * lot;
-  ink += blocks * (0.1 + 0.08 * step(0.7, h.x));
+  ink += blocks * (0.16 + 0.1 * step(0.7, h.x));
   ink += step(0.0, back) * (1.0 - beach_side) * stroke(edge, 0.06, px) * band(rz, -0.03, ROW_BLOCK + 0.03, px) * band(rx, -0.03, COL_BLOCK + 0.03, px) * 0.5 * detail;
   sea += blocks * step(0.86, h.y) * 0.35; // a square or a park now and then
 
@@ -152,7 +156,18 @@ fn traffic(x: f32, z: f32, lane: f32, dir: f32, speed: f32, seed: f32) -> f32 {
   let swell_phase = (out + warp) / 2.2 + t * 0.07;
   let swell_d = (fract(swell_phase) - 0.5) * 2.2;
   let swell_fade = exp(-out * 0.06) * (0.6 + 0.4 * sin(x * 0.07 + swell_phase * 0.9));
-  sea += in_sea * (0.16 + stroke(swell_d, 0.1, px) * 0.75 * swell_fade);
+  sea += in_sea * (0.2 + stroke(swell_d, 0.1, px) * 0.75 * swell_fade);
+  // The sun or the moon mirrored on the water: a glittering path along its bearing from the eye,
+  // broken up by the swell.
+  let to_sky = params.sky.xz - eye.xz;
+  let to_here = w - eye.xz;
+  let bearing = abs(to_sky.x * to_here.y - to_sky.y * to_here.x) / max(length(to_sky) * length(to_here), 1e-4);
+  // Only on the water between the eye and the body, brightest under it.
+  let reach = length(to_here) / max(length(to_sky), 1e-4);
+  let near_side = smoothstep(0.55, 0.95, reach) * (1.0 - smoothstep(0.98, 1.06, reach));
+  let path = exp(-pow(bearing / 0.035, 2.0)) * in_sea * smoothstep(0.0, 3.0, out) * near_side;
+  let glitter = 0.35 + 0.65 * stroke(swell_d, 0.5, px);
+  sky_on_sea = path * glitter * params.sky.w;
   sea += stroke(out, 0.12, px) * 0.8; // the waterline
 
   // A soft shadow around the slice where it sits in the ground.
@@ -169,13 +184,13 @@ fn traffic(x: f32, z: f32, lane: f32, dir: f32, speed: f32, seed: f32) -> f32 {
   // How faint everything is: the copy's side stays calm (left on wide screens, top on narrow ones).
   let wide = step(1.2, aspect);
   let calm = mix(
-    mix(0.3, 1.0, smoothstep(0.1, 0.6, uv.y)),
-    mix(0.3, 1.0, smoothstep(0.12, 0.5, uv.x)),
+    mix(0.4, 1.0, smoothstep(0.1, 0.6, uv.y)),
+    mix(0.4, 1.0, smoothstep(0.12, 0.5, uv.x)),
     wide,
   );
-  let ink_k = select(0.24, 0.17, dark);
-  let sea_k = select(0.42, 0.5, dark);
-  let lane_k = select(0.5, 0.75, dark);
+  let ink_k = select(0.8, 0.62, dark);
+  let sea_k = select(0.95, 1.0, dark);
+  let lane_k = select(0.85, 1.0, dark);
   let cam = params.eye.w;
   // Nothing reaches the hero's bottom edge, where the next section starts.
   let floor_fade = 1.0 - smoothstep(0.8, 0.99, uv.y);
@@ -189,6 +204,12 @@ fn traffic(x: f32, z: f32, lane: f32, dir: f32, speed: f32, seed: f32) -> f32 {
   a_sea *= calm * cam * floor_fade;
   let a_l1 = a_la * calm * cam;
   let a_l2 = a_lb * calm * cam;
+
+  // The sun or the moon (params.sky): a wide soft glow in the sky around it, and its path on the sea.
+  let to_body = normalize(params.sky.xyz - eye);
+  let off = 1.0 - clamp(dot(dir, to_body), -1.0, 1.0);
+  let sky_glow = (exp(-off * 260.0) * 0.6 + exp(-off * 40.0) * 0.4) * params.sky.w;
+  let a_glow = clamp(sky_glow * select(0.16, 0.12, dark) + sky_on_sea * map_seen * select(0.3, 0.4, dark), 0.0, 1.0) * calm * cam * floor_fade;
 
   // Without a camera: the pool alone, where the diorama sits on screen.
   let spot = select(vec2f(0.5, 0.8), vec2f(0.69, 0.66), aspect > 1.2);
@@ -204,7 +225,9 @@ fn traffic(x: f32, z: f32, lane: f32, dir: f32, speed: f32, seed: f32) -> f32 {
 
   let rgb = params.ink.rgb * a_ink
     + params.accent.rgb * (a_sea + a_haze + a_l1)
-    + params.accent2.rgb * a_l2;
-  let alpha = clamp(a_ink + a_sea + a_haze + a_l1 + a_l2 + grain, 0.0, 1.0);
-  return vec4f(rgb * (alpha / max(a_ink + a_sea + a_haze + a_l1 + a_l2, 1e-4)), alpha);
+    + params.accent2.rgb * a_l2
+    + params.halo.rgb * a_glow;
+  let total = a_ink + a_sea + a_haze + a_l1 + a_l2 + a_glow;
+  let alpha = clamp(total + grain, 0.0, 1.0);
+  return vec4f(rgb * (alpha / max(total, 1e-4)), alpha);
 }
