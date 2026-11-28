@@ -4,11 +4,10 @@ import { EventsFigure } from "./events-figure";
 import { enter } from "./glyphs";
 import { Stage } from "./stage";
 import { SwarmFigure } from "./swarm-figure";
-import { TriageFigure } from "./triage-figure";
 
 // Everything below the hero: one idea per section, each told by its figure, with words as
 // labels. Rhythm: a centred centrepiece (the swarm), two split sections that alternate sides
-// (arrival time, events), a centred pipeline (triage), and the two doors.
+// (arrival time, events), and the two doors.
 
 function Head({
   id,
@@ -92,24 +91,12 @@ export function Explainer() {
         </div>
       </section>
 
-      <section className="page-width landing-section section-stack" aria-labelledby="triagem">
-        <Head
-          id="triagem"
-          eyebrow="Triagem e decisão"
-          title="A IA sugere. Uma pessoa decide."
-          lede="Uma regra detecta, outro modelo avalia, e o operador do CCO tem a palavra final."
-          meta="85% de concordância entre a IA e o operador"
-          center
-        />
-        <TriageFigure />
-      </section>
-
       <section className="page-width landing-section section-stack pb-24" aria-labelledby="portas">
         <Head
           id="portas"
           eyebrow="Duas portas"
           title="Para quem opera e para quem espera."
-          lede="O operador decide no painel; o passageiro acompanha a linha no mapa."
+          lede="O operador acompanha a operação no painel; o passageiro acompanha a linha no mapa."
           center
         />
         <Doors />
