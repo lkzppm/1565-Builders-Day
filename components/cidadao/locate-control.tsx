@@ -73,13 +73,23 @@ export function LocateControl({ location, imprecise, active, onLocate, onMark }:
 }
 
 /** Under the section switch while the next map click marks a place. */
-export function PickHint({ outside, onCancel }: { outside: boolean; onCancel: () => void }) {
+export function PickHint({
+  target,
+  outside,
+  onCancel,
+}: {
+  target: "from" | "to";
+  outside: boolean;
+  onCancel: () => void;
+}) {
   return (
     <div className="pick-hint material" aria-live="polite">
       <p>
         {outside
           ? "Esse ponto fica fora do Rio. Toque dentro da cidade."
-          : "Toque no mapa onde você está"}
+          : target === "from"
+            ? "Toque no mapa de onde você sai"
+            : "Toque no mapa para onde você vai"}
       </p>
       <Button size="sm" variant="quiet" onClick={onCancel}>
         Cancelar

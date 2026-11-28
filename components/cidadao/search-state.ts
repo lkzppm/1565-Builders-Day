@@ -13,10 +13,11 @@ export type SearchState = {
   focus: MapFocus | null;
   /** The layers the person had before the first pick, put back on clear. */
   saved: MapLayerId[] | null;
-  /** Route mode: the origin bar is open, with or without a destination yet. */
+  /**
+   * Route mode, the default: the origin bar sits over the search bar, which becomes "Para". It does
+   * not touch the layers: while a trip is drawn the map itself keeps only the trip's lines.
+   */
   route: boolean;
-  /** The layers to put back when route mode closes: the picked result's, or the person's. */
-  routeSaved: MapLayerId[] | null;
 };
 
 export type SearchAction =
@@ -27,48 +28,29 @@ export type SearchAction =
   | { type: "route"; on: boolean };
 
 export const INITIAL_LAYERS: MapLayerId[] = ["onibus", "brt", "metro", "trajetos"];
-/** While a trip is drawn: the vehicles only (the map itself keeps just the trip's lines). */
-export const ROUTE_LAYERS: MapLayerId[] = ["onibus", "brt", "metro"];
 
-export function initialSearchState(layers: MapLayerId[] = INITIAL_LAYERS): SearchState {
-  return {
-    layers: [...layers],
-    picked: null,
-    line: null,
-    focus: null,
-    saved: null,
-    route: false,
-    routeSaved: null,
-  };
+export function initialSearchState(
+  layers: MapLayerId[] = INITIAL_LAYERS,
+  route = true,
+): SearchState {
+  return { layers: [...layers], picked: null, line: null, focus: null, saved: null, route };
 }
 
 export function searchReducer(state: SearchState, action: SearchAction): SearchState {
   switch (action.type) {
     case "pick":
       return {
-        // In route mode the map keeps the vehicle layers; the result's come back when it closes.
-        layers: state.route ? state.layers : [...action.result.layers],
+        ...state,
+        layers: [...action.result.layers],
         picked: action.result,
         line: action.result.line,
         // A fresh object even for the same result: the map flies whenever it gets a new one.
         focus: { ...action.result.focus },
         // Picking one result after another must still restore what the person had at the start.
-        saved: state.saved ?? (state.route ? state.routeSaved : state.layers),
-        route: state.route,
-        routeSaved: state.route ? [...action.result.layers] : null,
+        saved: state.saved ?? state.layers,
       };
     case "clear":
       // The camera stays where it is: flying back would lose the place the person was looking at.
-      if (state.route) {
-        // Route mode stays open without a destination; closing it restores the person's layers.
-        return {
-          ...state,
-          picked: null,
-          line: null,
-          saved: null,
-          routeSaved: state.saved ?? state.routeSaved,
-        };
-      }
       return {
         ...state,
         layers: state.saved ?? state.layers,
@@ -82,10 +64,7 @@ export function searchReducer(state: SearchState, action: SearchAction): SearchS
     case "focus":
       return { ...state, focus: { ...action.focus } };
     case "route":
-      if (action.on === state.route) return state;
-      return action.on
-        ? { ...state, route: true, routeSaved: state.layers, layers: [...ROUTE_LAYERS] }
-        : { ...state, route: false, routeSaved: null, layers: state.routeSaved ?? state.layers };
+      return action.on === state.route ? state : { ...state, route: action.on };
   }
 }
 

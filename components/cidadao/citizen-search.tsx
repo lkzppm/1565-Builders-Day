@@ -8,19 +8,31 @@ import {
   AutocompleteItem,
   AutocompleteList,
 } from "@ui-sdk/react/autocomplete";
+import { AnimatePresence } from "motion/react";
 import {
   type ReactNode,
   type SVGProps,
+  useEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
 import { Button } from "@/components/ui/button";
+import type { Lugar } from "@/lib/cidadao/lugares";
 import type { SearchIndex, SearchResult } from "@/lib/search";
+import {
+  ADDRESS_NONE,
+  ADDRESS_SEARCH,
+  AddressCredit,
+  AddressRows,
+  isAddressValue,
+  useAddressSearch,
+} from "./address-search";
+import { BarPresence, FadePresence } from "./presence";
 import { type Follow, SearchResultCard } from "./search-result-card";
 import { kindTag } from "./search-state";
-import { placeResults, RouteIcon } from "./trip-fields";
+import { RouteIcon } from "./trip-fields";
 
 /** "12 agora", or for the metro, whose trains come from the timetable, "4 estimados". */
 function countLabel(result: SearchResult): string | null {
@@ -50,18 +62,23 @@ type Props = {
   /** "Traçar rota" at the start of the bar: route mode before a destination is picked. */
   onStartRoute?: () => void;
   /**
-   * Route mode: the origin bar stacked above this one (built with the same cap on suggestions),
-   * the swap button between them, and the trip card above both. This bar becomes "Para".
+   * Route mode: the origin bar stacked above this one (built with the same cap on suggestions)
+   * and the swap button between them. This bar becomes "Para".
    */
   route?: {
-    card: ReactNode;
     originBar: (limit: number) => ReactNode;
     swap: ReactNode;
     /** The destination's label when it is not the picked result (after a swap). */
     destinationLabel: string | null;
   } | null;
-  /** Shown above the bar while nothing is picked ("Perto de você"). */
-  idleCard?: ReactNode;
+  /** Show the picked result's own card (a line, or a place outside route mode). */
+  showResult: boolean;
+  /** The screen's card above the bars when there is no result card (trip options, nearby). */
+  card?: ReactNode;
+  /** An address found through the confirmed search. */
+  onPickAddress: (lugar: Lugar) => void;
+  /** "Não achei esse endereço. Escolha no mapa." */
+  onPickOnMap: () => void;
   onPick: (result: SearchResult) => void;
   onClear: () => void;
 };
@@ -74,7 +91,10 @@ export function CitizenSearch({
   onRoute,
   onStartRoute,
   route,
-  idleCard,
+  showResult,
+  card,
+  onPickAddress,
+  onPickOnMap,
   onPick,
   onClear,
 }: Props) {
@@ -95,16 +115,40 @@ export function CitizenSearch({
   const keyboardHighlight = useRef<string | null>(null);
   const limit = useSyncExternalStore(subscribeShort, isShort, () => false) ? 4 : 6;
   const routing = Boolean(route);
-  // As "Para", the bar looks for places only: a line is not somewhere to go.
-  const results = useMemo(
-    () => (routing ? placeResults(index, query, limit) : index.search(query, limit)),
-    [index, query, limit, routing],
-  );
+  // What is shown is not a query: no address search for the picked result's own title.
+  const address = useAddressSearch(shownLabel !== null && query === shownLabel ? "" : query);
+  const room = Math.max(1, limit - (address.offered ? 1 : 0));
+  const results = useMemo(() => index.search(query, room), [index, query, room]);
 
   function pick(result: SearchResult) {
     setQuery(result.title);
     setOpen(false);
     onPick(result);
+  }
+
+  // Route mode closed from the keyboard: focus would fall to the page, so it moves to "Para".
+  const closedByKeyboard = useRef(false);
+  const wasRouting = useRef(routing);
+  useEffect(() => {
+    const closed = wasRouting.current && !routing;
+    wasRouting.current = routing;
+    if (!closed || !closedByKeyboard.current) return;
+    closedByKeyboard.current = false;
+    input.current?.focus();
+  }, [routing]);
+
+  function chooseAddress(value: string) {
+    if (value === ADDRESS_SEARCH) {
+      address.run();
+      setOpen(true);
+      return;
+    }
+    setOpen(false);
+    if (value === ADDRESS_NONE) return onPickOnMap();
+    const lugar = address.byValue(value);
+    if (!lugar) return;
+    setQuery(lugar.titulo);
+    onPickAddress(lugar);
   }
 
   function clear() {
@@ -118,36 +162,56 @@ export function CitizenSearch({
   const showsPick = shownLabel !== null && query === shownLabel;
 
   return (
-    <div className="citizen-search">
-      {route ? (
-        route.card
-      ) : picked ? (
-        <SearchResultCard
-          key={picked.id}
-          result={picked}
-          index={index}
-          follow={follow}
-          onRoute={onRoute}
-          onPick={pick}
-        />
-      ) : (
-        idleCard
-      )}
+    <div className="citizen-search" data-map-pad="bottom">
+      {/* One card at a time: the leaving one fades out before the next one comes in. */}
+      <AnimatePresence mode="wait" initial={false}>
+        {picked && showResult ? (
+          <SearchResultCard
+            key={`resultado:${picked.id}`}
+            result={picked}
+            index={index}
+            follow={follow}
+            onRoute={onRoute}
+            onPick={pick}
+          />
+        ) : (
+          card
+        )}
+      </AnimatePresence>
       <div className="search-bars" data-route={routing || undefined}>
-        {route?.originBar(limit)}
-        {route?.swap}
+        <AnimatePresence initial={false}>
+          {route ? (
+            <BarPresence
+              key="de"
+              // Closed from the keyboard, focus goes on to "Para"; from a pointer it stays put.
+              onKeyDownCapture={() => {
+                closedByKeyboard.current = true;
+              }}
+              onPointerDownCapture={() => {
+                closedByKeyboard.current = false;
+              }}
+            >
+              {route.originBar(limit)}
+            </BarPresence>
+          ) : null}
+          {route ? <FadePresence key="inverter">{route.swap}</FadePresence> : null}
+        </AnimatePresence>
         <Autocomplete
           value={query}
           onValueChange={(next, details) => {
-            const chosen = details.item ? index.byId(details.item.value) : null;
-            if (chosen) pick(chosen);
-            else setQuery(next);
+            const value = details.item?.value;
+            if (value && isAddressValue(value)) return chooseAddress(value);
+            const chosen = value ? index.byId(value) : null;
+            if (chosen) return pick(chosen);
+            address.cancel();
+            setQuery(next);
           }}
           open={open}
           onOpenChange={setOpen}
           onSubmit={(_, details) => {
             details.event?.preventDefault();
             if (results[0]) pick(results[0]);
+            else if (address.offered) chooseAddress(ADDRESS_SEARCH);
           }}
           onHighlight={(value, details) => {
             keyboardHighlight.current =
@@ -159,38 +223,60 @@ export function CitizenSearch({
           modal={false}
         >
           <div className="search-bar material" ref={setBar}>
-            {route ? (
-              <span className="trip-bar-key" aria-hidden="true">
+            {/* Both faces stay mounted and cross-fade; the input after them never remounts. */}
+            <span className="search-bar-lead">
+              <span className="trip-bar-key" aria-hidden="true" data-shown={routing || undefined}>
                 Para
               </span>
-            ) : onStartRoute ? (
-              <Button
-                variant="quiet"
-                iconOnly
-                className="search-bar-route"
-                aria-label="Traçar rota"
-                onClick={onStartRoute}
-              >
-                <RouteIcon aria-hidden="true" />
-              </Button>
-            ) : (
-              <SearchIcon className="search-bar-icon" aria-hidden="true" />
-            )}
+              {onStartRoute ? (
+                <Button
+                  variant="quiet"
+                  iconOnly
+                  className="search-bar-route"
+                  aria-label="Traçar rota"
+                  data-shown={!routing || undefined}
+                  inert={routing}
+                  onClick={onStartRoute}
+                >
+                  <RouteIcon aria-hidden="true" />
+                </Button>
+              ) : (
+                <SearchIcon
+                  className="search-bar-icon"
+                  aria-hidden="true"
+                  data-shown={!routing || undefined}
+                />
+              )}
+            </span>
             <AutocompleteInput
               ref={input}
               type="search"
               enterKeyHint="search"
               autoComplete="off"
-              aria-label={route ? "Para: para onde você vai" : "Buscar linha, estação ou destino"}
-              placeholder={route ? "Para onde?" : "Linha, estação ou destino"}
+              aria-label={
+                route ? "Para: destino, estação ou linha" : "Buscar linha, estação ou destino"
+              }
+              placeholder={
+                route ? "Para onde? Destino, estação ou linha" : "Linha, estação ou destino"
+              }
               className="search-bar-input"
               onKeyDown={(event) => {
                 if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
                 const id = keyboardHighlight.current;
+                if (id && isAddressValue(id)) {
+                  event.preventDefault();
+                  return chooseAddress(id);
+                }
                 const target = (id ? index.byId(id) : null) ?? results[0];
-                if (!target) return;
-                event.preventDefault();
-                pick(target);
+                if (target) {
+                  event.preventDefault();
+                  return pick(target);
+                }
+                // Nothing the app knows matches: Enter confirms an address search instead.
+                if (address.offered) {
+                  event.preventDefault();
+                  chooseAddress(ADDRESS_SEARCH);
+                }
               }}
             />
             {showsPick ? (
@@ -254,7 +340,9 @@ export function CitizenSearch({
                   </AutocompleteItem>
                 );
               })}
+              <AddressRows search={address} />
             </AutocompleteList>
+            <AddressCredit search={address} />
           </AutocompleteContent>
         </Autocomplete>
       </div>

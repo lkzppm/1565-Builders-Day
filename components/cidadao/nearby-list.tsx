@@ -9,11 +9,13 @@ type Props = {
   /** The reading's time (Unix seconds): minutes count from it, not from the clock. */
   now: number;
   selected: string | null;
+  /** The line's terminals ("Jacaré ↔ Copacabana"), for an arrival whose direction is unknown. */
+  terminals: (linha: string) => string | null;
   onFollow: (vehicleId: string) => void;
 };
 
 /** "Perto de você": the next arrival of each line and direction near the person. Content only. */
-export function NearbyList({ chegadas, now, selected, onFollow }: Props) {
+export function NearbyList({ chegadas, now, selected, terminals, onFollow }: Props) {
   if (chegadas.length === 0) {
     return <p className="trip-empty">Nenhum ônibus a caminho perto de você nos próximos 30 min.</p>;
   }
@@ -37,7 +39,7 @@ export function NearbyList({ chegadas, now, selected, onFollow }: Props) {
               </span>
               <span className="nearby-text">
                 <span className="nearby-dest">
-                  {chegada.destino ? `→ ${chegada.destino}` : "sentido incerto"}
+                  {chegada.destino ? `→ ${chegada.destino}` : (terminals(chegada.linha) ?? "")}
                 </span>
                 <span className="nearby-meta">a {distanceText(chegada.metros)} · estimativa</span>
               </span>

@@ -1,7 +1,9 @@
 "use client";
 
+import { motion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import type { SearchIndex, SearchResult } from "@/lib/search";
+import { FADE_EXIT, useGlide, useLeaving } from "./presence";
 import { focusCenter, kindTag } from "./search-state";
 
 const kmh = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
@@ -32,8 +34,16 @@ type Props = {
 /** What was found, attached above the search bar: compact, and only what the kind needs. */
 export function SearchResultCard({ result, index, follow, onRoute, onPick }: Props) {
   const isLine = result.kind === "linha" || result.kind === "metro";
+  const leaving = useLeaving();
+  const glide = useGlide();
   return (
-    <section className="search-card material" aria-label={`Resultado: ${result.title}`}>
+    <motion.section
+      {...glide}
+      className="search-card material"
+      aria-label={`Resultado: ${result.title}`}
+      inert={leaving}
+      exit={FADE_EXIT}
+    >
       <header className="search-card-head">
         <span className="search-tag" data-kind={result.kind} data-mode={result.mode ?? undefined}>
           {kindTag(result)}
@@ -53,7 +63,7 @@ export function SearchResultCard({ result, index, follow, onRoute, onPick }: Pro
           ) : null}
         </>
       )}
-    </section>
+    </motion.section>
   );
 }
 

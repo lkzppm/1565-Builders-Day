@@ -1,65 +1,113 @@
 "use client";
 
+import { motion } from "motion/react";
 import type { ReactNode, SVGProps } from "react";
 import { Button } from "@/components/ui/button";
-import { HONESTY } from "./route-format";
+import { FADE_EXIT, useGlide, useLeaving } from "./presence";
 
 /**
- * The cards that hold "Ir" and "Perto de você" above the bars. The content inside them
- * (trip-options, nearby-list) has no position of its own, so the phone's bottom sheet can hold it.
+ * The panels that hold the trip options and "Perto de você". On a wide screen they sit at the
+ * left, clear of the route they describe ("side"); below 64rem they stack above the bars ("stack").
+ * The content inside (trip-options, nearby-list) has no position of its own, so the phone's
+ * bottom sheet can hold it too.
  */
-export function RouteCard({
-  informed,
+export type Placement = "side" | "stack";
+
+function Panel({
+  placement,
+  label,
+  head,
+  foot,
   children,
 }: {
+  placement: Placement;
+  label: string;
+  head: ReactNode;
+  foot: string;
+  children: ReactNode;
+}) {
+  const leaving = useLeaving();
+  const glide = useGlide();
+  return (
+    <motion.section
+      {...(placement === "stack" ? glide : {})}
+      className={`route-card material ${placement === "side" ? "side-panel" : "search-card"}`}
+      aria-label={label}
+      data-map-pad={placement === "side" ? "left" : undefined}
+      inert={leaving}
+      exit={FADE_EXIT}
+    >
+      <header className="route-card-head">{head}</header>
+      <div className="route-scroll">{children}</div>
+      <p className="route-honesty">{foot}</p>
+    </motion.section>
+  );
+}
+
+export function RouteCard({
+  placement,
+  informed,
+  honesty,
+  children,
+}: {
+  placement: Placement;
   /** The origin was typed or marked on the map, not read from the GPS. */
   informed: boolean;
+  honesty: string;
   children: ReactNode;
 }) {
   return (
-    <section className="search-card route-card material" aria-label="Como chegar">
-      <header className="route-card-head">
-        <h2 className="route-card-title">Como chegar</h2>
-        {informed ? <span className="route-card-note">origem informada por você</span> : null}
-      </header>
-      <div className="route-scroll">{children}</div>
-      <p className="route-honesty">{HONESTY}</p>
-    </section>
+    <Panel
+      placement={placement}
+      label="Como chegar"
+      foot={honesty}
+      head={
+        <>
+          <h2 className="route-card-title">Como chegar</h2>
+          {informed ? <span className="route-card-note">origem informada por você</span> : null}
+        </>
+      }
+    >
+      {children}
+    </Panel>
   );
 }
 
 export function NearbyCard({
+  placement,
   informed,
   children,
   onClose,
 }: {
-  /** The origin was typed or marked on the map, not read from the GPS. */
+  placement: Placement;
   informed: boolean;
   children: ReactNode;
   onClose: () => void;
 }) {
   return (
-    <section className="search-card route-card material" aria-label="Perto de você">
-      <header className="route-card-head">
-        <h2 className="route-card-title">Perto de você</h2>
-        {informed ? <span className="route-card-note">origem informada por você</span> : null}
-        <Button
-          size="sm"
-          variant="quiet"
-          iconOnly
-          className="route-close"
-          aria-label="Fechar perto de você"
-          onClick={onClose}
-        >
-          <CloseIcon aria-hidden="true" />
-        </Button>
-      </header>
-      <div className="route-scroll">{children}</div>
-      <p className="route-honesty">
-        Estimativa pela posição e velocidade dos ônibus agora (GPS), embarque aproximado. Sua
-        localização não sai do aparelho.
-      </p>
-    </section>
+    <Panel
+      placement={placement}
+      label="Perto de você"
+      foot="Estimativa pelo GPS dos ônibus agora, embarque aproximado. Sua localização não sai do aparelho."
+      head={
+        <>
+          <h2 className="route-card-title">Perto de você</h2>
+          {informed ? <span className="route-card-note">origem informada por você</span> : null}
+          <Button
+            size="sm"
+            variant="quiet"
+            iconOnly
+            className="route-close"
+            aria-label="Fechar perto de você"
+            onClick={onClose}
+          >
+            <CloseIcon aria-hidden="true" />
+          </Button>
+        </>
+      }
+    >
+      {children}
+    </Panel>
   );
 }
 

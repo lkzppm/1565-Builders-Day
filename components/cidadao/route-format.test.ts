@@ -4,6 +4,7 @@ import {
   badgeFor,
   clockText,
   distanceText,
+  honestyText,
   leavesText,
   legsText,
   optionLabel,
@@ -87,6 +88,24 @@ describe("route-format", () => {
     expect(badgeFor(fast, [fast, walky])).toBe("mais rápido");
     expect(badgeFor(walky, [fast, walky])).toBe("menos caminhada");
     expect(optionLabel(fast, [fast, walky], 0)).toContain("Caminho 1: 32 min · chega às 14h12");
+  });
+
+  it("names the metro by its number and its wait by the timetable", () => {
+    const train: Perna = {
+      ...ride,
+      servico: "L1",
+      modo: "metro",
+      destino: "Uruguai",
+      fonte_espera: "intervalo_planejado",
+      intervalo_s: 300,
+      id_veiculo: null,
+    };
+    const option0 = option({ pernas: [walk(240, "Central", 300), train] });
+    expect(legsText(option0)).toBe("a pé 4 › Metrô 1");
+    expect(leavesText(option0)).toBe("trem a cada ~5 min · grade horária");
+    expect(stepsOf(option0)[1].title).toBe("Metrô 1 → Uruguai");
+    expect(honestyText(option0)).toContain("Metrô pela grade horária.");
+    expect(honestyText(option())).not.toContain("Metrô");
   });
 
   it("names boarding as approximate, leg by leg", () => {

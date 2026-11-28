@@ -78,33 +78,19 @@ describe("searchReducer", () => {
     expect(searchReducer(state, { type: "clear" }).layers).toEqual(["metro"]);
   });
 
-  it("opens route mode with the vehicle layers and restores the result's when it closes", () => {
-    const picked = searchReducer(initialSearchState(), { type: "pick", result: place });
-    const route = searchReducer(picked, { type: "route", on: true });
-    expect(route.route).toBe(true);
-    expect(route.layers).toEqual(["onibus", "brt", "metro"]);
-    const back = searchReducer(route, { type: "route", on: false });
-    expect(back.route).toBe(false);
-    expect(back.layers).toEqual(place.layers);
-    expect(back.picked?.id).toBe(place.id);
-  });
-
-  it("opens route mode before a destination, keeps it through picks and clears", () => {
+  it("starts in route mode, and route mode keeps through picks and clears without touching layers", () => {
     const start = initialSearchState(["onibus", "lentidao"]);
-    const route = searchReducer(start, { type: "route", on: true });
-    expect(route.route).toBe(true);
-    const picked = searchReducer(route, { type: "pick", result: place });
+    expect(start.route).toBe(true);
+    const picked = searchReducer(start, { type: "pick", result: place });
     expect(picked.route).toBe(true);
-    expect(picked.layers).toEqual(["onibus", "brt", "metro"]);
-    const cleared = searchReducer(picked, { type: "clear" });
-    expect(cleared.route).toBe(true);
-    expect(cleared.picked).toBeNull();
-    const closed = searchReducer(cleared, { type: "route", on: false });
-    expect(closed.layers).toEqual(["onibus", "lentidao"]);
-    // Closing with a destination keeps it as a plain result, with its own layers.
-    const closedPicked = searchReducer(picked, { type: "route", on: false });
-    expect(closedPicked.layers).toEqual(place.layers);
-    expect(searchReducer(closedPicked, { type: "clear" }).layers).toEqual(["onibus", "lentidao"]);
+    expect(picked.layers).toEqual(place.layers);
+    const closed = searchReducer(picked, { type: "route", on: false });
+    expect(closed.route).toBe(false);
+    expect(closed.layers).toEqual(place.layers);
+    expect(closed.picked?.id).toBe(place.id);
+    const cleared = searchReducer(closed, { type: "clear" });
+    expect(cleared.layers).toEqual(["onibus", "lentidao"]);
+    expect(searchReducer(cleared, { type: "route", on: true }).route).toBe(true);
   });
 
   it("hands the map a new focus object for a trip's bounds", () => {
