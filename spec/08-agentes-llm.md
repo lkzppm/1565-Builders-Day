@@ -2,6 +2,16 @@
 
 Escrito em 28/11/2026, 17h10, na branch `feat/regional-llm`. Os números foram medidos neste dia, sobre a frota ao vivo da SMTR (`/api/traffic` do deploy), num sábado à tarde. Números brutos: `docs/bench-swarm-llm.json` (uma região) e `docs/bench-city-llm.json` (a cidade). Relatório curto: `docs/bench-swarm-llm.md`. Onde este arquivo e o código divergirem, vale o código.
 
+## Estado (28/11/2026, 17h40)
+
+**No ar no `/painel`, só nos níveis linha e regional.** A rota `POST /api/swarm/llm` (`app/api/swarm/llm/route.ts`, lógica em `lib/swarm/llm-live.ts`) lê a frota com `pinSnapshot`, monta o enxame por regras e roda `runLlmSwarm` nas cinco regiões em paralelo com `caps: { veiculo: 0, linha: 25 }`, 1 regional e 6 chamadas ao mesmo tempo por região. O painel (`components/painel/use-swarm-llm.ts`) pede uma leitura ao abrir, a cada 5 min e pelo botão "Ler com o modelo", e aplica a leitura por cima das regras com `applyLlmReading` (`lib/swarm/llm-reading.ts`).
+
+- **O nível veículo ficou desligado:** era 59% do custo no benchmark da cidade e quase só repetia o achado da regra com a hora. Sem ele, a leitura da cidade fica em cerca de US$ 1,40 (~US$ 17/h com a tela aberta e uma leitura a cada 5 min).
+- **Trava de custo por instância:** no máximo um início de rodada a cada 5 min, mesmo que a rodada falhe ou seja cancelada; nesse intervalo a rota devolve a última leitura (ou 429 se não houver nenhuma). Pedidos durante uma rodada esperam a mesma rodada; ela só é cancelada quando ninguém mais espera. Prazo interno de 240 s (`maxDuration` 300).
+- **Gatilho com a leitura anterior:** a instância guarda a última frota que leu e a passa ao `buildSwarm`, porque um veículo parado acorda a sua linha. Como as rodadas são de 5 em 5 min, "parado" ali quer dizer "não andou desde a última leitura do modelo", mais estrito que os 30 s do painel.
+- **Sem chave ou com erro da API**, a tela segue só com as regras e mostra um aviso curto. Com `AGENT_MODE=mock`, a rota devolve uma leitura simulada (autor `simulacao`), marcada como "simulação (sem modelo)".
+- O custo e o tempo de cada leitura vêm na resposta (`costUsd`, `calls`, `startedAt`/`finishedAt`) e aparecem no painel de relatórios e no cartão do agente.
+
 ## A pergunta de partida
 
 Os robôs do mapa (veículo, linha, corredor, regional) **não chamavam modelo**: são regras sobre o GPS em `lib/swarm/build-swarm.ts`, com `author: "regra"`. Só o analista e o revisor do `/painel` (`lib/agent/`) usavam o Claude. A pergunta foi se pôr um modelo nos robôs melhora o resultado, e quanto custa em escala.
@@ -92,7 +102,7 @@ Na região sozinha (teste 2), a extrapolação deu: Zona Norte só com acordados
 - Medido num **sábado à tarde**. No pico de um dia útil haverá mais agentes acordados e custo maior.
 - A amostra do teste 2 pega os piores casos primeiro; o custo médio por chamada pode estar um pouco alto.
 - O relato de alagamento e o alerta de chuva do exemplo são **inventados**. No benchmark ao vivo não havia contexto externo.
-- **Ainda não aparece no mapa nem no painel**: falta a rota no servidor e o hook no `/painel`. A tela continua mostrando as regras.
+- **No painel, só linha e regional.** Veja "Estado" no topo: a rota e o hook existem, o veículo ficou de fora.
 - A qualidade foi lida à mão nos exemplos guardados; não há um conjunto de avaliação com gabarito.
 
 ## Como reproduzir

@@ -108,6 +108,11 @@ type Props = {
   /** The screen's own controls, stacked above the map's zoom buttons at the bottom right. */
   corner?: ReactNode;
   /**
+   * A control of the screen's own, just below the sections ("Trecho da cidade"), moving with them.
+   * Floating chrome only; absent, nothing changes.
+   */
+  sectionsAddon?: ReactNode;
+  /**
    * A phone: trade detail for speed. The map draws at most LITE_PIXEL_RATIO device pixels per CSS
    * pixel, the moving layers are rebuilt about 15 times a second instead of on every frame (the
    * camera itself still moves at full rate), the buildings rise only from zoom 15, and vehicles
@@ -401,6 +406,7 @@ export function TrafficMap({
   picking = false,
   children,
   corner,
+  sectionsAddon,
   lite = false,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
@@ -1166,6 +1172,7 @@ export function TrafficMap({
         <>
           <div className="map-sections-bar">
             <div className="map-sections material">{sections}</div>
+            {sectionsAddon}
           </div>
           {toggles}
         </>

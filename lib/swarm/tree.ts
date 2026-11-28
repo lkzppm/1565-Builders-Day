@@ -47,9 +47,10 @@ export function agentName(agent: SwarmAgent): string {
   return agent.label;
 }
 
-/** "regra" or "llm:<model>", in words. */
+/** "regra", "simulacao" or "llm:<model>", in words. */
 export function authorName(author: string): string {
   if (author === "regra") return "regra (sem modelo)";
+  if (author === "simulacao") return "simulação (sem modelo)";
   return author.startsWith("llm:") ? author.slice(4) : author;
 }
 
