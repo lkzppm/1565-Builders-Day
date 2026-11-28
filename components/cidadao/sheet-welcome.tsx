@@ -19,58 +19,56 @@ type Props = {
 };
 
 /**
- * What the phone's sheet says before there is anything to list: how to tell the app where you
- * are, in route mode, or what the single bar looks for. The sheet never closes, so it never sits
- * empty.
+ * What the phone's sheet says before there is anything to list. Folded, it is one question and
+ * the one action that answers it; the other ways to say where you are wait under the fold. The
+ * sheet never closes, so it never sits empty.
  */
 export function SheetWelcome({ route, asking, problem, loading, onLocate, onMark, after }: Props) {
-  const copy = loading
-    ? {
-        eyebrow: "Perto de você",
-        title: "Carregando as linhas…",
-        text: "Lendo os trajetos e a posição da frota.",
-      }
+  const failed = route && !loading && problem !== null && !asking;
+  const title = loading
+    ? "Carregando as linhas…"
     : !route
-      ? {
-          eyebrow: "Linhas e veículos",
-          title: "Qual linha você procura?",
-          text: "Escreva o número da linha ou do veículo no campo acima e veja onde ele está agora.",
-        }
-      : problem && !asking
-        ? { eyebrow: "Perto de você", title: "De onde você sai?", text: problem }
-        : {
-            eyebrow: "Perto de você",
-            title: asking ? "Procurando você…" : "Quando chega o próximo ônibus?",
-            text: asking
-              ? "Aguardando a localização do aparelho."
-              : "Diga de onde você sai, no campo De ou pela sua localização, e veja as linhas que passam perto e em quantos minutos chegam.",
-          };
-  const failed = route && problem !== null && !asking;
+      ? "Qual linha você procura?"
+      : failed
+        ? "De onde você sai?"
+        : asking
+          ? "Procurando você…"
+          : "Quando chega o próximo ônibus?";
+  // Read out as it changes. While the phone is being located it has nothing to show: the title
+  // and the button already say it.
+  const status = loading
+    ? "Lendo os trajetos e a posição da frota."
+    : !route
+      ? "Escreva o número da linha ou do veículo no campo acima."
+      : failed
+        ? problem
+        : asking
+          ? "Aguardando a localização do aparelho."
+          : null;
+  const canLocate = route && !loading && !failed;
   return (
-    <section className="sheet-panel sheet-welcome" aria-label={copy.eyebrow}>
+    <section className="sheet-panel sheet-welcome" aria-label={title}>
       <header className="sheet-head">
-        <p className="sheet-eyebrow">{copy.eyebrow}</p>
-        <h2 className="sheet-title">{copy.title}</h2>
-        <p className="sheet-sub" role="status">
-          {copy.text}
-        </p>
+        <h2 className="sheet-title">{title}</h2>
+        {status ? (
+          <p className={canLocate ? "sr-only" : "sheet-sub"} role="status">
+            {status}
+          </p>
+        ) : null}
+        {canLocate ? (
+          <Button variant="glow" disabled={asking} onClick={onLocate}>
+            {asking ? "Procurando…" : "Usar minha localização"}
+          </Button>
+        ) : null}
       </header>
       <div className="route-scroll">
-        {loading ? null : route ? (
+        {route && !loading ? (
           <>
-            <div className="sheet-actions">
-              {failed ? null : (
-                <Button variant="glow" disabled={asking} onClick={onLocate}>
-                  {asking ? "Procurando…" : "Usar minha localização"}
-                </Button>
-              )}
-              <Button variant={failed ? "primary" : "secondary"} onClick={onMark}>
-                Marcar no mapa
-              </Button>
-            </div>
+            <Button variant={failed ? "primary" : "secondary"} onClick={onMark}>
+              Marcar no mapa
+            </Button>
             <p className="sheet-note">
-              Sua localização não sai do aparelho: ela só serve para achar as linhas e as chegadas
-              perto de você.
+              Ou escreva de onde você sai no campo De. Sua localização não sai do aparelho.
             </p>
           </>
         ) : null}

@@ -772,6 +772,13 @@
     left: var(--chrome-edge);
     align-items: flex-start;
   }
+
+  /* No blur over the map on a phone (styles/cidadao.css says why). */
+  .traffic-map[data-chrome="floating"] .maplibregl-ctrl-attrib.maplibregl-compact {
+    background: var(--bg);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 
 /* Below 64rem the zoom and compass go (pinch and two-finger drag do it), leaving room for the search. */

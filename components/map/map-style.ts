@@ -47,7 +47,11 @@ export const readMapColors = (host: Element): MapColors => readTokens(host, TOKE
 
 // OpenFreeMap: keyless vector tiles in the OpenMapTiles schema (OpenStreetMap data), which carry
 // building heights. A minimal style of our own instead of a stock one, so it follows the theme.
-export function buildMapStyle(colors: MapColors): StyleSpecification {
+/** From this zoom in the buildings rise; in the lite form (a phone), only close in. */
+export const BUILDINGS_ZOOM = 13;
+export const LITE_BUILDINGS_ZOOM = 15;
+
+export function buildMapStyle(colors: MapColors, lite = false): StyleSpecification {
   return {
     version: 8,
     glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
@@ -105,7 +109,7 @@ export function buildMapStyle(colors: MapColors): StyleSpecification {
         type: "fill-extrusion",
         source: "osm",
         "source-layer": "building",
-        minzoom: 13,
+        minzoom: lite ? LITE_BUILDINGS_ZOOM : BUILDINGS_ZOOM,
         paint: {
           "fill-extrusion-color": css(colors.building),
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 6],

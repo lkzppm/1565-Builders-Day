@@ -384,6 +384,7 @@ export function CitizenSearch({
                 variant={query.trim() ? "primary" : "secondary"}
                 iconOnly
                 className="search-bar-go"
+                data-action="buscar"
                 aria-label="Buscar"
                 onClick={() => {
                   if (query.trim() && (results[0] || vehicleHits[0])) enter();
