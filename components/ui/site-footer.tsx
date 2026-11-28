@@ -30,6 +30,10 @@ export function SiteFooter() {
                 {link.label}
               </Link>
             ))}
+            {/* Not in NAV: a fourth link overflows the header on phones. */}
+            <Link href="/previsao" className="footer-link">
+              Previsão de chegada
+            </Link>
             <a href="/CREDITS.md" className="footer-link">
               Créditos e licenças
             </a>
