@@ -7,13 +7,14 @@ import {
   useEffect,
   useMemo,
   useReducer,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
 import { MapLegend } from "@/components/map/map-legend";
 import { TrafficMap } from "@/components/map/traffic-map";
-import { useTraffic } from "@/components/map/use-traffic";
-import { VehiclePanel } from "@/components/map/vehicle-panel";
+import { type TrafficSource, useTraffic } from "@/components/map/use-traffic";
+import { VehicleFacts, VehiclePanel } from "@/components/map/vehicle-panel";
 import type { Lugar } from "@/lib/cidadao/lugares";
 import { nearby } from "@/lib/cidadao/nearby";
 import { planLight } from "@/lib/cidadao/plan";
@@ -25,15 +26,22 @@ import type { TrafficSnapshot } from "@/lib/traffic/types";
 import type { MapFocus } from "@/lib/traffic/view";
 import { placeOfAddress } from "./address-search";
 import { CitizenSearch } from "./citizen-search";
+import { CitizenSheet, PEEK_REM, type SheetSnap } from "./citizen-sheet";
 import { LocateControl, PickHint } from "./locate-control";
+import { MapSettings } from "./map-settings";
 import { NearbyList } from "./nearby-list";
 import { Refresh } from "./presence";
 import { NearbyCard, type Placement, RouteCard } from "./route-card";
 import { honestyText, optionId } from "./route-format";
+import { SearchResultCard } from "./search-result-card";
 import { focusCenter, initialSearchState, searchReducer } from "./search-state";
+import { SheetWelcome } from "./sheet-welcome";
+import { SimulationMode } from "./simulation-mode";
 import { OriginBar, originProblem, SwapButton } from "./trip-fields";
 import { TripOptions } from "./trip-options";
 import { insideRio, useLocation, useSettledPlace } from "./use-location";
+import { breaksTimeline, useMapReading } from "./use-map-reading";
+import { usePhone, useScreenUnits } from "./use-screen";
 
 const NEARBY_LIMIT = 6;
 
@@ -71,26 +79,60 @@ function tripBounds(from: Place, to: Place, opcao: Opcao | null): MapFocus {
   return boundsOf(points) as MapFocus;
 }
 
+// The address bar follows the mode, so a simulation can be shared as /mapa?sim=1 (Next.js syncs
+// native history calls with its router).
+function simInUrl(on: boolean) {
+  const url = new URL(window.location.href);
+  if (on) url.searchParams.set("sim", "1");
+  else url.searchParams.delete("sim");
+  window.history.replaceState(null, "", url);
+}
+
+/** What a place is to the sheet: the GPS as one place however far it walks, anything else by where it is. */
+const placeKey = (place: Place) => (place.source === "gps" ? "gps" : `${place.lng},${place.lat}`);
+
 const isPlace = (result: SearchResult | null) =>
   result !== null && (result.kind === "lugar" || result.kind === "estacao");
 
 /** For someone at a bus stop: from where they are to where they go, and what runs there now. */
 export function CitizenView() {
-  const { snapshot, status } = useTraffic();
+  // "replay": a past Saturday of real SMTR GPS, replayed and labelled as a simulation.
+  const [source, setSource] = useState<TrafficSource>("live");
+  const [simError, setSimError] = useState<string | null>(null);
+  const { snapshot, status } = useTraffic(source);
+  const mapSnapshot = useMapReading(snapshot);
   // Route mode is the default: the two bars, "De" and "Para", are what the person sees first.
   const [state, dispatch] = useReducer(searchReducer, undefined, () => initialSearchState());
   // The vehicle the map rings and follows, and the vehicle card describes.
   const [selected, setSelected] = useState<string | null>(null);
   const [busLines, setBusLines] = useState<BusLinePath[] | null>(null);
   const wide = useSyncExternalStore(subscribeWide, isWide, () => false);
+  // Below 60rem: the bars on top, and what a card or a panel would show in a bottom sheet.
+  const phone = usePhone() === true;
+  const { safeBottom, rem } = useScreenUnits();
+  const [snap, setSnap] = useState<SheetSnap>("peek");
+  // On a phone the faint network of every line is noise under the vehicles, and 69 thousand points
+  // to draw on every frame: it starts off there (a picked line and a trip draw their own path) and
+  // is one press away in the sheet's layers.
+  const trimmed = useRef(false);
+  useEffect(() => {
+    if (!phone || trimmed.current) return;
+    trimmed.current = true;
+    dispatch({ type: "layers", layers: state.layers.filter((id) => id !== "trajetos") });
+  }, [phone, state.layers]);
 
   // The reading before the current one: it gives each vehicle's real speed along its path.
   const [readings, setReadings] = useState<{
     current: TrafficSnapshot | null;
     previous: TrafficSnapshot | null;
   }>({ current: snapshot, previous: null });
-  if (readings.current !== snapshot) setReadings({ current: snapshot, previous: readings.current });
-  const previous = readings.current === snapshot ? readings.previous : readings.current;
+  // A reading of the other source, or the replay's last frame before it loops, is no "before".
+  const before =
+    readings.current && snapshot && !breaksTimeline(readings.current, snapshot)
+      ? readings.current
+      : null;
+  if (readings.current !== snapshot) setReadings({ current: snapshot, previous: before });
+  const previous = readings.current === snapshot ? readings.previous : before;
   // Every estimate counts from the reading's own time, never from the clock during render.
   const now = snapshot?.fetchedAt ?? 0;
 
@@ -106,6 +148,26 @@ export function CitizenView() {
   const [originFocus, setOriginFocus] = useState(0);
   // Counts swaps: the two bars trade places on screen each time it changes.
   const [swaps, setSwaps] = useState(0);
+
+  function chooseSource(next: TrafficSource) {
+    setSimError(null);
+    setSource(next);
+    simInUrl(next === "replay");
+  }
+
+  // /mapa?sim=1 opens in the simulation. Read after mount: the server render (and hydration) has
+  // no search params here, and useSearchParams would need a Suspense boundary.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("sim") === "1") setSource("replay");
+  }, []);
+
+  // The replay can't be played (not loaded, Supabase down): say so and go back to live.
+  useEffect(() => {
+    if (source !== "replay" || status.state !== "error") return;
+    setSimError(status.message);
+    setSource("live");
+    simInUrl(false);
+  }, [source, status]);
 
   useEffect(() => {
     let live = true;
@@ -154,6 +216,19 @@ export function CitizenView() {
     opcoes.findIndex((opcao: Opcao, i: number) => optionId(opcao, i) === tripId),
   );
   const trip = opcoes[chosenIndex] ?? null;
+  // The planner counts from the reading's wall-clock time; in a simulation the arrival clock is
+  // moved to the simulated one, so "chega às" agrees with the clock on the notice.
+  const shift = snapshot?.simulated ? snapshot.simulated.at - snapshot.fetchedAt : 0;
+  const shownPlano = useMemo(
+    () =>
+      plano && shift !== 0
+        ? {
+            ...plano,
+            opcoes: plano.opcoes.map((opcao) => ({ ...opcao, chegada_s: opcao.chegada_s + shift })),
+          }
+        : plano,
+    [plano, shift],
+  );
 
   // Route mode only: it answers "what passes where I am", next to the bar that says where that is.
   const showNearby =
@@ -161,7 +236,8 @@ export function CitizenView() {
     from !== null &&
     to === null &&
     !showResult &&
-    !nearbyClosed &&
+    // The phone's sheet is folded, never closed: its list has no cross to have been pressed.
+    (!nearbyClosed || phone) &&
     busLines !== null;
   const chegadas = useMemo(
     () => (showNearby && from ? nearby(from, now, data).slice(0, NEARBY_LIMIT) : []),
@@ -283,7 +359,65 @@ export function CitizenView() {
   }
 
   const problem = state.route && !from ? originProblem(location, imprecise) : null;
-  const placement: Placement = wide ? "side" : "stack";
+  const placement: Placement = phone ? "sheet" : wide ? "side" : "stack";
+
+  // What the sheet is showing, by kind and by what it is about, never by reading: it opens to
+  // half when that changes (a pick, a trip, a vehicle), and folds to leave the map to a finger
+  // that is marking a place.
+  const showing = selected
+    ? `veiculo:${selected}`
+    : showResult && picked
+      ? `resultado:${picked.id}`
+      : from && to
+        ? `caminho:${placeKey(from)}>${placeKey(to)}`
+        : from
+          ? `perto:${placeKey(from)}`
+          : state.route
+            ? // Nothing to list yet. A location that failed is its own case: the way out (marking
+              // the map) is under the fold, so the sheet opens for it.
+              problem && location.state !== "asking"
+              ? "inicio:falhou"
+              : "inicio"
+            : "busca";
+  // Decided while rendering, like the trip's frame above, so the sheet's new height and the
+  // camera's new frame reach the map in the same commit: the frame is measured for where the
+  // sheet is going.
+  const sheetKey = `${showing}|${picking ?? ""}`;
+  const [sheetShown, setSheetShown] = useState(sheetKey);
+  if (phone && sheetKey !== sheetShown) {
+    setSheetShown(sheetKey);
+    // With nothing to list the sheet stays folded on its one question, and the map has the screen.
+    setSnap(picking || showing === "inicio" || showing === "busca" ? "peek" : "half");
+  }
+  useEffect(() => {
+    // A suggestion was just picked with a thumb: the keyboard goes, and the sheet shows the answer.
+    const active = document.activeElement;
+    if (
+      phone &&
+      !showing.startsWith("inicio") &&
+      showing !== "busca" &&
+      active instanceof HTMLElement &&
+      active.closest(".citizen-search") &&
+      window.matchMedia("(pointer: coarse)").matches
+    ) {
+      active.blur();
+    }
+  }, [phone, showing]);
+
+  // At the end of the sheet: the layers, the sections and the legend that float on a wide screen.
+  const settings = phone ? (
+    <MapSettings
+      layers={state.layers}
+      onLayersChange={(layers) => dispatch({ type: "layers", layers })}
+      onFocus={(focus) => {
+        dispatch({ type: "focus", focus });
+        setSnap("peek");
+      }}
+      showSections={!from}
+      snapshot={snapshot}
+      status={status}
+    />
+  ) : null;
 
   // Shown only when there is something to read: options, why there are none, a location failure.
   let panel: ReactNode = null;
@@ -294,6 +428,7 @@ export function CitizenView() {
         placement={placement}
         informed={from.source !== "gps"}
         honesty={honestyText(trip)}
+        after={settings}
       >
         {/* Re-planned for new ends (a swap, another origin): the options come in afresh. */}
         <Refresh
@@ -301,7 +436,7 @@ export function CitizenView() {
           className="route-refresh"
         >
           <TripOptions
-            plano={plano}
+            plano={shownPlano ?? plano}
             selectedId={trip ? optionId(trip, chosenIndex) : null}
             loading={false}
             onSelect={setTripId}
@@ -312,7 +447,7 @@ export function CitizenView() {
         </Refresh>
       </RouteCard>
     );
-  } else if (problem && !showResult) {
+  } else if (problem && !showResult && !phone) {
     panel = (
       <RouteCard
         key="localizacao"
@@ -329,6 +464,7 @@ export function CitizenView() {
         key="perto"
         placement={placement}
         informed={from?.source !== "gps"}
+        after={settings}
         onClose={() => setNearbyClosed(true)}
       >
         <Refresh key={from ? `${from.lng},${from.lat}` : "-"}>
@@ -344,10 +480,103 @@ export function CitizenView() {
     );
   }
 
+  const follow = { vehicles, selected, onSelect: setSelected };
+  const showLine = (value: string) => {
+    const result = index.byId(`linha:${value}`) ?? index.byId(`metro:${value}`);
+    if (!result) return;
+    // "Ver a linha" shows the vehicle's whole line and keeps the vehicle selected. A line
+    // belongs to the single-bar mode, so a trip being planned is put away first.
+    if (state.route) closeRoute();
+    pick(result, true);
+  };
+  const locateControl = (
+    <LocateControl
+      location={location}
+      imprecise={imprecise}
+      active={from?.source === "gps"}
+      onLocate={async () => {
+        const next = await locateMe();
+        if (next.state === "live") {
+          setNearbyClosed(false);
+          dispatch({
+            type: "focus",
+            focus: { kind: "point", lng: next.place.lng, lat: next.place.lat, zoom: 15 },
+          });
+        }
+        return next;
+      }}
+      onMark={() => startPicking("from")}
+    />
+  );
+  // The folded sheet shows this much: PEEK_REM and the phone's home indicator under it.
+  const peekPx = PEEK_REM * rem + safeBottom;
+  const engage = phone ? () => setSnap("peek") : undefined;
+
+  // The phone's sheet always has something to say: a vehicle, a result, a trip, what passes
+  // nearby, or how to start.
+  let sheet: ReactNode = null;
+  let sheetLabel = "Perto de você";
+  if (phone) {
+    if (selected) {
+      sheetLabel = "Veículo";
+      sheet = (
+        <VehicleFacts
+          vehicleId={selected}
+          snapshot={snapshot}
+          onClose={() => setSelected(null)}
+          onShowLine={showLine}
+        >
+          {settings}
+        </VehicleFacts>
+      );
+    }
+    if (!sheet && showResult && picked) {
+      sheetLabel = picked.title;
+      sheet = (
+        <SearchResultCard
+          key={`resultado:${picked.id}`}
+          placement="sheet"
+          result={picked}
+          index={index}
+          follow={follow}
+          onRoute={isPlace(picked) ? () => startRoute() : undefined}
+          onPick={(result) => pick(result)}
+          after={settings}
+        />
+      );
+    }
+    if (!sheet && panel) {
+      sheetLabel = from && to ? "Como chegar" : "Perto de você";
+      sheet = panel;
+    }
+    if (!sheet) {
+      sheetLabel = state.route ? "Perto de você" : "Linhas e veículos";
+      sheet = (
+        <SheetWelcome
+          route={state.route}
+          asking={location.state === "asking"}
+          problem={problem}
+          loading={state.route && from !== null && busLines === null}
+          onLocate={() => {
+            void locateMe().then((next) => {
+              if (next.state !== "live") return;
+              dispatch({
+                type: "focus",
+                focus: { kind: "point", lng: next.place.lng, lat: next.place.lat, zoom: 15 },
+              });
+            });
+          }}
+          onMark={() => startPicking("from")}
+          after={settings}
+        />
+      );
+    }
+  }
+
   return (
     <TrafficMap
       chrome="floating"
-      snapshot={snapshot}
+      snapshot={mapSnapshot}
       line={line}
       layers={state.layers}
       onLayersChange={(layers) => dispatch({ type: "layers", layers })}
@@ -358,6 +587,7 @@ export function CitizenView() {
       destination={to}
       trip={state.route ? trip : null}
       picking={picking !== null}
+      lite={phone}
       onMapClick={
         picking
           ? (at) => {
@@ -366,37 +596,31 @@ export function CitizenView() {
                 return;
               }
               const place: Place = { ...at, label: "Ponto no mapa", source: "map", at: now };
-              if (picking === "from") setInformed(place);
-              else setDestination(place);
+              if (picking === "from") {
+                setInformed(place);
+                // The sheet opens over where the finger was: the camera brings the place back
+                // into view (with a destination, the trip's own frame does).
+                if (!to) {
+                  dispatch({
+                    type: "focus",
+                    focus: { kind: "point", lng: place.lng, lat: place.lat, zoom: 15 },
+                  });
+                }
+              } else setDestination(place);
               setNearbyClosed(false);
               setPicking(null);
             }
           : undefined
       }
-      corner={
-        <LocateControl
-          location={location}
-          imprecise={imprecise}
-          active={from?.source === "gps"}
-          onLocate={async () => {
-            const next = await locateMe();
-            if (next.state === "live") {
-              setNearbyClosed(false);
-              dispatch({
-                type: "focus",
-                focus: { kind: "point", lng: next.place.lng, lat: next.place.lat, zoom: 15 },
-              });
-            }
-            return next;
-          }}
-          onMark={() => startPicking("from")}
-        />
-      }
+      // On a phone "Minha localização" rides the sheet's edge instead of the map's corner.
+      corner={phone ? null : locateControl}
     >
       <CitizenSearch
         index={index}
         picked={picked}
-        follow={{ vehicles, selected, onSelect: setSelected }}
+        follow={follow}
+        placement={phone ? "top" : "bottom"}
+        onEngage={engage}
         onPick={(result) => pick(result)}
         onPickAddress={(lugar: Lugar) => setDestination(placeOfAddress(lugar))}
         onPickOnMap={() => startPicking("to")}
@@ -413,7 +637,7 @@ export function CitizenView() {
         findVehicles={findVehicles}
         onPickVehicle={setSelected}
         showResult={showResult}
-        card={wide ? null : panel}
+        card={wide || phone ? null : panel}
         route={{
           destinationLabel: toOverride?.label ?? null,
           originBar: (limit) => (
@@ -428,6 +652,14 @@ export function CitizenView() {
               onFrom={(place) => {
                 setInformed(place);
                 setTripId(null);
+                // With no destination yet the answer is what passes there: the camera goes to
+                // the place. With one, the trip's own frame takes over.
+                if (!to) {
+                  dispatch({
+                    type: "focus",
+                    focus: { kind: "point", lng: place.lng, lat: place.lat, zoom: 15 },
+                  });
+                }
               }}
               onUseLocation={() => void locateMe()}
               onPickOnMap={() => startPicking("from")}
@@ -435,6 +667,8 @@ export function CitizenView() {
                 setInformed(null);
                 setTripId(null);
               }}
+              side={phone ? "bottom" : "top"}
+              onEngage={engage}
             />
           ),
           swap: <SwapButton active={state.route} disabled={!from || !to} onSwap={swap} />,
@@ -445,20 +679,33 @@ export function CitizenView() {
       {picking ? (
         <PickHint target={picking} outside={pickOutside} onCancel={() => setPicking(null)} />
       ) : null}
-      <MapLegend snapshot={snapshot} status={status} />
-      <VehiclePanel
-        vehicleId={selected}
+      {/* Before the legend: while simulating, a sibling rule hides its "Ao vivo" line. */}
+      <SimulationMode
+        source={source}
         snapshot={snapshot}
-        onClose={() => setSelected(null)}
-        onShowLine={(value) => {
-          const result = index.byId(`linha:${value}`) ?? index.byId(`metro:${value}`);
-          if (!result) return;
-          // "Ver a linha" shows the vehicle's whole line and keeps the vehicle selected. A line
-          // belongs to the single-bar mode, so a trip being planned is put away first.
-          if (state.route) closeRoute();
-          pick(result, true);
-        }}
+        status={status}
+        error={simError}
+        onSource={chooseSource}
       />
+      <MapLegend snapshot={snapshot} status={status} />
+      {phone ? (
+        <CitizenSheet
+          snap={snap}
+          onSnap={setSnap}
+          peekPx={peekPx}
+          label={sheetLabel}
+          float={locateControl}
+        >
+          {sheet}
+        </CitizenSheet>
+      ) : (
+        <VehiclePanel
+          vehicleId={selected}
+          snapshot={snapshot}
+          onClose={() => setSelected(null)}
+          onShowLine={showLine}
+        />
+      )}
     </TrafficMap>
   );
 }

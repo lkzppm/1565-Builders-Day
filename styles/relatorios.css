@@ -1,0 +1,1319 @@
+/* The "Relatórios" dashboard and the city strip (components/painel/reports). The dashboard is one
+   column in the side panel and a grid when it has the room: a container query on .reports, so it
+   follows its own width, not the screen's. */
+@layer components {
+  .reports,
+  .city-pulse {
+    --swarm-critico: var(--danger);
+    --swarm-atencao: var(--warning);
+    --swarm-ok: var(--success);
+  }
+
+  .reports .swarm-chip[data-state="ok"] {
+    --chip: var(--swarm-ok);
+  }
+
+  /* ── The dashboard ─────────────────────────────────────────────────────────────────────────── */
+
+  /* The root fits the height the frame gives it and never scrolls: the cards' bodies do. */
+  .reports {
+    container: reports / inline-size;
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    color: var(--fg);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Every scroller here scrolls without a visible bar: the panel is a dashboard, not a page. */
+  .rp-scroll,
+  .rp-col[data-col="a"],
+  .rp-pane[data-pane="geral"] {
+    scrollbar-width: none;
+    overscroll-behavior: contain;
+  }
+
+  .rp-scroll::-webkit-scrollbar,
+  .rp-col[data-col="a"]::-webkit-scrollbar,
+  .rp-pane[data-pane="geral"]::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* A list body that scrolls inside its card. The bottom edge fades (a mask: no layout cost) so it
+     reads as scrollable without a bar; the padding lets the last row clear the fade. */
+  .rp-col[data-col="a"],
+  .rp-pane[data-pane="geral"] {
+    mask-image: linear-gradient(to bottom, var(--fg) calc(100% - 1.25rem), transparent);
+  }
+
+  .rp-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding-bottom: 1rem;
+    mask-image: linear-gradient(to bottom, var(--fg) calc(100% - 1.25rem), transparent);
+  }
+
+  /* The content (or the skeleton) between the frame and the blocks: lays the blocks out like
+     .reports does, so the swap between them changes nothing in the layout. */
+  .rp-content {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+    min-height: 0;
+    padding: 0.25rem 1rem 1rem;
+    overflow: hidden;
+  }
+
+  /* The blocks arrive once per opening: a short fade and rise, lightly staggered. A CSS animation
+     on mount, so a new reading (same elements) never replays it. */
+  .rp-content[data-view="content"] .rp-now,
+  .rp-content[data-view="content"] .rp-card {
+    animation: rp-rise 280ms var(--ease-out) both;
+    animation-delay: calc(var(--rise, 0) * 45ms);
+  }
+
+  @keyframes rp-rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
+  @keyframes rp-fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* A value that rolls in place (Ticker): the leaving value is laid over it. */
+  .rp-ticker {
+    position: relative;
+    display: inline-flex;
+  }
+
+  .rp-ticker-value {
+    display: inline-block;
+    white-space: nowrap;
+  }
+
+  .rp-pop {
+    display: inline-flex;
+  }
+
+  /* A card: a fixed header and a body. Solid, on the sunken rail of the dashboard. */
+  .rp-card {
+    container: card / inline-size;
+    flex: none;
+    min-height: 0;
+    padding: 0.875rem 1rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg-raised);
+  }
+
+  /* A card whose list fills what its column leaves and scrolls inside it. */
+  .rp-card[data-fill],
+  .rp-card.rp-feed {
+    flex: 1 1 0;
+    min-height: 9rem;
+    padding-bottom: 0;
+  }
+
+  .rp-card[data-fill="lines"] {
+    flex-grow: 3;
+  }
+
+  .rp-card[data-fill="corridors"] {
+    flex-grow: 2;
+  }
+
+  /* Full screen: the tiles across the top, then four columns of cards that fill the rest. */
+  .reports[data-layout="grid"] {
+    background: var(--bg-sunken);
+  }
+
+  .reports[data-layout="grid"] .rp-content {
+    gap: 1rem;
+    padding: 1rem 1.25rem 1.25rem;
+  }
+
+  .reports[data-layout="grid"] .rp-tiles {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .reports[data-layout="grid"] .rp-tile[data-wide] {
+    display: flex;
+  }
+
+  .reports[data-layout="grid"] .rp-tile {
+    background: var(--bg-raised);
+  }
+
+  .rp-grid {
+    display: grid;
+    flex: 1 1 0;
+    grid-template-areas: "a r b c";
+    grid-template-columns:
+      minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 1.8fr)
+      minmax(0, 1.15fr);
+    gap: 1rem;
+    min-height: 0;
+  }
+
+  .rp-col {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  /* The short blocks share a column, which scrolls as a whole if the screen is short. */
+  .rp-col[data-col="a"] {
+    grid-area: a;
+    overflow-y: auto;
+    padding-bottom: 1.25rem;
+  }
+
+  .rp-col[data-col="r"] {
+    grid-area: r;
+  }
+
+  .rp-col[data-col="b"] {
+    grid-area: b;
+  }
+
+  .rp-col[data-col="c"] {
+    grid-area: c;
+  }
+
+  /* Less room (a full screen up to about 1366px): three columns, the short blocks over the
+     regions, so the tables keep a readable width. */
+  @container reports (max-width: 84rem) {
+    .rp-grid {
+      grid-template-areas:
+        "a b c"
+        "r b c";
+      grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) minmax(0, 1fr);
+    }
+  }
+
+  /* The side panel and the phone sheet: one view at a time (ui-sdk Tabs), each fitting the panel. */
+  .rp-tabs {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-height: 0;
+  }
+
+  .rp-tablist[data-slot="tabs-list"] {
+    position: relative;
+    display: grid;
+    flex: none;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 0.1875rem;
+    border-radius: 0.75rem;
+    background: color-mix(in oklab, var(--fg) 7%, transparent);
+  }
+
+  .rp-tablist [data-slot="tabs-tab"] {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 2rem;
+    padding-inline: 0.25rem;
+    border-radius: 0.5625rem;
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: color 150ms var(--ease-out);
+  }
+
+  .rp-tablist [data-slot="tabs-tab"][data-selected] {
+    color: var(--fg);
+  }
+
+  .rp-tablist [data-slot="tabs-tab"]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  .rp-tab-indicator {
+    position: absolute;
+    top: var(--active-tab-top);
+    left: 0;
+    width: var(--active-tab-width);
+    height: var(--active-tab-height);
+    border-radius: 0.5625rem;
+    background: var(--bg-raised);
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 1px 3px var(--line);
+    translate: var(--active-tab-left) 0;
+    transition: translate 200ms var(--ease-out);
+  }
+
+  .rp-pane {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-height: 0;
+    outline: none;
+  }
+
+  .rp-pane[hidden] {
+    display: none;
+  }
+
+  /* The overview is short blocks only: the view itself scrolls if the panel is short. */
+  .rp-pane[data-pane="geral"] {
+    overflow-y: auto;
+    padding-bottom: 1.25rem;
+  }
+
+  .rp-block {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    min-width: 0;
+  }
+
+  .rp-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .rp-head h3 {
+    font-size: 0.8125rem;
+    font-weight: 650;
+    letter-spacing: -0.005em;
+    white-space: nowrap;
+  }
+
+  .rp-aside {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+    text-align: right;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .rp-empty,
+  .rp-loading,
+  .rp-modes {
+    color: var(--fg-muted);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+  }
+
+  .rp-error,
+  .rp-stale {
+    padding: 0.625rem 0.75rem;
+    border: 1px solid color-mix(in oklab, var(--danger) 40%, transparent);
+    border-radius: 0.625rem;
+    background: color-mix(in oklab, var(--danger) 8%, transparent);
+    color: var(--fg);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+  }
+
+  .rp-honesty {
+    padding: 0.5rem 0.625rem;
+    border: 1px dashed var(--line-strong);
+    border-radius: 0.5rem;
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+    line-height: 1.45;
+  }
+
+  /* Stat tiles: a label, a number with its unit, and the session's sparkline. */
+  .rp-tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .rp-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+    padding: 0.625rem 0.75rem;
+    /* The sparkline dot's track moves by transform past the plot: keep that out of the scroll
+       width. The dot itself stays inside the padding. */
+    overflow: clip;
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    background: var(--bg-sunken);
+  }
+
+  .rp-tile[data-wide] {
+    display: none;
+  }
+
+  .rp-tile-label {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    overflow: hidden;
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .rp-tile-value {
+    display: flex;
+    align-items: baseline;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+
+  .rp-num {
+    font-size: 1.5rem;
+    font-weight: 650;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+
+  .rp-unit {
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+    font-weight: 550;
+  }
+
+  .rp-tile-when {
+    margin-left: auto;
+    color: var(--fg-muted);
+    font-size: 0.6875rem;
+    white-space: nowrap;
+  }
+
+  .rp-tile-trend {
+    position: relative;
+    height: 1.75rem;
+    margin-top: 0.25rem;
+  }
+
+  .rp-spark {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    touch-action: pan-y;
+  }
+
+  .rp-spark-base {
+    stroke: var(--line);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .rp-spark-line {
+    fill: none;
+    stroke: color-mix(in oklab, var(--fg-muted) 75%, transparent);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .rp-spark-cross {
+    stroke: var(--line-strong);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+    opacity: 0;
+    transition: opacity 120ms var(--ease-out);
+  }
+
+  .rp-spark-cross[data-on] {
+    opacity: 1;
+  }
+
+  /* The size of the plot, moved by transform (a share of its own size, so of the plot): the dot
+     glides to the new reading. */
+  .rp-spark-dot-track {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    transition: transform 300ms var(--ease-out);
+  }
+
+  .rp-tile[data-hover] .rp-spark-dot-track {
+    transition-duration: 0ms;
+  }
+
+  /* One reading so far: a flat dashed line ending in the dot, not a stray point. */
+  .rp-spark-flat {
+    stroke: var(--line-strong);
+    stroke-width: 1.5;
+    stroke-dasharray: 2 4;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .rp-spark-dot {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 2px var(--bg-sunken);
+    translate: -50% -50%;
+    pointer-events: none;
+  }
+
+  .rp-tone-dot {
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--tone);
+  }
+
+  .rp-tile[data-tone="critico"] {
+    --tone: var(--swarm-critico);
+  }
+
+  .rp-tile[data-tone="atencao"] {
+    --tone: var(--swarm-atencao);
+  }
+
+  /* Speed bands: one whole split in three, 2px apart. */
+  .rp-bar {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 0.375rem;
+    flex: none;
+  }
+
+  .rp-bar[data-empty] {
+    border-radius: 999px;
+    background: var(--line);
+  }
+
+  .rp-bar-part {
+    position: absolute;
+    inset: 0;
+    background: var(--band);
+    clip-path: inset(0 var(--r, 0px) 0 var(--l, 0px) round 999px);
+    transition: clip-path 300ms var(--ease-out);
+  }
+
+  .rp-bar[data-tall] {
+    height: 1.75rem;
+  }
+
+  .rp-bar[data-tall] .rp-bar-part {
+    display: flex;
+    align-items: center;
+    padding-inline-start: calc(var(--l, 0px) + 0.5rem);
+    clip-path: inset(0 var(--r, 0px) 0 var(--l, 0px) round 4px);
+    color: var(--on-band);
+    font-size: 0.75rem;
+    font-weight: 650;
+    white-space: nowrap;
+  }
+
+  .rp-bar-part[data-band="slow"],
+  .rp-legend [data-band="slow"] {
+    --band: var(--band-slow);
+    --on-band: light-dark(var(--paper), var(--ink));
+  }
+
+  .rp-bar-part[data-band="medium"],
+  .rp-legend [data-band="medium"] {
+    --band: var(--band-medium);
+    --on-band: var(--ink);
+  }
+
+  .rp-bar-part[data-band="free"],
+  .rp-legend [data-band="free"] {
+    --band: var(--band-free);
+    --on-band: light-dark(var(--paper), var(--ink));
+  }
+
+  .rp-legend {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .rp-legend li {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    font-size: 0.75rem;
+  }
+
+  .rp-legend-name {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.375rem;
+    color: var(--fg-muted);
+  }
+
+  .rp-legend-name::before {
+    flex: none;
+    translate: 0 -0.0625rem;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 2px;
+    background: var(--band);
+    content: "";
+  }
+
+  .rp-legend-value {
+    padding-left: 0.875rem;
+    color: var(--fg-muted);
+  }
+
+  /* A narrow card lists the bands as rows: name left, count and share right. */
+  @container card (max-width: 20rem) {
+    .rp-legend {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.25rem;
+    }
+
+    .rp-legend li {
+      flex-direction: row;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .rp-legend-value {
+      padding-left: 0;
+      white-space: nowrap;
+    }
+  }
+
+  .rp-legend-value strong {
+    color: var(--fg);
+    font-size: 0.9375rem;
+    font-weight: 650;
+  }
+
+  .rp-modes {
+    font-size: 0.75rem;
+  }
+
+  /* Rows that pick an agent: regions, messages. */
+  .rp-region,
+  .rp-msg {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 120ms var(--ease-out);
+  }
+
+  .rp-region:active,
+  .rp-msg:active {
+    transform: scale(0.99);
+  }
+
+  .rp-region:focus-visible,
+  .rp-msg:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  .rp-regions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+  }
+
+  .rp-region {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.3125rem;
+    padding: 0.5625rem 0.75rem 0.6875rem;
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    background: var(--bg-sunken);
+  }
+
+  .rp-region-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .rp-region-name {
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 600;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .rp-region-head > :last-child {
+    flex: none;
+  }
+
+  .rp-region-facts {
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+
+  /* Each fact stays whole: a long row wraps between facts, not inside one. */
+  .rp-fact {
+    white-space: nowrap;
+  }
+
+  .rp-region .rp-bar {
+    margin-top: 0.125rem;
+  }
+
+  /* Agents per level. */
+  .rp-levels {
+    display: flex;
+    flex-direction: column;
+    margin-inline: -0.5rem;
+  }
+
+  .rp-level {
+    display: grid;
+    grid-template-columns: 1.25rem minmax(0, 1fr) auto auto;
+    grid-template-rows: auto 2px;
+    align-items: center;
+    column-gap: 0.5rem;
+    row-gap: 0.3125rem;
+    padding: 0.4375rem 0.5rem 0.4375rem;
+  }
+
+  .rp-level + .rp-level {
+    border-top: 1px solid var(--line);
+  }
+
+  .rp-level-name {
+    font-weight: 550;
+  }
+
+  .rp-level-states {
+    display: flex;
+    gap: 0.25rem;
+  }
+
+  .rp-level-count {
+    min-width: 4.5rem;
+    color: var(--fg-muted);
+    text-align: right;
+  }
+
+  .rp-level-count strong {
+    color: var(--fg);
+    font-weight: 650;
+  }
+
+  /* The awake share of the level: a hairline under the row. */
+  .rp-level-bar {
+    position: relative;
+    grid-column: 2 / -1;
+    height: 2px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--line);
+  }
+
+  .rp-level-fill {
+    position: absolute;
+    inset: 0;
+    background: var(--accent);
+    transform: scaleX(var(--share, 0));
+    transform-origin: left;
+    transition: transform 300ms var(--ease-out);
+  }
+
+  /* Tables: lines with findings, corridors. A row is picked by its first cell's button, whose
+     hit area stretches over the whole row. */
+  .rp-table-wrap {
+    margin-inline: -0.375rem;
+    overflow-x: hidden;
+  }
+
+  /* The header row stays while the rows scroll under it. */
+  .rp-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--bg-raised);
+  }
+
+  /* A narrow card drops the vehicle count (the finding already says it) so the text has room. */
+  @container card (max-width: 30rem) {
+    .rp-card .rp-table [data-col="veic"] {
+      display: none;
+    }
+
+    .rp-card .rp-table .rp-text {
+      min-width: 0;
+    }
+
+    .rp-card .rp-table th[scope="col"]:nth-child(2) {
+      width: 5.25rem;
+    }
+
+    .rp-card .rp-table[data-table="lines"] th[scope="col"]:nth-child(4) {
+      width: 4.75rem;
+    }
+
+    .rp-card .rp-table[data-table="corridors"] th[scope="col"]:nth-child(1) {
+      width: 6.75rem;
+    }
+
+    .rp-card .rp-table[data-table="corridors"] th[scope="col"]:nth-child(3) {
+      width: 3.25rem;
+    }
+  }
+
+  /* Fixed columns: the numbers and chips keep their width, only the text column flexes and
+     wraps, so a table never pushes past its card. */
+  .rp-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8125rem;
+    table-layout: fixed;
+  }
+
+  .rp-table th[scope="col"] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .rp-table[data-table="lines"] th[scope="col"]:nth-child(1) {
+    width: 3.75rem;
+  }
+
+  .rp-table[data-table="lines"] th[scope="col"]:nth-child(3) {
+    width: 3.5rem;
+  }
+
+  .rp-table[data-table="lines"] th[scope="col"]:nth-child(4) {
+    width: 5.25rem;
+  }
+
+  .rp-table[data-table="corridors"] th[scope="col"]:nth-child(1) {
+    width: 8.5rem;
+  }
+
+  .rp-table[data-table="corridors"] th[scope="col"]:nth-child(3) {
+    width: 4rem;
+  }
+
+  .rp-table th[scope="col"]:nth-child(2) {
+    width: 6rem;
+  }
+
+  .rp-table th[scope="col"] {
+    padding: 0.375rem;
+    border-bottom: 1px solid var(--line);
+    color: var(--fg-muted);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .rp-table tbody tr {
+    position: relative;
+  }
+
+  .rp-table tbody th,
+  .rp-table tbody td {
+    padding: 0.5rem 0.375rem;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .rp-table tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  .rp-table .rp-n {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .rp-table tbody th {
+    white-space: nowrap;
+  }
+
+  .rp-table tbody th .rp-pick,
+  .rp-table tbody th .rp-sub {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .rp-pick {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--fg);
+    font: inherit;
+    font-weight: 650;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .rp-pick::after {
+    position: absolute;
+    inset: 0;
+    border-radius: 0.5rem;
+    content: "";
+  }
+
+  .rp-pick:focus-visible {
+    outline: none;
+  }
+
+  .rp-pick:focus-visible::after {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  .rp-sub {
+    display: block;
+    color: var(--fg-muted);
+    font-size: 0.6875rem;
+    font-weight: 500;
+  }
+
+  .rp-text {
+    min-width: 12rem;
+    color: var(--fg-muted);
+    line-height: 1.4;
+  }
+
+  .rp-table td .swarm-chip {
+    white-space: nowrap;
+  }
+
+  /* The feed. */
+  .rp-feed {
+    container: feed / inline-size;
+  }
+
+  .rp-filter[data-slot="segmented-control"] {
+    display: flex;
+    width: 100%;
+    padding: 2px;
+    border-width: 1px;
+  }
+
+  .rp-filter [data-slot="segmented-control-item"] {
+    display: inline-flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3125rem;
+    min-width: 0;
+    height: 1.875rem;
+    padding-inline: 0.5rem;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+
+  .rp-filter-count {
+    color: var(--fg-muted);
+    font-weight: 550;
+  }
+
+  .rp-filter [data-checked] .rp-filter-count {
+    color: inherit;
+    opacity: 0.8;
+  }
+
+  /* A narrow feed keeps the four names whole and drops the counts: the header still says how many
+     messages there are. */
+  @container feed (max-width: 23rem) {
+    .rp-filter-count {
+      display: none;
+    }
+  }
+
+  .rp-feed-stage {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .rp-feed-viewport {
+    flex: 1 1 auto;
+    width: calc(100% + 0.75rem);
+    margin-inline: -0.375rem;
+    border-radius: 0.5rem;
+    outline: none;
+  }
+
+  .rp-feed-viewport:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+
+  .rp-messages > li {
+    --dot: var(--swarm-ok);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .rp-messages > li:last-child {
+    border-bottom: 0;
+  }
+
+  .rp-messages > li[data-state="atencao"] {
+    --dot: var(--swarm-atencao);
+  }
+
+  .rp-messages > li[data-state="critico"] {
+    --dot: var(--swarm-critico);
+  }
+
+  .rp-msg {
+    display: grid;
+    grid-template-columns: 0.5rem minmax(0, 1fr);
+    gap: 0.625rem;
+    padding: 0.5rem 0.375rem;
+    border-radius: 0.5rem;
+  }
+
+  .rp-msg-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-top: 0.375rem;
+    border-radius: 50%;
+    background: var(--dot);
+  }
+
+  /* A query is an open ring on the map: the same here. */
+  .rp-messages > li[data-kind="consulta"] .rp-msg-dot {
+    background: transparent;
+    box-shadow: inset 0 0 0 2px var(--dot);
+  }
+
+  .rp-msg-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+
+  .rp-msg-route {
+    font-size: 0.8125rem;
+    font-weight: 550;
+    overflow-wrap: anywhere;
+  }
+
+  .rp-msg-kind {
+    color: var(--accent);
+    font-size: 0.6875rem;
+    font-weight: 650;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  .rp-messages > li[data-kind="consulta"] .rp-msg-kind,
+  .rp-messages > li[data-kind="diretiva"] .rp-msg-kind {
+    color: var(--accent-2);
+  }
+
+  .rp-msg-text {
+    color: var(--fg-muted);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .rp-region:hover {
+      background: color-mix(in oklab, var(--fg) 5%, var(--bg-sunken));
+    }
+
+    .rp-msg:hover,
+    .rp-table tbody tr:hover {
+      background: color-mix(in oklab, var(--fg) 5%, transparent);
+    }
+
+    .city-pulse:hover {
+      border-color: var(--line-strong);
+    }
+  }
+
+  /* Loading: quiet placeholders where the numbers will be. */
+  .rp-skeleton {
+    display: block;
+    width: calc(var(--w, 60) * 1%);
+    height: 0.625rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--fg) 9%, transparent);
+    animation: rp-pulse 1.4s ease-in-out infinite;
+  }
+
+  .rp-skeleton[data-w="30"] {
+    --w: 30;
+  }
+
+  .rp-skeleton[data-w="40"] {
+    --w: 40;
+  }
+
+  .rp-skeleton[data-w="60"] {
+    --w: 60;
+  }
+
+  .rp-skeleton[data-w="80"] {
+    --w: 80;
+  }
+
+  .rp-skeleton[data-h="lg"] {
+    height: 1.5rem;
+    border-radius: 0.375rem;
+  }
+
+  .rp-skeleton-tile {
+    gap: 0.625rem;
+    height: 6rem;
+  }
+
+  .rp-skeleton-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .rp-skeleton-rows li {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  @keyframes rp-pulse {
+    50% {
+      opacity: 0.45;
+    }
+  }
+
+  /* ── The city strip, top left of the map ───────────────────────────────────────────────────── */
+
+  .city-pulse {
+    display: flex;
+    align-items: stretch;
+    /* As wide as its numbers: a cap would let the last one spill past the edge. The media queries
+       below drop numbers, not width, to keep clear of the sections bar. */
+    width: max-content;
+    padding: 0.4375rem 0.375rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    color: var(--fg);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    pointer-events: auto;
+    -webkit-tap-highlight-color: transparent;
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklab, var(--fg) 5%, transparent),
+      var(--shadow-pop);
+    transition: opacity 200ms var(--ease-out);
+  }
+
+  .city-pulse:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .cp-stats {
+    display: flex;
+    align-items: stretch;
+  }
+
+  .cp-stat {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.0625rem;
+    min-width: 0;
+    padding: 0.0625rem 0.5625rem;
+  }
+
+  .cp-stat + .cp-stat {
+    border-left: 1px solid var(--line);
+  }
+
+  .cp-value {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.1875rem;
+    font-size: 0.9375rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+
+  .cp-unit {
+    color: var(--fg-muted);
+    font-size: 0.6875rem;
+    font-weight: 550;
+  }
+
+  .cp-label {
+    color: var(--fg-muted);
+    font-size: 0.6875rem;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .cp-tone-dot,
+  .cp-error-dot {
+    flex: none;
+    align-self: center;
+    width: 0.4375rem;
+    height: 0.4375rem;
+    margin-right: 0.125rem;
+    border-radius: 50%;
+    background: var(--swarm-critico);
+  }
+
+  .cp-error-dot {
+    background: var(--danger);
+  }
+
+  .cp-skeleton {
+    display: inline-block;
+    width: 2.25rem;
+    height: 0.75rem;
+    margin-block: 0.125rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--fg) 10%, transparent);
+    animation: rp-pulse 1.4s ease-in-out infinite;
+  }
+
+  .cp-message {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4375rem;
+    padding: 0.25rem 0.5rem;
+    color: var(--danger);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  /* The sections bar sits centered at the top: the strip keeps clear of it by dropping its last
+     numbers as the map narrows, and steps out when a side panel takes the room. */
+  @media (max-width: 65rem) {
+    .cp-stat[data-rank="4"] {
+      display: none;
+    }
+  }
+
+  @media (max-width: 57rem) {
+    .cp-stat[data-rank="3"] {
+      display: none;
+    }
+  }
+
+  @media (max-width: 49rem) {
+    .cp-stat[data-rank="2"] {
+      display: none;
+    }
+  }
+
+  @media (min-width: 60rem) and (max-width: 93rem) {
+    .dashboard[data-panel]:not([data-panel-full]) .cp-stat[data-rank="4"] {
+      display: none;
+    }
+  }
+
+  @media (min-width: 60rem) and (max-width: 85rem) {
+    .dashboard[data-panel]:not([data-panel-full]) .cp-stat[data-rank="3"] {
+      display: none;
+    }
+  }
+
+  @media (min-width: 60rem) and (max-width: 77rem) {
+    .dashboard[data-panel]:not([data-panel-full]) .city-pulse {
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+
+  /* On a phone the legend chip takes that corner. */
+  @media (max-width: 40rem) {
+    .city-pulse {
+      display: none;
+    }
+  }
+
+  @media (prefers-contrast: more) {
+    .city-pulse,
+    .rp-tile,
+    .rp-region,
+    .rp-levels {
+      border-color: var(--line-strong);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rp-region,
+    .rp-msg,
+    .rp-tab-indicator,
+    .rp-spark-dot-track,
+    .rp-bar-part,
+    .rp-level-fill {
+      transition: none;
+    }
+
+    .rp-content[data-view="content"] .rp-now,
+    .rp-content[data-view="content"] .rp-card {
+      animation-name: rp-fade;
+      animation-duration: 180ms;
+      animation-delay: 0ms;
+    }
+
+    .rp-region:active,
+    .rp-msg:active {
+      transform: none;
+    }
+
+    .rp-skeleton,
+    .cp-skeleton {
+      animation: none;
+    }
+  }
+}

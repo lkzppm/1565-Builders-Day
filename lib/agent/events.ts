@@ -26,7 +26,7 @@ export type ProposalDraft = {
 export type Proposal = ProposalDraft & { id: string; revisao: Review };
 
 export type AgentEvent =
-  // First event of a scripted run (AGENT_MOCK, lib/agent/mock.ts): the page labels the turn.
+  // First event of a scripted run (AGENT_MODE=mock, lib/agent/mock.ts): the page labels the turn.
   | { type: "simulated" }
   | { type: "thinking"; delta: string }
   | { type: "text"; delta: string }
@@ -59,6 +59,7 @@ export const TOOL_LABELS: Record<string, string> = {
   pontos_de_lentidao: "Procurando pontos de lentidão",
   situacao_das_linhas: "Comparando as linhas",
   detalhe_da_linha: "Abrindo uma linha",
+  alocacao_de_recursos: "Comparando frota e população",
   mostrar_no_mapa: "Marcando no mapa",
   propor_acao: "Enviando uma decisão ao revisor",
 };

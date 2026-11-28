@@ -16,7 +16,8 @@
       "!.claude",
       "!spec/problem.md",
       "!public/data",
-      "!lib/traffic/regions.json"
+      "!lib/traffic/regions.json",
+      "!lib/alocacao/bairros.json"
     ]
   },
   "formatter": {

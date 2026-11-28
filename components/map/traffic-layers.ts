@@ -17,8 +17,10 @@ import {
   type RegionShape,
 } from "@/lib/traffic/regions";
 import { speedBand, type TrafficCell, type Vehicle, type VehicleMode } from "@/lib/traffic/types";
+import { bandWord } from "@/lib/traffic/vehicle-info";
 import type { MapLayerId } from "./frame";
 import type { MapColors } from "./map-style";
+import { mapTip } from "./map-tip";
 import type { CarNow, MetroFrame, TrainNow } from "./metro-frame";
 import { toDeckMesh } from "./models/mesh-kit";
 import { vehicleMesh } from "./models/vehicle-meshes";
@@ -37,6 +39,8 @@ export type SceneInput = {
   frame: number;
   zoom: number;
   line: string | null;
+  /** From this zoom in vehicles are models instead of dots. Default: MESH_ZOOM. */
+  meshZoom?: number;
   /** The vehicle picked: a ring on the ground under it. */
   selected: string | null;
   layers: ReadonlySet<MapLayerId>;
@@ -258,7 +262,7 @@ function regionsOf(colors: MapColors, version: number, near: boolean) {
  */
 export function trafficLayers(scene: SceneInput): Layer[] {
   const { colors, layers, line, motion, metro } = scene;
-  const near = scene.zoom >= MESH_ZOOM;
+  const near = scene.zoom >= (scene.meshZoom ?? MESH_ZOOM);
   const out: Layer[] = [];
   const bandColor = (vehicle: Vehicle) => colors[speedBand(vehicle.speedKmh)];
 
@@ -524,17 +528,6 @@ export function pickedVehicleId({ layer, object }: PickingInfo): string | null {
   return null;
 }
 
-// deck.gl styles its tooltip inline, so the tokens go in as inline styles too.
-export const TOOLTIP_STYLE = {
-  padding: "0.375rem 0.625rem",
-  borderRadius: "0.5rem",
-  background: "var(--bg-raised)",
-  boxShadow: "var(--shadow-pop)",
-  color: "var(--fg)",
-  fontSize: "0.8125rem",
-  maxWidth: "22rem",
-};
-
 const kmh = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
 
 /** Shown wherever an estimated train is: the event rules forbid passing an estimate as live. */
@@ -545,22 +538,54 @@ const terminal = (line: MetroLine, direction: 0 | 1) => {
   return station.name.split(" / ")[0];
 };
 
+// The colors the map itself draws with, so a card's badge matches what the pointer is on.
+const MODE_TINT = { onibus: "var(--bus-line)", brt: "var(--brt-line)" } as const;
+const metroTint = (line: MetroLine) => `var(--metro-${line.id.slice(1)})`;
+// "Linha 1": the kicker already says it is the metro, and the terminals go on their own row.
+const metroTitle = (line: MetroLine) => `Linha ${line.id.slice(1)}`;
+const bandDot = (speedKmh: number) => `var(--band-${speedKmh < 1 ? "slow" : speedBand(speedKmh)})`;
+
+/** The card for whatever the pointer rests on (map-tip.ts), or null. */
 export function trafficTooltip({ layer, object }: PickingInfo) {
   if (!object || !layer) return null;
-  const say = (text: string) => ({ style: TOOLTIP_STYLE, text });
   switch (layer.id) {
     case "cells": {
       const cell = object as TrafficCell;
-      return say(`${cell.vehicles} veículos · média ${kmh.format(cell.avgSpeedKmh)} km/h`);
+      return mapTip({
+        icon: "lentidao",
+        tint: bandDot(cell.avgSpeedKmh),
+        kicker: "Lentidão",
+        title: `${cell.vehicles} veículos nesta quadra`,
+        facts: [
+          {
+            text: `média ${kmh.format(cell.avgSpeedKmh)} km/h`,
+            dot: bandDot(cell.avgSpeedKmh),
+          },
+        ],
+        note: "GPS de ônibus e BRT, quadras de 400 m",
+      });
     }
     case "bus-lines": {
       const { line } = object as BusLinePath;
-      return say(
-        `${line.mode === "brt" ? "BRT" : "Linha"} ${line.line} · ${line.name} · trajeto planejado`,
-      );
+      return mapTip({
+        icon: "trajeto",
+        tint: MODE_TINT[line.mode],
+        kicker: line.mode === "brt" ? "Linha de BRT" : "Linha de ônibus",
+        title: line.line,
+        subtitle: line.name,
+        note: "trajeto planejado",
+      });
     }
-    case "metro-lines":
-      return say(`${(object as MetroLine).name}`);
+    case "metro-lines": {
+      const line = object as MetroLine;
+      return mapTip({
+        icon: "metro",
+        tint: metroTint(line),
+        kicker: "Metrô",
+        title: metroTitle(line),
+        subtitle: `${terminal(line, 1)} ↔ ${terminal(line, 0)}`,
+      });
+    }
     case "metro-stations":
     case "metro-stations-shared": {
       const station = object as StationPoint;
@@ -569,20 +594,41 @@ export function trafficTooltip({ layer, object }: PickingInfo) {
         numbers.length > 1
           ? `Linhas ${numbers.slice(0, -1).join(", ")} e ${numbers.at(-1)}`
           : `Linha ${numbers[0]}`;
-      return say(`Estação ${station.name} · Metrô ${lines}`);
+      return mapTip({
+        icon: "metro",
+        tint: metroTint(station.lines[0]),
+        kicker: "Estação de metrô",
+        title: station.name,
+        subtitle: lines,
+      });
     }
     case "metro-cars":
     case "metro-trains": {
       const train = layer.id === "metro-cars" ? (object as CarNow).train : (object as TrainNow);
-      return say(
-        `${train.line.name} · sentido ${terminal(train.line, train.direction)} · ${METRO_ESTIMATE}`,
-      );
+      return mapTip({
+        icon: "metro",
+        tint: metroTint(train.line),
+        kicker: "Metrô",
+        title: metroTitle(train.line),
+        subtitle: `sentido ${terminal(train.line, train.direction)}`,
+        note: METRO_ESTIMATE,
+      });
     }
   }
   const vehicle = object as Vehicle;
-  const kind = vehicle.mode === "brt" ? "BRT" : "Ônibus";
-  const line = vehicle.line ? `${kind} ${vehicle.line}` : `${kind} ${vehicle.id}`;
-  return say(
-    `${line}${vehicle.lineName ? ` · ${vehicle.lineName}` : ""} · ${kmh.format(vehicle.speedKmh)} km/h`,
-  );
+  const mode = vehicle.mode === "brt" ? "brt" : "onibus";
+  return mapTip({
+    icon: mode,
+    tint: MODE_TINT[mode],
+    kicker: mode === "brt" ? "BRT" : "Ônibus",
+    title: vehicle.line ?? `Veículo ${vehicle.id}`,
+    subtitle: vehicle.lineName,
+    facts: [
+      {
+        text: `${kmh.format(vehicle.speedKmh)} km/h · ${bandWord(vehicle.speedKmh)}`,
+        dot: bandDot(vehicle.speedKmh),
+      },
+    ],
+    note: vehicle.line ? `Veículo ${vehicle.id} · GPS` : "sem linha informada · GPS",
+  });
 }

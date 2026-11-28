@@ -2,7 +2,9 @@
 
 Escrito em 28/11/2026, 13h20, na branch `feat/mobile-gps`. **Atualizado às 13h40:** entra o "Ir" (origem e destino, com os melhores caminhos, como num aplicativo de transporte), e dos recursos do aparelho a primeira versão usa **só a localização**.
 
-**Estado: proposta. Nada disto está construído.** O que está marcado como _medido_ foi conferido neste repositório ou no feed ao vivo naquele horário; o resto é desenho a validar. Onde este arquivo divergir de `spec/problem.md` ou de `docs/SPEC.md`, valem eles.
+**Estado em 28/11, 14h50.** Construídos: a localização, o "Perto de você", o "Ir" (direto, com uma troca e com metrô), a busca de endereço e, abaixo de 60rem, a folha inferior de três alturas com as barras no topo (`components/cidadao/citizen-sheet.tsx`). Ainda não construídos: a contagem regressiva com a chegada conferida ("Chegou"), o relato de um toque e a ferramenta do analista. Depois, às 15h20, o celular ficou mais leve e mais limpo (modo leve do mapa, "De" e "Para" num cartão só, camadas recolhidas) e o caminho a pé passou a ser oferecido até 3,5 km em linha reta, e não só abaixo de 1 km. Duas diferenças do desenho abaixo: a tela abre no modo rota, com as barras "De" e "Para" (a busca de linha fica atrás de "Fechar rota"), e a folha recolhida tem 8rem, para caberem os minutos em 2rem. O que é real e o que é estimado está no `README.md`; onde este arquivo e o código divergirem, vale o código.
+
+O que está marcado como _medido_ foi conferido neste repositório ou no feed ao vivo naquele horário. Onde este arquivo divergir de `spec/problem.md` ou de `docs/SPEC.md`, valem eles.
 
 ## Resumo
 
@@ -308,7 +310,7 @@ Com isso o analista decide pelo `propor_acao` que já existe (um `comunicado` ou
 Pontos de atenção:
 
 - Isto mexe em `lib/agent/tools.ts`, em `lib/agent/events.ts` (`TOOL_LABELS`) e no prompt. **Combinar antes com quem cuida do agente.**
-- O modo simulado (`AGENT_MOCK=1`, `lib/agent/mock.ts`) precisa de um passo com a ferramenta nova, senão ela nunca aparece nos testes do painel.
+- O modo simulado (`AGENT_MODE=mock`, `lib/agent/mock.ts`) precisa de um passo com a ferramenta nova, senão ela nunca aparece nos testes do painel.
 - Um relato é candidato, nunca fato, como o `Evento` de `engine/types.ts`. "Não passou" corresponde a `buraco` e "Fora do trajeto" a `desvio`; os outros dois não têm tipo no motor.
 - Relatos ao vivo **não entram** em `entregas/eventos.csv`: aquele arquivo é do acervo da organização, em horário simulado.
 
@@ -379,5 +381,5 @@ O prazo é 17h30. Congelar às 16h45 para o README, o `dev → main` e a confer�
 
 - No computador: abrir `/mapa`, escrever a origem ("Central do Brasil"), escrever o destino ("Copacabana") e ler os caminhos.
 - No celular: `pnpm dev --experimental-https`, abrir pelo IP da máquina na mesma rede, aceitar o certificado e tocar em "Usar minha localização".
-- Ao mexer no painel, usar `AGENT_MOCK=1` para não gastar crédito da API.
+- Ao mexer no painel, usar `AGENT_MODE=mock` para não gastar crédito da API.
 - Lugares de teste da tabela, em longitude e latitude aproximadas: Central do Brasil (-43.1915, -22.9035), Copacabana (-43.1868, -22.9680), Madureira (-43.3390, -22.8740) e Terminal Alvorada (-43.3655, -23.0010).

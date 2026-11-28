@@ -44,8 +44,8 @@ export const ENDS_METERS = 400;
 /** Metro stations within this of each end are candidates: people walk further to the metro. */
 export const METRO_ENDS_METERS = 800;
 export const METODO_GRADE = "grade-horaria";
-/** Under this in a straight line, walking is offered too. */
-export const WALK_OPTION_METERS = 1000;
+/** Up to this in a straight line, about an hour on foot, walking is offered too. */
+export const WALK_OPTION_METERS = 3500;
 /** A ride shorter than this is a walk with extra steps. */
 const MIN_RIDE_METERS = 600;
 /** Pairs of paths whose transfer gets its waits computed: the rest cannot make the top three. */
@@ -414,7 +414,10 @@ function candidates(net: Network, place: Place, runs: Set<string>) {
   return out;
 }
 
-/** Up to three ways from `from` to `to`, leaving at `now` (Unix seconds), earliest arrival first. */
+/**
+ * Up to three ways by bus, BRT and metro from `from` to `to`, leaving at `now` (Unix seconds),
+ * and the way on foot when it takes about an hour or less. Earliest arrival first.
+ */
 export function planLight(from: Place, to: Place, now: number, data: PlanData): Plano {
   const started = Date.now();
   const plano: Plano = {
@@ -434,10 +437,12 @@ export function planLight(from: Place, to: Place, now: number, data: PlanData): 
   if (plano.avisos.length) return done();
 
   const straight = Math.hypot(toX(from.lng) - toX(to.lng), toY(from.lat) - toY(to.lat));
-  const options: Opcao[] = straight < WALK_OPTION_METERS ? [walkOption(from, to, now)] : [];
+  // Walking is its own answer beside the rides: it never takes one of their three places.
+  const walk = straight < WALK_OPTION_METERS ? walkOption(from, to, now) : null;
+  const options: Opcao[] = [];
   if (!data.busLines) {
     plano.avisos.push("Os traçados das linhas ainda estão carregando.");
-    plano.opcoes = options;
+    plano.opcoes = walk ? [walk] : [];
     return done();
   }
   const net = network(data.busLines);
@@ -493,8 +498,17 @@ export function planLight(from: Place, to: Place, now: number, data: PlanData): 
   }
   if (!boardingLines.size) plano.avisos.push(AVISO_SEM_CAMINHO);
   const low = (option: Opcao) => (option.confianca === "baixa" ? 1 : 0);
-  plano.opcoes = options
-    .sort((a, b) => low(a) - low(b) || a.chegada_s - b.chegada_s || a.baldeacoes - b.baldeacoes)
-    .slice(0, MAX_OPTIONS);
+  const order = (a: Opcao, b: Opcao) =>
+    low(a) - low(b) || a.chegada_s - b.chegada_s || a.baldeacoes - b.baldeacoes;
+  const rides = options.sort(order).slice(0, MAX_OPTIONS);
+  if (!walk) plano.opcoes = rides;
+  else {
+    // The walk goes in by arrival alone. The rule that sends a ride with no vehicle in sight to
+    // the end is about rides: applied to the walk it would put an hour on foot ahead of a short
+    // ride whose wait is only estimated.
+    const later = rides.findIndex((option) => option.chegada_s > walk.chegada_s);
+    plano.opcoes =
+      later < 0 ? [...rides, walk] : [...rides.slice(0, later), walk, ...rides.slice(later)];
+  }
   return done();
 }
