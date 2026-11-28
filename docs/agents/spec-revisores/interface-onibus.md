@@ -21,6 +21,14 @@ Para Caio e quem mais mexer no Ônibus. Base: `engine/types.ts` e `engine/onibus
 - A resposta acordada precisa ter o mesmo id, instante e linha; senão vale o relatório de regra.
 - O limite de 20 s inclui a espera pelo Ônibus, que pode levar até 10 s. O runtime precisa cortar a chamada.
 
+## Atualização das 13h40 (commit `d39b8a8`, só documentos)
+
+| Mudança de Caio | Efeito no revisor de Linha |
+| --- | --- |
+| Diagnósticos novos: `atrasado`, `mudou_de_linha` | feito: aceitos pela Linha |
+| Cinco ferramentas no Ônibus, duas com dado **simulado** (`ver_ocorrencias_proximas`, `ver_lotacao`) | a Linha não recebe ocorrências nem lotação. **A combinar:** se um diagnóstico se apoiar em dado simulado, o Ônibus precisa marcar isso num campo, para a Linha não confirmar evento real com ele |
+| `mudou_de_linha` pode vir de um ônibus que já informa outra linha | **em aberto:** a Linha recusa relatório de outra linha, e esse diagnóstico se perderia |
+
 ## Para Caio conectar
 
 1. Enviar o código ao GitHub.

@@ -82,9 +82,11 @@ const DIAGNOSTICOS = [
   "normal",
   "terminal",
   "parado_na_rua",
+  "atrasado",
   "desvio",
   "sinal_ruim",
   "tracado_errado",
+  "mudou_de_linha",
   "inconclusivo",
 ];
 const CONFIANCAS = ["baixa", "media", "alta"];

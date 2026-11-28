@@ -1,6 +1,6 @@
 # Progresso: agentes de Linha e Rota (Tiago)
 
-Atualizado em **28/11, 13h44**. Entrega: 17h30.
+Atualizado em **28/11, 13h45**. Entrega: 17h30.
 
 ## Minha função
 
@@ -21,7 +21,7 @@ Testada numa cópia que juntou esta branch com `dev`, `fix/linha-detectores` (`7
 | --- | --- |
 | **Chamada ao modelo** | `engine/agentes/` não está no GitHub. Pronto para plugar: `DEFINICAO` em `engine/linha/agente.ts` ([como](spec-revisores/conexao.md)) |
 | **Ônibus** (código de Pedro) | 2.302 de 2.330 ônibus filhos encaixados (98,8%); 28 recusados por informarem outra linha |
-| **Ônibus com IA (Caio)** | sem código ainda; pergunta e diagnóstico testados com resposta simulada |
+| **Ônibus com IA (Caio)** | ficha nova às 13h40, ainda sem código; diagnósticos novos já aceitos. Dois pontos a combinar ([detalhe](spec-revisores/interface-onibus.md)) |
 | **Regional (Pedro)** | `n_plan`, `cv`, `ciclo_s` chegam; `n_ativa` a combinar |
 | **Tela (Lucas)** | formato compatível; o painel desenha a saída do agente em teste. **Ainda não ligada** |
 

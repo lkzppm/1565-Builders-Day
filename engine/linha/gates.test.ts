@@ -157,6 +157,13 @@ describe("asking the bus agent", () => {
   });
 });
 
+describe("the bus diagnoses of the latest sheet", () => {
+  it.each(["atrasado", "mudou_de_linha"])("passes %s through", (diagnostico) => {
+    const r = { ...bus, metricas: { ...bus.metricas, diagnostico } };
+    expect(leituraDoOnibus(r).diagnostico).toBe(diagnostico);
+  });
+});
+
 describe("verifier", () => {
   const check = async (texto: string, stop = "end_turn", e = evento) =>
     verificar(texto, stop, e, (await read()).emitidas);
