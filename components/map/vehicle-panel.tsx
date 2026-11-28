@@ -74,6 +74,8 @@ export function VehiclePanel({ vehicleId, snapshot, onClose, onShowLine }: Vehic
         <motion.aside
           key="vehicle-panel"
           className="vehicle-panel material"
+          // The map keeps a followed vehicle and a searched place clear of this card.
+          data-map-pad={phone ? "bottom" : "left"}
           aria-labelledby={headingId}
           initial={reduce ? false : away}
           animate={{ opacity: 1, x: 0, y: 0, transition: { duration: 0.22, ease: EASE_OUT } }}

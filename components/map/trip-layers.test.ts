@@ -134,6 +134,8 @@ describe("tripLayers", () => {
   it("colors each ride by its mode", () => {
     expect(rideColor(colors, "brt")).toEqual([2, 2, 2]);
     expect(rideColor(colors, "onibus")).toEqual([1, 1, 1]);
+    // A metro ride takes its own line's color; the proxy returns [9, 9, 9] for "L1".
+    expect(rideColor(colors, "metro", "L1")).toEqual([9, 9, 9]);
   });
 });
 

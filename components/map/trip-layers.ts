@@ -52,7 +52,10 @@ export function walkDots(from: LngLat, to: LngLat, spacingMeters: number): Dot[]
 }
 
 /** The color a ridden stretch is drawn in: the same tokens the map uses for that mode. */
-export function rideColor(colors: MapColors, modo: Perna["modo"]): Rgb {
+export function rideColor(colors: MapColors, modo: Perna["modo"], servico?: string): Rgb {
+  if (modo === "metro" && (servico === "L1" || servico === "L2" || servico === "L4")) {
+    return colors[servico];
+  }
   return modo === "brt" ? colors.brtLine : colors.busLinePicked;
 }
 
@@ -88,7 +91,7 @@ export function tripLayers({
         }
         continue;
       }
-      const color = rideColor(colors, perna.modo);
+      const color = rideColor(colors, perna.modo, perna.servico);
       rides.push({ path, color });
       stops.push({ position: path[0], color }, { position: path[path.length - 1], color });
     }

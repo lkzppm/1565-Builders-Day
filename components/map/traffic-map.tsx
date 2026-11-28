@@ -142,12 +142,70 @@ const DEFAULT_LAYERS = MAP_LAYERS.filter((id) => id !== "regioes");
 const SIDE_REM = 23;
 const NO_PADDING = { top: 0, bottom: 0, left: 0, right: 0 };
 
+type Padding = typeof NO_PADDING;
+
+const remPx = () => Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+
 /** Room for the vehicle panel: at the left on a wide screen, the bottom half on a phone. */
-function sidePadding(instance: MapLibreMap) {
+function sidePadding(instance: MapLibreMap): Padding {
   const host = instance.getContainer();
   if (host.clientWidth < 640) return { ...NO_PADDING, bottom: host.clientHeight / 2 };
-  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  return { ...NO_PADDING, left: SIDE_REM * rem };
+  return { ...NO_PADDING, left: SIDE_REM * remPx() };
+}
+
+/** Today's room for a searched place: the section switch, the layer rail and the search bar. */
+function focusPadding(instance: MapLibreMap): Padding {
+  const rem = remPx();
+  const host = instance.getContainer();
+  const phone = host.clientWidth < 640;
+  const room = phone ? FOCUS_PADDING.phone : FOCUS_PADDING.wide;
+  return {
+    top: room.top * rem,
+    bottom: phone ? host.clientHeight / 2 : room.bottom * rem,
+    left: room.left * rem,
+    right: room.right * rem,
+  };
+}
+
+// A camera fit that leaves less than this share of the map free is worse than the fixed room.
+const MIN_FREE = 0.4;
+
+/**
+ * The room the screen's panels take, measured when the camera moves: from the top of the highest
+ * element marked data-map-pad="bottom" down, and up to the right edge of the widest one marked
+ * "left". Top and right keep `base`, and so does a side with nothing marked; `atLeastBase` keeps
+ * base as a floor (the vehicle card may still be fading in when the camera leaves). Hidden, empty or transparent elements do not count. Null
+ * when nothing marked is showing, or when what is left free would be too small to read.
+ */
+function measuredPadding(
+  instance: MapLibreMap,
+  base: Padding,
+  atLeastBase = false,
+): Padding | null {
+  const host = instance.getContainer();
+  const root = host.closest(".traffic-map") ?? host;
+  const box = host.getBoundingClientRect();
+  const gap = remPx();
+  let bottom = 0;
+  let left = 0;
+  for (const element of root.querySelectorAll<HTMLElement>("[data-map-pad]")) {
+    const rect = element.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) continue;
+    if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    if (element.dataset.mapPad === "bottom") bottom = Math.max(bottom, box.bottom - rect.top + gap);
+    else if (element.dataset.mapPad === "left") left = Math.max(left, rect.right - box.left + gap);
+  }
+  if (!bottom && !left) return null;
+  const next = {
+    top: base.top,
+    right: base.right,
+    bottom: atLeastBase ? Math.max(bottom, base.bottom) : bottom || base.bottom,
+    left: atLeastBase ? Math.max(left, base.left) : left || base.left,
+  };
+  const freeWidth = box.width - next.left - next.right;
+  const freeHeight = box.height - next.top - next.bottom;
+  if (freeWidth < box.width * MIN_FREE || freeHeight < box.height * MIN_FREE) return null;
+  return next;
 }
 
 // A bus glides from where it is drawn to its newest fix over one polling period
@@ -189,6 +247,8 @@ type Scene = {
   origin: Place | null;
   destination: Place | null;
   trip: Opcao | null;
+  /** The metro lines the trip rides: only their trains run while it is drawn. */
+  tripMetro: ReadonlySet<string>;
   picking: boolean;
 };
 
@@ -267,6 +327,7 @@ export function TrafficMap({
     origin: null,
     destination: null,
     trip: null,
+    tripMetro: new Set(),
     picking: false,
   }));
   const offerAgents = swarm !== undefined;
@@ -439,7 +500,11 @@ export function TrafficMap({
       const carWidth = Math.min(4, Math.max(1, (CAR_MIN_WIDTH_PX * mpp) / (3.1 * carScale)));
       if (scene.layers.has("metro")) {
         // Metro lines are "L1", "L2", "L4": a bus line picked hides every train.
-        scene.metro.update(scene.reduced ? scene.metroClock : Date.now(), carScale, scene.line);
+        scene.metro.update(
+          scene.reduced ? scene.metroClock : Date.now(),
+          carScale,
+          scene.trip ? scene.tripMetro : scene.line,
+        );
       }
       if (scene.selected) {
         const at = findPicked(scene.selected);
@@ -453,7 +518,8 @@ export function TrafficMap({
               zoom: Math.max(zoom, 15.5),
               pitch: 60,
               duration: 1200,
-              padding: sidePadding(instance),
+              padding:
+                measuredPadding(instance, sidePadding(instance), true) ?? sidePadding(instance),
             },
             { followToken: scene.flyToken },
           );
@@ -570,6 +636,11 @@ export function TrafficMap({
     const only = trip ? new Set(trip.linhas) : line === null ? null : new Set([line]);
     scene.line = trip ? null : line;
     scene.trip = trip;
+    scene.tripMetro = new Set(
+      trip?.pernas.flatMap((perna) =>
+        perna.modo === "metro" && perna.servico ? [perna.servico] : [],
+      ),
+    );
     scene.metroClock = Date.now();
     if (snapshot) {
       // Estimated trains are drawn from the timetable by the map itself (MetroFrame), and never
@@ -627,12 +698,17 @@ export function TrafficMap({
     const pins: { at: [number, number]; label: string; quiet: boolean }[] = [];
     const rides = (trip?.pernas ?? []).flatMap((perna) =>
       perna.tipo === "onibus" && perna.tracado && perna.tracado.length >= 2
-        ? [{ line: perna.servico ?? "", path: perna.tracado }]
+        ? [{ line: perna.servico ?? "", metro: perna.modo === "metro", path: perna.tracado }]
         : [],
     );
     rides.forEach((ride, index) => {
-      // With a transfer each pin names its line: two "Embarque" would not say which bus.
-      const line = rides.length > 1 && ride.line ? ` · ${ride.line}` : "";
+      // With a transfer each pin names its line: two "Embarque" would not say which bus. A metro
+      // line is always named: "Linha 1" is how its stations sign it.
+      const line = ride.metro
+        ? ` · Linha ${ride.line.replace(/^L/, "")}`
+        : rides.length > 1 && ride.line
+          ? ` · ${ride.line}`
+          : "";
       pins.push({ at: ride.path[0], label: `${index ? "Troca" : "Embarque"}${line}`, quiet: true });
       const next = rides[index + 1];
       const end = ride.path[ride.path.length - 1];
@@ -707,31 +783,27 @@ export function TrafficMap({
     if (!instance || !focus || focused.current === focus) return;
     focused.current = focus;
     setSection(null);
+    const measured = measuredPadding(instance, focusPadding(instance));
     if (focus.kind === "point") {
       instance.flyTo({
         center: [focus.lng, focus.lat],
         zoom: focus.zoom ?? 15,
         pitch: 55,
         duration: FOCUS_MS,
+        // Off-center into the free area, without setting a padding that would outlive this move.
+        offset: measured
+          ? [(measured.left - measured.right) / 2, (measured.top - measured.bottom) / 2]
+          : [0, 0],
       });
       return;
     }
-    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    const host = instance.getContainer();
-    const phone = host.clientWidth < 640;
-    const room = phone ? FOCUS_PADDING.phone : FOCUS_PADDING.wide;
     instance.fitBounds(
       [
         [focus.west, focus.south],
         [focus.east, focus.north],
       ],
       {
-        padding: {
-          top: room.top * rem,
-          bottom: phone ? host.clientHeight / 2 : room.bottom * rem,
-          left: room.left * rem,
-          right: room.right * rem,
-        },
+        padding: measured ?? focusPadding(instance),
         maxZoom: 15,
         pitch: 45,
         duration: FOCUS_MS,
