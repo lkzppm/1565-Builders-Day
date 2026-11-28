@@ -7,10 +7,8 @@ import type { DadosLinha } from "./detect.ts";
 
 /** Mesmo veículo não gera dois "atraso" dentro desta janela (parado + tempo de trecho são o mesmo fato). */
 export const ATRASO_REPETE_S = 1200;
-/** Outro veículo do mesmo traçado desviando a até esta distância do mesmo ponto, na última hora, reforça o desvio. */
-export const DESVIO_REFORCO = 0.15;
-/** A partir do terceiro veículo desviando no mesmo ponto do mesmo traçado, não repete o alerta. */
-export const DESVIO_MAX_POR_PONTO = 2;
+/** Desvio é um alerta por linha e trecho: mesmo ponto, ou saída do mesmo traçado a até esta distância de outra já alertada. */
+export const DESVIO_MESMO_TRECHO_M = 500;
 /** Outro veículo do mesmo traçado com atraso em trecho próximo (até N pontos) nos últimos 30 min reforça o atraso. */
 export const ATRASO_REFORCO = 0.15;
 export const ATRASO_REFORCO_PONTOS = 16;
@@ -70,11 +68,13 @@ export function criarReplay(linhas: Iterable<DadosLinha>, ctx: Ctx, inicio?: num
               atrasos.get(e.shape)!.push({ v: e.id_veiculo, idx, det: e.det, id: e.id_evento });
             }
             if (e.tipo === "desvio") {
-              const ant = (desvios.get(e.shape) ?? []).filter((d) => d.id_veiculo !== e.id_veiculo && d.stop_id === e.stop_id && e.det - d.det <= 3600);
-              if (ant.length >= DESVIO_MAX_POR_PONTO) continue;
-              if (ant.length) ev = { ...e, confianca: Math.min(0.9, Math.round((e.confianca + DESVIO_REFORCO) * 100) / 100), descricao: e.descricao + " Outro veículo da linha (" + ant[0].id_veiculo + ") saiu do traçado no mesmo ponto: possível mudança de itinerário.", evidencia: e.evidencia + "; desvio anterior no mesmo ponto: " + ant.map((d) => d.id_evento + " (" + d.id_veiculo + ", " + d.detectado_em + ")").join(", ") };
-              if (!desvios.has(e.shape)) desvios.set(e.shape, []);
-              desvios.get(e.shape)!.push(ev);
+              // vários veículos saindo no mesmo trecho são um fato só, e a repetição não aumenta a confiança (costuma ser
+              // itinerário de fato); outro veículo só gera novo alerta se a evidência dele for mais forte que a já emitida
+              const onde = l.fonte + "|" + e.servico;
+              const ant = (desvios.get(onde) ?? []).filter((d) => d.stop_id === e.stop_id || (d.shape === e.shape && Math.abs((d.ref_m ?? Number.NaN) - (e.ref_m ?? Number.NaN)) <= DESVIO_MESMO_TRECHO_M));
+              if (ant.some((d) => d.confianca >= e.confianca)) continue;
+              if (!desvios.has(onde)) desvios.set(onde, []);
+              desvios.get(onde)?.push(e);
             }
             novos.push(ev);
           }

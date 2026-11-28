@@ -3,7 +3,7 @@
 import type { Run, Shape } from "../core.ts";
 import { pointAt, toX, toY } from "../core.ts";
 import type { Gtfs } from "../core.ts";
-import { headwayPlanejado, inicioFaixaPlano, hl, hz, knowTick, mediana, minPt, mkEvento, nomePonto, partidaIdx, refIdx, TERMINAL_M } from "./base.ts";
+import { DESVIO_FAIXA_M, headwayPlanejado, inicioFaixaPlano, hl, hz, knowTick, mediana, minPt, mkEvento, nomePonto, partidaIdx, pertoDoTracado, refIdx, TERMINAL_M, tracadosDoServico } from "./base.ts";
 import type { Ctx, EventoLinha, Passagem } from "./base.ts";
 
 // ---- Nomes/versões dos detectores (coluna modelo_detector) ----
@@ -59,6 +59,10 @@ export const DESVIO_MIN_DESLOC_M = 150;
 export const DESVIO_MIN_ANTES = 5;
 export const DESVIO_LONGE_M = 2000;
 export const DESVIO_EXTREMO_M = 500;
+/** Posição a até isto de outro traçado do mesmo serviço segue um itinerário oficial da linha: não é desvio. */
+export const DESVIO_OUTRO_TRACADO_M = 60;
+/** Desconto quando a saída do traçado naquele trecho se repete nos sábados de histórico (itinerário de fato, não incidente). */
+export const DESVIO_HABITUAL = 0.35;
 /** Frota ativa: veículo com registro nos últimos FROTA_JANELA_S. */
 export const FROTA_JANELA_S = 600;
 /** Veículo que troca de shape_id pelo menos tantas vezes na janela não tem traçado estável (o feed alterna ida e volta). */
@@ -352,6 +356,8 @@ export function detectarLinha(linha: DadosLinha, T: number, ctx: Ctx, frota: Fro
 export function detectarDesvio(run: Run, shp: Shape, ctx: Ctx, fonte: string): EventoLinha[] {
   const out: EventoLinha[] = [];
   const pts = run.pts;
+  const outros = [...new Set([...tracadosDoServico(ctx.gtfs, run.servico), ...tracadosDoServico(ctx.gtfs, shp.servico)])].filter((s) => s.id !== shp.id);
+  const hab = ctx.hist[shp.id]?.desvioHab;
   let noTracado = 0, ini = -1, emitido = false, kMax = 0, offMax = 0, ultDist = -1;
   for (let i = 0; i < pts.length; i++) {
     const p = pts[i];
@@ -361,6 +367,8 @@ export function detectarDesvio(run: Run, shp: Shape, ctx: Ctx, fonte: string): E
       ini = -1; emitido = false; kMax = 0; offMax = 0;
       continue;
     }
+    // longe do traçado informado mas em cima de outro traçado da própria linha (variante, ou shape_id trocado no feed)
+    if (outros.some((s) => pertoDoTracado(toX(p.lon), toY(p.lat), s, DESVIO_OUTRO_TRACADO_M))) { ini = -1; emitido = false; kMax = 0; offMax = 0; continue; }
     if (ini < 0) ini = i;
     kMax = Math.max(kMax, knowTick(p.t, p.m));
     offMax = Math.max(offMax, p.off);
@@ -374,12 +382,17 @@ export function detectarDesvio(run: Run, shp: Shape, ctx: Ctx, fonte: string): E
     const st = shp.stops[prox];
     const dN = shp.stops[shp.stops.length - 1].dist;
     const pertoDoFim = dN - ultDist < DESVIO_EXTREMO_M || ultDist - shp.stops[0].dist < DESVIO_EXTREMO_M;
-    // 0,45 de base; +0,15 se passou de 300 m; +0,10 com 8+ registros; -0,15 se muito longe; -0,20 se saiu junto de um extremo do traçado
-    const conf = 0.45 + (offMax > 300 ? 0.15 : 0) + (n >= 8 ? 0.1 : 0) - (offMax > DESVIO_LONGE_M ? 0.15 : 0) - (pertoDoFim ? 0.2 : 0);
-    out.push(mkEvento(fonte, "desvio|" + run.v + "|" + run.shape + "|" + Math.round(pts[ini].t), kMax, p.t, "desvio", run.servico, run.shape, run.v, st.id,
-      "Linha " + run.servico + ", " + sentidoDe(shp) + ": " + run.v + " a mais de " + DESVIO_OFF_M + " m do traçado há " + minPt(dur, 0) + " min (até " + Math.round(offMax) + " m), em movimento. Saiu do itinerário perto do ponto " + nomePonto(ctx.gtfs, st.id) + "." + (offMax > DESVIO_LONGE_M ? " Afastamento grande: pode ser recolhimento à garagem." : "") + (pertoDoFim ? " Saída junto ao extremo do traçado: pode ser manobra de terminal ou recolhimento." : ""),
-      n + " registros seguidos de " + run.v + " entre " + hz(pts[ini].t) + " e " + hz(p.t) + " com afastamento de " + Math.round(Math.min(...pts.slice(ini, i + 1).map((q) => q.off))) + " a " + Math.round(offMax) + " m do traçado " + run.shape + "; deslocou " + Math.round(desloc) + " m no período; último registro no traçado a " + Math.round(ultDist) + " m do início; última posição " + p.lat + "," + p.lon,
-      conf, MODELO_DESVIO));
+    const faixa = Math.floor(ultDist / DESVIO_FAIXA_M);
+    const habitual = !!hab && (hab.includes(faixa) || hab.includes(faixa - 1) || hab.includes(faixa + 1));
+    // 0,45 de base; +0,15 se passou de 300 m; +0,10 com 8+ registros; -0,15 se muito longe; -0,20 se saiu junto de um extremo do traçado;
+    // -0,35 se a saída neste trecho se repete no histórico
+    const conf = 0.45 + (offMax > 300 ? 0.15 : 0) + (n >= 8 ? 0.1 : 0) - (offMax > DESVIO_LONGE_M ? 0.15 : 0) - (pertoDoFim ? 0.2 : 0) - (habitual ? DESVIO_HABITUAL : 0);
+    const ev = mkEvento(fonte, "desvio|" + run.v + "|" + run.shape + "|" + Math.round(pts[ini].t), kMax, p.t, "desvio", run.servico, run.shape, run.v, st.id,
+      "Linha " + run.servico + ", " + sentidoDe(shp) + ": " + run.v + " a mais de " + DESVIO_OFF_M + " m do traçado há " + minPt(dur, 0) + " min (até " + Math.round(offMax) + " m), em movimento. Saiu do itinerário perto do ponto " + nomePonto(ctx.gtfs, st.id) + "." + (offMax > DESVIO_LONGE_M ? " Afastamento grande: pode ser recolhimento à garagem." : "") + (pertoDoFim ? " Saída junto ao extremo do traçado: pode ser manobra de terminal ou recolhimento." : "") + (habitual ? " Veículos saem do traçado neste mesmo trecho em pelo menos 2 dos 3 sábados de histórico: provável itinerário de fato, não incidente." : ""),
+      n + " registros seguidos de " + run.v + " entre " + hz(pts[ini].t) + " e " + hz(p.t) + " com afastamento de " + Math.round(Math.min(...pts.slice(ini, i + 1).map((q) => q.off))) + " a " + Math.round(offMax) + " m do traçado " + run.shape + "; deslocou " + Math.round(desloc) + " m no período; último registro no traçado a " + Math.round(ultDist) + " m do início; última posição " + p.lat + "," + p.lon + "; nenhum desses registros a até " + DESVIO_OUTRO_TRACADO_M + " m de outro traçado da linha",
+      conf, MODELO_DESVIO);
+    ev.ref_m = ultDist;
+    out.push(ev);
   }
   return out;
 }

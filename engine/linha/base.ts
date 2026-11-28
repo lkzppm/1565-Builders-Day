@@ -1,7 +1,7 @@
 // Base do agente Linha: tipos, utilitários de tempo, plano (frequencies) e passagens com instante de disponibilidade.
 // Puro (só loadHist faz I/O). Usa engine/core.ts e engine/types.ts sem alterá-los.
 import { existsSync, readFileSync } from "node:fs";
-import { iso } from "../core.ts";
+import { iso, project } from "../core.ts";
 import type { Gtfs, Run, Shape } from "../core.ts";
 import type { Evento, TipoEvento } from "../types.ts";
 
@@ -55,6 +55,7 @@ export interface HistShape {
   /** seg[i] = mediana (s) do tempo entre o ponto i-1 e o ponto i */ seg: (number | null)[];
   segN: number[];
   /** tempo típico do traçado inteiro (s) */ tempoSentido: number | null;
+  /** faixas de DESVIO_FAIXA_M ao longo do traçado em que veículos saem do itinerário em 2 ou mais sábados do histórico */ desvioHab?: number[];
 }
 export type Hist = Record<string, HistShape>;
 export function loadHist(path: string): Hist {
@@ -77,6 +78,29 @@ export function partidaIdx(shp: Shape): number {
   return 0;
 }
 export const nomePonto = (gtfs: Gtfs, id: string) => gtfs.stops.get(id)?.name ?? id;
+
+/** Tamanho da faixa (m ao longo do traçado) do perfil de desvio habitual. */
+export const DESVIO_FAIXA_M = 250;
+
+const porServico = new WeakMap<Gtfs, Map<string, Shape[]>>();
+/** Todos os traçados do GTFS de um serviço (ida, volta e variantes). */
+export function tracadosDoServico(gtfs: Gtfs, servico: string): Shape[] {
+  let m = porServico.get(gtfs);
+  if (!m) { m = new Map(); for (const s of gtfs.shapes.values()) { let a = m.get(s.servico); if (!a) m.set(s.servico, (a = [])); a.push(s); } porServico.set(gtfs, m); }
+  return m.get(servico) ?? [];
+}
+const caixas = new WeakMap<Shape, [number, number, number, number]>();
+/** A posição (x, y) está a até raio metros do traçado? A caixa envolvente evita projetar em traçado distante. */
+export function pertoDoTracado(x: number, y: number, s: Shape, raio: number): boolean {
+  let c = caixas.get(s);
+  if (!c) {
+    c = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < s.x.length; i++) { if (s.x[i] < c[0]) c[0] = s.x[i]; if (s.y[i] < c[1]) c[1] = s.y[i]; if (s.x[i] > c[2]) c[2] = s.x[i]; if (s.y[i] > c[3]) c[3] = s.y[i]; }
+    caixas.set(s, c);
+  }
+  if (x < c[0] - raio || y < c[1] - raio || x > c[2] + raio || y > c[3] + raio) return false;
+  return project(x, y, s)[1] <= raio;
+}
 
 export interface Passagem {
   v: string; shape: string;
@@ -119,6 +143,7 @@ export interface EventoLinha extends Evento {
   /** tick da detecção (s) */ det: number;
   /** instante em que a regra passou a ser verdadeira no mundo (s); det - fato = latência do alerta */ fato: number;
   fonte: string;
+  /** distância ao longo do traçado (m) a que o evento se refere, quando o detector a conhece */ ref_m?: number;
 }
 
 function fnv(s: string): string {

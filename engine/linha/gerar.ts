@@ -12,7 +12,7 @@ const arg = (n: string, d: string) => { const i = process.argv.indexOf("--" + n)
 /**
  * Corte de confiança para entrar no CSV, por tipo (os demais candidatos ficam em data/cache/linha/eventos-todos.json).
  * viagem_nao_saiu tem teto 0,6 por construção (ausência não é prova), por isso o corte dela é menor.
- * desvio pede 0,65: afastamento > 300 m com 8+ registros, ou um segundo veículo desviando no mesmo ponto.
+ * desvio pede 0,65: afastamento > 300 m com 8+ registros, longe dos extremos e fora de trecho com desvio habitual no histórico.
  */
 const MIN_CONF: Record<string, number> = { buraco: 0.6, comboio: 0.6, atraso: 0.6, desvio: 0.65, viagem_nao_saiu: 0.5 };
 if (arg("min-conf", "")) for (const k of Object.keys(MIN_CONF)) MIN_CONF[k] = Number(arg("min-conf", ""));

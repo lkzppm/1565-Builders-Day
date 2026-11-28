@@ -1,8 +1,9 @@
 // Testes das funções puras do nível Linha, com dados pequenos embutidos (não dependem de data/).
 import { expect, test } from "vitest";
-import { makeShape } from "../core.ts";
-import type { Gtfs } from "../core.ts";
-import { cruzamentosNoPonto } from "./detect.ts";
+import { makeShape, toLat, toLon } from "../core.ts";
+import type { Gtfs, Run } from "../core.ts";
+import type { HistShape } from "./base.ts";
+import { cruzamentosNoPonto, DESVIO_HABITUAL, detectarDesvio } from "./detect.ts";
 import type { DadosLinha, VeicLinha } from "./detect.ts";
 
 // traçado reto de 2 km no eixo x, um ponto a cada 500 m; o ponto de índice 2 fica em x = 1000
@@ -41,4 +42,32 @@ test("janela (t0, t1) e o veículo da última passagem: só vale cruzamento de o
   expect(cruzamentosNoPonto(l, gtfs, ida, 2, -1, 40, 120)).toEqual([]);
   expect(cruzamentosNoPonto(l, gtfs, ida, 2, -1, 1000, 120, { v: "A", desde: 300 })).toEqual([]);
   expect(cruzamentosNoPonto(l, gtfs, ida, 2, -1, 1000, 120, { v: "Z", desde: 300 })).toHaveLength(1);
+});
+
+// ---- desvio: 6 registros no traçado (x de 100 a 600), depois 6 registros 400 m ao norte, andando
+const variante = makeShape("variante", ["100", "r100", "0", "Centro"], [0, 400, 2000, 400], [[1, "v0", 0], [2, "v1", 2000]], []);
+const corrida: Run = {
+  v: "A", shape: "ida", servico: "100", sentido: "0", modo: "onibus",
+  pts: Array.from({ length: 12 }, (_, i) => ({ t: 30 * i, m: 60 * Math.floor(i / 2), dist: i < 6 ? 100 * (i + 1) : 600, off: i < 6 ? 0 : 400, lat: toLat(i < 6 ? 0 : 400), lon: toLon(100 * (i + 1)), vel: 30 })),
+};
+const perfil = (desvioHab?: number[]): HistShape => ({ refIdx: 2, nPass: 0, hwMed: null, seg: [], segN: [], tempoSentido: null, desvioHab });
+
+test("desvio: afastamento do traçado em movimento vira um candidato com o trecho de saída", () => {
+  const ev = detectarDesvio(corrida, ida, { gtfs, hist: {} }, "teste");
+  expect(ev).toHaveLength(1);
+  expect(ev[0].ref_m).toBe(600);
+  expect(ev[0].confianca).toBeCloseTo(0.6, 5);
+});
+
+test("desvio: posição em cima de outro traçado do mesmo serviço não é desvio", () => {
+  const comVariante: Gtfs = { stops: new Map(), shapes: new Map([[ida.id, ida], [variante.id, variante]]) };
+  expect(detectarDesvio(corrida, ida, { gtfs: comVariante, hist: {} }, "teste")).toEqual([]);
+});
+
+test("desvio: saída em trecho que se repete no histórico perde confiança em vez de ganhar", () => {
+  const habitual = detectarDesvio(corrida, ida, { gtfs, hist: { ida: perfil([2]) } }, "teste");
+  expect(habitual[0].confianca).toBeCloseTo(0.6 - DESVIO_HABITUAL, 5);
+  expect(habitual[0].descricao).toContain("histórico");
+  const emOutroTrecho = detectarDesvio(corrida, ida, { gtfs, hist: { ida: perfil([7]) } }, "teste");
+  expect(emOutroTrecho[0].confianca).toBeCloseTo(0.6, 5);
 });
