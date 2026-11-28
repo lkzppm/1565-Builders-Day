@@ -30,6 +30,9 @@ Nada disso foi para o GitHub: `data/` está no `.gitignore` e nada foi commitado
 12. **Conexão com a Linha (14h):** adotadas as perguntas em lista fechada e o campo `diagnostico_confianca` de Tiago; novo campo `diagnostico_base` (`real` ou `inclui_simulado`); pedir a pergunta `esta_atrasado`.
 13. **Troca de linha** sai dos diagnósticos da IA e vira anomalia da regra (`troca_de_servico`): está no dado, não precisa de interpretação.
 
+14. **Aba do agente Ônibus:** só a Prefeitura, com replay real. Na Civil só o metrô tem agente.
+15. **Prompt e casos do placar** do agente Ônibus escritos em `onibus.md` (rascunho do prompt; 25 casos sorteados).
+
 Questões em aberto do agente Ônibus: tabela no fim de `onibus.md`.
 
 ## 3. Pendências por dono
