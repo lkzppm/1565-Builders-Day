@@ -1,12 +1,15 @@
 // Replay incremental: roda os detectores em ticks de 1 min e devolve só os eventos novos.
 // Uso no app: const rp = criarReplay(linhas, ctx); rp.ate(T) a cada avanço do relógio simulado.
-import { TICK_S } from "./base.ts";
+import { hz, TICK_S } from "./base.ts";
 import type { Ctx, EventoLinha } from "./base.ts";
 import { detectarLinha, frotaEm } from "./detect.ts";
 import type { DadosLinha } from "./detect.ts";
 
-/** Mesmo veículo não gera dois "atraso" dentro desta janela (parado + tempo de trecho são o mesmo fato). */
-export const ATRASO_REPETE_S = 1200;
+/**
+ * Mesmo veículo não gera dois eventos do mesmo tipo dentro desta janela: parado + tempo de trecho são o mesmo atraso,
+ * e o mesmo carro desviando ou em comboio de novo minutos depois é o mesmo fato visto outra vez.
+ */
+export const VEICULO_REPETE_S = 3600;
 /** Desvio é um alerta por linha e trecho: mesmo ponto, ou saída do mesmo traçado a até esta distância de outra já alertada. */
 export const DESVIO_MESMO_TRECHO_M = 500;
 /** Outro veículo do mesmo traçado com atraso em trecho próximo (até N pontos) nos últimos 30 min reforça o atraso. */
@@ -24,7 +27,7 @@ export function criarReplay(linhas: Iterable<DadosLinha>, ctx: Ctx, inicio?: num
   let t0 = inicio ?? Infinity;
   if (inicio === undefined) for (const l of ls) if (l.tMin < t0) t0 = l.tMin;
   const vistos = new Set<string>();
-  const ultAtraso = new Map<string, number>();
+  const ultDoVeiculo = new Map<string, { det: number; conf: number }>();
   const desvios = new Map<string, EventoLinha[]>();
   const atrasos = new Map<string, { v: string; idx: number; det: number; id: string }[]>();
   const ausencias = new Map<string, number>();
@@ -46,10 +49,12 @@ export function criarReplay(linhas: Iterable<DadosLinha>, ctx: Ctx, inicio?: num
           for (const e of cand) {
             if (vistos.has(e.chave)) continue;
             vistos.add(e.chave);
-            if (e.tipo === "atraso") {
-              const u = ultAtraso.get(e.id_veiculo);
-              if (u !== undefined && e.det - u < ATRASO_REPETE_S) continue;
-              ultAtraso.set(e.id_veiculo, e.det);
+            if (e.id_veiculo) {
+              // repetição só passa se a evidência for mais forte que a já emitida para o veículo
+              const quem = l.fonte + "|" + e.tipo + "|" + e.id_veiculo;
+              const u = ultDoVeiculo.get(quem);
+              if (u && e.det - u.det < VEICULO_REPETE_S && u.conf >= e.confianca) continue;
+              ultDoVeiculo.set(quem, { det: e.det, conf: Math.max(e.confianca, u && e.det - u.det < VEICULO_REPETE_S ? u.conf : 0) });
             }
             if (e.tipo === "buraco" || e.tipo === "viagem_nao_saiu") {
               // o mesmo vazio não vira dois alertas: se já houve alerta neste ponto depois do início deste intervalo, é o mesmo
@@ -63,7 +68,7 @@ export function criarReplay(linhas: Iterable<DadosLinha>, ctx: Ctx, inicio?: num
             if (e.chave.startsWith("atraso|")) {
               const idx = Number(e.chave.split("|")[3]);
               const ant = (atrasos.get(e.shape) ?? []).filter((a) => a.v !== e.id_veiculo && Math.abs(a.idx - idx) <= ATRASO_REFORCO_PONTOS && e.det - a.det <= 1800);
-              if (ant.length) ev = { ...e, confianca: Math.min(0.9, Math.round((e.confianca + ATRASO_REFORCO) * 100) / 100), descricao: e.descricao + " Outro veículo da linha (" + ant[0].v + ") também atrasou neste trecho: provável retenção no corredor.", evidencia: e.evidencia + "; atraso anterior no mesmo trecho: " + ant.map((a) => a.id + " (" + a.v + ")").join(", ") };
+              if (ant.length) ev = { ...e, confianca: Math.min(0.9, Math.round((e.confianca + ATRASO_REFORCO) * 100) / 100), descricao: e.descricao + " Outro veículo da linha (" + ant[0].v + ") também atrasou neste trecho: provável retenção no corredor.", evidencia: e.evidencia + "; atraso anterior no mesmo trecho: " + ant.map((a) => a.v + " (detectado às " + hz(a.det) + ")").join(", ") };
               if (!atrasos.has(e.shape)) atrasos.set(e.shape, []);
               atrasos.get(e.shape)!.push({ v: e.id_veiculo, idx, det: e.det, id: e.id_evento });
             }

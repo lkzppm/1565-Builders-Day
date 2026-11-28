@@ -5,7 +5,7 @@ import { csvCell, loadGtfs } from "../core.ts";
 import { loadHist, mediana } from "./base.ts";
 import type { EventoLinha } from "./base.ts";
 import { carregarLinhas } from "./dados.ts";
-import { criarReplay } from "./replay.ts";
+import { criarReplay, VEICULO_REPETE_S } from "./replay.ts";
 
 const ROOT = new URL("../../", import.meta.url).pathname;
 const arg = (n: string, d: string) => { const i = process.argv.indexOf("--" + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -27,18 +27,28 @@ async function main() {
     // A 371 do sábado A também aparece no GPS do caso principal; fica só com a fonte do caso adicional para não duplicar evento.
     const filtro = fonte === "principal-a" && fontes.includes("adicional") ? (s: string) => s !== "371" : undefined;
     const linhas = await carregarLinhas(ROOT + "data/cache/tracks-" + fonte + ".jsonl", ctx, fonte, filtro);
-    let tMax = 0;
-    for (const l of linhas.values()) if (l.tMax > tMax) tMax = l.tMax;
+    let mMax = 0;
+    for (const l of linhas.values()) if ((l.mMax ?? 0) > mMax) mMax = l.mMax ?? 0;
     const rp = criarReplay(linhas.values(), ctx);
-    // último tick: o primeiro minuto cheio depois do último registro (nos casos, 14:10Z = feita_em)
-    rp.ate(Math.ceil(tMax / 60) * 60);
+    // último tick: o minuto seguinte ao último minuto_utc recebido (nos casos, 14:10Z = feita_em). Um registro com relógio
+    // adiantado não estica o replay: em 14:11Z o arquivo já não cobre o minuto anterior e "ninguém passou" seria chute.
+    rp.ate(mMax + 60);
     for (const e of rp.eventos) todos.push(e);
     console.error(fonte + ": " + linhas.size + " linhas, " + rp.eventos.length + " candidatos, " + ((Date.now() - t0) / 1000).toFixed(1) + " s");
   }
   todos.sort((a, b) => a.det - b.det || (a.id_evento < b.id_evento ? -1 : 1));
   const ids = new Set(todos.map((e) => e.id_evento));
   if (ids.size !== todos.length) throw new Error("id_evento repetido");
-  const sel = todos.filter((e) => e.confianca >= MIN_CONF[e.tipo]);
+  // no CSV, um evento por veículo e tipo dentro da janela: o primeiro que passa do corte (os seguintes são o mesmo fato)
+  const jaSaiu = new Map<string, number>();
+  const sel = todos.filter((e) => {
+    if (e.confianca < MIN_CONF[e.tipo]) return false;
+    if (!e.id_veiculo) return true;
+    const quem = e.fonte + "|" + e.tipo + "|" + e.id_veiculo, u = jaSaiu.get(quem);
+    if (u !== undefined && e.det - u < VEICULO_REPETE_S) return false;
+    jaSaiu.set(quem, e.det);
+    return true;
+  });
   const saida = ROOT + arg("saida", "entregas/eventos.csv");
   mkdirSync(saida.slice(0, saida.lastIndexOf("/")), { recursive: true });
   writeFileSync(saida, COLS.join(",") + "\n" + sel.map((e) => COLS.map((c) => csvCell(c === "confianca" ? e.confianca.toFixed(2) : e[c])).join(",")).join("\n") + "\n");
