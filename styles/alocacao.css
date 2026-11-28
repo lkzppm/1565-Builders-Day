@@ -1,0 +1,226 @@
+/* Alocação de recursos (components/painel/alocacao-panel.tsx): population against fleet, a fold
+   in the city column like the swarm's. */
+@layer components {
+  .alocacao-panel {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 0.75rem;
+    font-size: 0.875rem;
+  }
+
+  .alocacao-lead {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    color: var(--fg-muted);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+
+  .alocacao-total {
+    color: var(--fg);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .alocacao-note,
+  .alocacao-fontes {
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+
+  .alocacao-fontes a {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .alocacao-legend {
+    display: flex;
+    gap: 0.75rem;
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+  }
+
+  .alocacao-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .alocacao-legend span::before {
+    content: "";
+    width: 0.75rem;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--bar);
+  }
+
+  .alocacao-legend [data-kind="populacao"],
+  .alocacao-bar[data-kind="populacao"] {
+    --bar: var(--line-strong);
+  }
+
+  .alocacao-legend [data-kind="frota"],
+  .alocacao-bar[data-kind="frota"] {
+    --bar: var(--accent);
+  }
+
+  .alocacao-regioes {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    padding: 0.25rem;
+    border-radius: 0.75rem;
+    background: var(--bg-sunken);
+  }
+
+  .alocacao-regiao {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.375rem 0.5rem;
+  }
+
+  .alocacao-regiao-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .alocacao-regiao-nome {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    font-weight: 550;
+  }
+
+  /* The region's color on the map, so the list doubles as its legend. */
+  .alocacao-regiao-nome::before {
+    content: "";
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--regiao, var(--fg-muted));
+  }
+
+  .alocacao-saldo {
+    color: var(--fg-muted);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .alocacao-saldo[data-tone="falta"] {
+    color: var(--danger);
+    font-weight: 600;
+  }
+
+  .alocacao-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .alocacao-bar {
+    display: block;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--bar);
+    transform: scaleX(var(--share, 0));
+    transform-origin: left center;
+    transition: transform 400ms var(--ease-out);
+  }
+
+  .alocacao-nums {
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .alocacao-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+  }
+
+  .alocacao-section h3 {
+    font-weight: 600;
+  }
+
+  .alocacao-text,
+  .alocacao-transfers {
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+
+  .alocacao-transfers {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .alocacao-transfers strong {
+    font-weight: 650;
+  }
+
+  .alocacao-bairros {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+
+  .alocacao-bairro {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    width: 100%;
+    padding: 0.375rem 0.5rem;
+    border-radius: 0.5rem;
+    text-align: left;
+  }
+
+  .alocacao-bairro:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  .alocacao-bairro[aria-pressed="true"] {
+    background: color-mix(in oklab, var(--accent) 14%, transparent);
+  }
+
+  .alocacao-bairro-nome {
+    font-weight: 550;
+    overflow-wrap: anywhere;
+  }
+
+  .alocacao-bairro-meta {
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .alocacao-bairro:not([aria-pressed="true"]):hover {
+      background: color-mix(in oklab, var(--fg) 6%, transparent);
+    }
+  }
+
+  /* On a short screen the open fold gives up its minimum height so the column never runs past
+     the viewport; its body scrolls instead (styles/painel.css). */
+  @media (max-height: 44rem) {
+    .traffic-overlay > .swarm-surface[data-open] {
+      min-height: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .alocacao-bar {
+      transition: none;
+    }
+  }
+}
