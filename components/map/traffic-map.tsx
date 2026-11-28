@@ -44,7 +44,7 @@ import { type BusLinePath, loadBusLines } from "@/lib/traffic/bus-lines";
 import { SECTIONS, type SectionId } from "@/lib/traffic/sections";
 import { METRO_ATTRIBUTION, SMTR_ATTRIBUTION } from "@/lib/traffic/smtr-attribution";
 import type { TrafficCell, TrafficSnapshot } from "@/lib/traffic/types";
-import type { MapFocus } from "@/lib/traffic/view";
+import type { MapFocus, MapSpotlight } from "@/lib/traffic/view";
 import { useRetained } from "@/lib/use-retained";
 import { MAP_LAYERS, type MapFrame, type MapLayerId } from "./frame";
 import { buildMapStyle, type MapColors, readMapColors } from "./map-style";
@@ -70,6 +70,8 @@ type Props = {
   onLayersChange?: (next: MapLayerId[]) => void;
   /** Where the camera should go (lib/traffic/view.ts): a new object flies there smoothly. */
   focus?: MapFocus | null;
+  /** A problem the screen points at (lib/traffic/view.ts): pins, a lit branch and one flight. */
+  spotlight?: MapSpotlight | null;
   /** How the map's own controls are arranged: the bottom dock (default) or floating corners. */
   chrome?: "dock" | "floating";
   /** The vehicle picked (a bus, a BRT or an estimated train's id): the camera follows it. */
@@ -379,6 +381,7 @@ export function TrafficMap({
   snapshot,
   line = null,
   highlights,
+  spotlight = null,
   initialSection = "centro",
   swarm,
   defaultLayers,
@@ -970,6 +973,59 @@ export function TrafficMap({
       duration: FOCUS_MS,
     });
   }, [scene, selectedAgent, selected, swarm]);
+
+  // The spotlight: pins while it is set, and one flight per problem id (a new reading of the same
+  // problem is a new object and must not move the camera). A picked vehicle owns the camera, and a
+  // picked agent's own effect owns the padding once the spotlight ends.
+  const spotted = useRef<string | null>(null);
+  useEffect(() => {
+    const instance = map.current;
+    if (!spotlight) {
+      if (spotted.current && instance && !selected && !selectedAgent) {
+        instance.easeTo({ padding: withInset(scene, instance, NO_PADDING), duration: 300 });
+      }
+      spotted.current = null;
+      return;
+    }
+    if (!instance) return;
+    const markers = spotlight.pins.map((pin) => {
+      const element = document.createElement("div");
+      element.className = "map-pin";
+      element.dataset.tone = "critico";
+      element.textContent = pin.label;
+      return new Marker({ element, anchor: "bottom" })
+        .setLngLat([pin.lng, pin.lat])
+        .addTo(instance);
+    });
+    if (!selected && spotted.current !== spotlight.id) {
+      const points: [number, number][] = spotlight.frame.length
+        ? spotlight.frame
+        : spotlight.pins.map((pin) => [pin.lng, pin.lat]);
+      if (points.length) {
+        const bounds = new LngLatBounds();
+        for (const point of points) bounds.extend(point);
+        spotted.current = spotlight.id;
+        setSection(null);
+        instance.fitBounds(bounds, {
+          padding: withInset(scene, instance, agentPadding(instance)),
+          absolutePadding: true,
+          maxZoom: 15.5,
+          pitch: 50,
+          duration: FOCUS_MS,
+        });
+      }
+    }
+    return () => {
+      for (const marker of markers) marker.remove();
+    };
+  }, [scene, spotlight, selected, selectedAgent]);
+
+  // While nothing is picked, the spotlight's agent is the lit branch.
+  const spotlightAgent = spotlight?.agent ?? null;
+  useEffect(() => {
+    scene.agent = selectedAgent ?? spotlightAgent;
+    scene.dirty = true;
+  }, [scene, selectedAgent, spotlightAgent]);
 
   // A side panel opened or closed at the right: the view eases to center in the room left. A
   // flight in progress lands first (it was aimed with the old room), then the view eases.
