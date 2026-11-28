@@ -20,6 +20,7 @@ import type { MapHighlight } from "@/lib/agent/events";
 import { SECTIONS, type SectionId } from "@/lib/traffic/sections";
 import { SMTR_ATTRIBUTION } from "@/lib/traffic/smtr-attribution";
 import type { TrafficSnapshot } from "@/lib/traffic/types";
+import { useRetained } from "@/lib/use-retained";
 import { buildMapStyle, type MapColors, readMapColors } from "./map-style";
 import { trafficLayers, trafficTooltip } from "./traffic-layers";
 
@@ -47,13 +48,18 @@ export function TrafficMap({
   const [section, setSection] = useState<SectionId | null>(initialSection);
   const [colors, setColors] = useState<MapColors | null>(null);
   const start = useRef(initialSection);
+  // The highlights the camera last moved to, so showing the route again does not fly again.
+  const flown = useRef<MapHighlight[] | undefined>(undefined);
 
-  // The map: created once, restyled when the theme flips.
-  useEffect(() => {
+  // The map: created once and kept while its route is hidden (lib/use-retained.ts), so coming
+  // back shows it as it was left instead of loading style, tiles and layers again. Restyled when
+  // the theme flips, including while it was hidden.
+  useRetained(() => {
     const element = host.current;
-    if (!element) return;
+    if (!element) return { show() {}, hide() {}, dispose() {} };
     setWorkerUrl("/maplibre/maplibre-gl-worker.mjs"); // scripts/copy-map-worker.mjs
     const first = readMapColors(element);
+    let painted = first;
     setColors(first);
     const view = SECTIONS.find((item) => item.id === start.current) ?? SECTIONS[0];
     const instance = new MapLibreMap({
@@ -80,25 +86,37 @@ export function TrafficMap({
 
     const restyle = () => {
       const next = readMapColors(element);
+      if (JSON.stringify(next) === JSON.stringify(painted)) return;
+      painted = next;
       instance.setStyle(buildMapStyle(next));
       setColors(next);
     };
     const theme = new MutationObserver(restyle);
-    theme.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme", "style"],
-    });
     const scheme = matchMedia("(prefers-color-scheme: light)");
-    scheme.addEventListener("change", restyle);
 
-    return () => {
-      theme.disconnect();
-      scheme.removeEventListener("change", restyle);
-      instance.remove();
-      map.current = null;
-      overlay.current = null;
+    return {
+      show() {
+        restyle();
+        theme.observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ["data-theme", "style"],
+        });
+        scheme.addEventListener("change", restyle);
+      },
+      // Hidden, MapLibre stops drawing by itself; its ResizeObserver redraws at the right size
+      // on the way back.
+      hide() {
+        theme.disconnect();
+        scheme.removeEventListener("change", restyle);
+      },
+      dispose() {
+        instance.remove();
+        if (map.current === instance) map.current = null;
+        if (overlay.current === deck) overlay.current = null;
+        flown.current = undefined;
+      },
     };
-  }, []);
+  });
 
   useEffect(() => {
     if (snapshot && colors) {
@@ -110,6 +128,8 @@ export function TrafficMap({
   useEffect(() => {
     const instance = map.current;
     if (!instance || !highlights?.length) return;
+    const moved = flown.current !== highlights;
+    flown.current = highlights;
     const markers = highlights.map((highlight) => {
       const element = document.createElement("div");
       element.className = "map-pin";
@@ -118,13 +138,15 @@ export function TrafficMap({
         .setLngLat([highlight.lng, highlight.lat])
         .addTo(instance);
     });
-    setSection(null);
-    if (highlights.length === 1) {
-      instance.flyTo({ center: [highlights[0].lng, highlights[0].lat], zoom: 15, pitch: 55 });
-    } else {
-      const bounds = new LngLatBounds();
-      for (const highlight of highlights) bounds.extend([highlight.lng, highlight.lat]);
-      instance.fitBounds(bounds, { padding: 120, maxZoom: 15, pitch: 45 });
+    if (moved) {
+      setSection(null);
+      if (highlights.length === 1) {
+        instance.flyTo({ center: [highlights[0].lng, highlights[0].lat], zoom: 15, pitch: 55 });
+      } else {
+        const bounds = new LngLatBounds();
+        for (const highlight of highlights) bounds.extend([highlight.lng, highlight.lat]);
+        instance.fitBounds(bounds, { padding: 120, maxZoom: 15, pitch: 45 });
+      }
     }
     return () => {
       for (const marker of markers) marker.remove();

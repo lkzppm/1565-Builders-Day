@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, stagger, useReducedMotion } from "motion/react";
+import { MotionConfig, motion, stagger, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
 
 // One entrance for a group: its items rise in one after another when it scrolls into view. The
@@ -37,17 +37,20 @@ export function Stagger({
   );
 }
 
+// The hidden style is the same on the server and the client (a useReducedMotion() branch here
+// hydrated with a different style attribute); reducedMotion="user" drops the rise.
 export function StaggerItem({ children, className }: { children: ReactNode; className?: string }) {
-  const reduce = useReducedMotion();
   return (
-    <motion.div
-      className={className}
-      variants={{
-        hidden: reduce ? { opacity: 0 } : { opacity: 0, y: 16 },
-        show: { opacity: 1, y: 0, transition: { type: "spring", bounce: 0, duration: 0.6 } },
-      }}
-    >
-      {children}
-    </motion.div>
+    <MotionConfig reducedMotion="user">
+      <motion.div
+        className={className}
+        variants={{
+          hidden: { opacity: 0, y: 16 },
+          show: { opacity: 1, y: 0, transition: { type: "spring", bounce: 0, duration: 0.6 } },
+        }}
+      >
+        {children}
+      </motion.div>
+    </MotionConfig>
   );
 }

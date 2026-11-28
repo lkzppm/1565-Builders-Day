@@ -51,6 +51,9 @@ export type BackdropOptions = {
 
 export type BackdropHandle = {
   setVariant: (variant: ShaderVariant) => void;
+  /** Back on screen after its route was hidden: draw a frame (the loop resumes when visible). */
+  show: () => void;
+  /** Idempotent. */
   dispose: () => void;
 };
 
@@ -312,6 +315,7 @@ export function startBackdrop(
         request();
       }, SWAP_MS);
     },
+    show: () => request(),
     dispose: stop,
   };
 }

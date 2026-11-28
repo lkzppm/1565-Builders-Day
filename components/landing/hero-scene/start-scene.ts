@@ -47,7 +47,29 @@ export type SceneOptions = {
   onRestore: () => void;
 };
 
-export type SceneHandle = { setStill: (still: boolean) => void; dispose: () => void };
+export type SceneHandle = {
+  setStill: (still: boolean) => void;
+  /** Off screen with its route (Next.js hides routes with <Activity>): stop, keep everything. */
+  hide: () => void;
+  /** Back on screen: draw a frame now and resume. */
+  show: () => void;
+  /** The context was lost and has not come back: dispose and start over on a new canvas. */
+  isLost: () => boolean;
+  /** Idempotent: frees the GPU resources and releases the context. */
+  dispose: () => void;
+};
+
+// The attributes three.js would ask for itself (alpha is always on, see WebGLRenderer).
+const CONTEXT: WebGLContextAttributes = {
+  alpha: true,
+  depth: true,
+  stencil: false,
+  antialias: true,
+  premultipliedAlpha: true,
+  preserveDrawingBuffer: false,
+  powerPreference: "low-power",
+  failIfMajorPerformanceCaveat: true,
+};
 
 const FOV = 26;
 const TARGET = new Vector3(0, -1.4, -1.2);
@@ -58,20 +80,47 @@ const KEY_DAY = new Vector3(9, 22, 16);
 const KEY_NIGHT = new Vector3(14, 19, 9);
 
 // Draws the diorama on `canvas`, sized to `host`, colored from `host`'s tokens. Pauses off screen
-// and in hidden tabs, follows theme changes, and reports a missing or lost WebGL context.
+// and in hidden tabs, follows theme changes, and reports a missing or lost WebGL context. Throws
+// (after releasing what it took) when WebGL is unavailable; the caller shows the still drawing.
 export function startHeroScene(
   canvas: HTMLCanvasElement,
   host: HTMLElement,
   options: SceneOptions,
 ): SceneHandle {
-  let still = options.still;
+  // The context is taken and checked here, before three.js sees it: three reads capabilities from
+  // it in its constructor and throws (with a console error) on a null or lost one. A canvas whose
+  // context was force-lost hands that lost context back, so every scene gets a fresh canvas.
+  const gl = canvas.getContext("webgl2", CONTEXT);
+  if (!gl || gl.isContextLost()) throw new Error("WebGL 2 is unavailable or its context is lost");
   const renderer = new WebGLRenderer({
     canvas,
+    context: gl,
     antialias: true,
     alpha: true,
     powerPreference: "low-power",
     failIfMajorPerformanceCaveat: true,
   });
+  try {
+    return drawScene(canvas, host, options, renderer);
+  } catch (error) {
+    release(renderer);
+    throw error;
+  }
+}
+
+function release(renderer: WebGLRenderer) {
+  renderer.dispose();
+  // Frees the context now instead of at garbage collection (browsers cap live contexts).
+  if (!renderer.getContext().isContextLost()) renderer.forceContextLoss();
+}
+
+function drawScene(
+  canvas: HTMLCanvasElement,
+  host: HTMLElement,
+  options: SceneOptions,
+  renderer: WebGLRenderer,
+): SceneHandle {
+  let still = options.still;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
@@ -152,9 +201,15 @@ export function startHeroScene(
   // Camera: fit the diorama, push it right of the copy on wide screens, drift slowly.
   const camera = new PerspectiveCamera(FOV, 1, 1, 200);
   let distance = 50;
+  let laidOut = "";
+  /** Fits the drawing buffer and camera to the host; false when nothing changed. */
   const layout = () => {
     const w = Math.max(1, host.clientWidth);
     const h = Math.max(1, host.clientHeight);
+    // Resizing clears the canvas, so an unchanged size must not touch it.
+    const key = `${w}x${h}`;
+    if (key === laidOut) return false;
+    laidOut = key;
     renderer.setSize(w, h, false);
     const aspect = w / h;
     camera.aspect = aspect;
@@ -167,6 +222,7 @@ export function startHeroScene(
     if (wide) camera.setViewOffset(w, h, -w * 0.19, -h * 0.05, w, h);
     else camera.setViewOffset(w, h, 0, -h * 0.2, w, h);
     camera.updateProjectionMatrix();
+    return true;
   };
 
   let yaw = YAW;
@@ -212,12 +268,14 @@ export function startHeroScene(
   // The loop.
   let disposed = false;
   let lost = false;
+  let hidden = false;
   let visible = true;
   let raf = 0;
   let last = 0;
   let clock = stillAt - 7;
   let first = true;
-  const animating = () => !still && visible && !document.hidden && !lost && !disposed;
+  const animating = () => !still && visible && !hidden && !document.hidden && !lost && !disposed;
+  const drawable = () => !hidden && !lost && !disposed;
   const nightTarget = () => (palette.dark ? 1 : 0);
 
   // The camera as the hero's backdrop reads it (view.ts), so the map behind continues this world.
@@ -262,7 +320,7 @@ export function startHeroScene(
     raf = requestAnimationFrame(tick);
   };
   const wake = () => {
-    if (disposed || lost) return;
+    if (!drawable()) return;
     if (animating()) {
       if (!raf) {
         last = 0;
@@ -272,14 +330,16 @@ export function startHeroScene(
   };
   /** Redraw once now even if paused (resize, theme). */
   const redraw = () => {
-    if (disposed || lost) return;
+    if (!drawable()) return;
     if (!raf) render();
   };
 
   const cleanups: (() => void)[] = [];
+  // A new size is drawn at once, even mid-loop: waiting for the next tick would show the cleared
+  // canvas for a frame. Hidden (display: none, zero size), the last layout is kept.
   const resize = new ResizeObserver(() => {
-    layout();
-    redraw();
+    if (host.getClientRects().length === 0) return;
+    if (drawable() && layout()) render();
   });
   resize.observe(host);
   cleanups.push(() => resize.disconnect());
@@ -353,6 +413,7 @@ export function startHeroScene(
 
   return {
     setStill(next) {
+      if (disposed) return;
       still = next;
       if (still) night = nightTarget();
       cancelAnimationFrame(raf);
@@ -360,10 +421,28 @@ export function startHeroScene(
       if (still) redraw();
       else wake();
     },
+    hide() {
+      hidden = true;
+      cancelAnimationFrame(raf);
+      raf = 0;
+    },
+    show() {
+      if (disposed || !hidden) return;
+      hidden = false;
+      if (lost) return;
+      // The theme may have flipped while hidden: take it as it is now, without easing.
+      recolor();
+      night = nightTarget();
+      layout();
+      render();
+      wake();
+    },
+    isLost: () => lost,
     dispose() {
       if (disposed) return;
       disposed = true;
       cancelAnimationFrame(raf);
+      raf = 0;
       heroView.publish(null);
       for (const fn of cleanups.reverse()) fn();
       const materials = new Set<Material>();
@@ -380,8 +459,7 @@ export function startHeroScene(
       }
       for (const texture of textures) texture.dispose();
       sun.shadow.map?.dispose();
-      renderer.dispose();
-      renderer.forceContextLoss();
+      release(renderer);
     },
   };
 }
