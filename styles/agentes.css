@@ -1,0 +1,161 @@
+/*
+ * The agent tree (components/agentes/). Tokens only. A vertical tree on phones; where there is
+ * room, siblings sit side by side under their parent. The connectors are borders.
+ */
+@layer components {
+  .agent-tree,
+  .agent-tree ul.agent-children {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .agent-tree > li,
+  .agent-children > li {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .agent-tree .fig-stage {
+    width: 100%;
+    max-width: 28rem;
+  }
+
+  .agent-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    padding: 1.25rem;
+  }
+
+  .agent-children {
+    position: relative;
+    display: grid;
+    gap: 2rem;
+    width: 100%;
+    padding-top: 2rem !important;
+  }
+
+  /* The trunk from a parent down to its children. */
+  .agent-children > li {
+    position: relative;
+  }
+
+  .agent-children > li::before {
+    content: "";
+    position: absolute;
+    top: -2rem;
+    left: 50%;
+    height: 2rem;
+    border-left: 2px solid var(--line-strong);
+  }
+
+  @media (min-width: 52rem) {
+    .agent-children[data-count="2"] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+      column-gap: 1.5rem;
+      padding-top: 3rem !important;
+    }
+
+    /* Siblings hang from one bar: a stem from the parent, then a drop to each. */
+    .agent-children[data-count="2"]::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 50%;
+      height: 1.5rem;
+      border-left: 2px solid var(--line-strong);
+    }
+
+    .agent-children[data-count="2"]::after {
+      content: "";
+      position: absolute;
+      top: 1.5rem;
+      left: calc(25% - 0.375rem);
+      right: calc(25% - 0.375rem);
+      border-top: 2px solid var(--line-strong);
+    }
+
+    .agent-children[data-count="2"] > li::before {
+      top: -1.5rem;
+      height: 1.5rem;
+    }
+  }
+
+  .agent-status {
+    padding: 0.15rem 0.6rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+  }
+
+  .agent-status[data-status="agente"] {
+    border-color: var(--accent-2);
+    color: var(--fg);
+  }
+
+  .agent-sub {
+    margin-bottom: 0.25rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  .agent-list {
+    padding-left: 1.1rem;
+    color: var(--fg-muted);
+    list-style: disc;
+    overflow-wrap: anywhere;
+  }
+
+  .agent-model {
+    font-size: 0.875rem;
+  }
+
+  .agent-files {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .agent-file {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 2rem;
+    padding: 0.2rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--accent);
+    font-size: 0.8125rem;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .agent-file:hover {
+      border-color: var(--accent);
+    }
+  }
+
+  .agent-steps {
+    display: grid;
+    gap: 1rem;
+    list-style: none;
+    padding: 0;
+  }
+
+  @media (min-width: 40rem) {
+    .agent-steps {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 68rem) {
+    .agent-steps {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+}

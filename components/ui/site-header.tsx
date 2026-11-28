@@ -12,7 +12,7 @@ export function SiteHeader() {
   return (
     <header className="site-header material">
       <ThemeScript />
-      <div className="page-width flex h-full items-center gap-4">
+      <div className="page-width flex h-full items-center gap-4 max-[26rem]:gap-1.5">
         <Link href="/" className="brand press" aria-label={`${site.name}, início`}>
           <LogoMark className="brand-mark" />
           <Wordmark className="max-sm:hidden" />

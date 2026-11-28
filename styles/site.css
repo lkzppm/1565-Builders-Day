@@ -127,10 +127,12 @@
     transition: color 150ms ease;
   }
 
-  /* The narrowest phones: tighter links, so the theme switch stays on screen. */
-  @media (max-width: 23.5rem) {
+  /* Phones: tighter links, so four tabs and the theme switch stay on screen. The gaps shrink in
+     components/ui/site-header.tsx and site-nav.tsx. */
+  @media (max-width: 26rem) {
     .nav-link {
-      padding: 0 0.4375rem;
+      padding: 0 0.375rem;
+      font-size: 0.8125rem;
     }
   }
 
