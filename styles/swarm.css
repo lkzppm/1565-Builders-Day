@@ -96,6 +96,16 @@
     color: var(--agent-regional);
   }
 
+  /* The eyes are holes; on the two deepest blues they are filled white, as on the map. */
+  .swarm-glyph [data-eye] {
+    fill: none;
+    stroke: none;
+  }
+
+  .swarm-glyph:is([data-level="rota"], [data-level="regional"]) [data-eye] {
+    fill: var(--paper);
+  }
+
   .swarm-glyph [data-fill] {
     fill: currentColor;
     stroke: none;

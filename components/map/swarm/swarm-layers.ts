@@ -11,7 +11,7 @@ import {
 } from "@/lib/swarm/types";
 import type { MapFrame } from "../frame";
 import type { MapColors } from "../map-style";
-import { characterMesh } from "../models/character-meshes";
+import { characterEyes, characterMesh } from "../models/character-meshes";
 import { toDeckMesh } from "../models/mesh-kit";
 import type { Rgb } from "../read-tokens";
 
@@ -197,10 +197,16 @@ const LEVEL_COLOR: Record<SwarmLevel, keyof MapColors> = {
 const stateColor = (agent: SwarmAgent, colors: MapColors): Rgb =>
   agent.state === "critico" ? colors.slow : colors.medium;
 
-function tint(agent: SwarmAgent, colors: MapColors): [number, number, number, number] {
-  const base: Rgb = colors[LEVEL_COLOR[agent.level]];
+/** The two deepest blues swallow the character's dark eyes: these ranks get white ones. */
+const WHITE_EYES: readonly SwarmLevel[] = ["rota", "regional"];
+
+/** `base` for an agent that is awake; a sleeping one sinks toward the surface, in either theme. */
+function awakeOrDim(
+  agent: SwarmAgent,
+  base: Rgb,
+  colors: MapColors,
+): [number, number, number, number] {
   if (agent.awake) return [base[0], base[1], base[2], 255];
-  // Sleeping agents sink toward the surface color, in either theme.
   const mix = 0.5;
   return [
     Math.round(base[0] * (1 - mix) + colors.raised[0] * mix),
@@ -209,6 +215,11 @@ function tint(agent: SwarmAgent, colors: MapColors): [number, number, number, nu
     255,
   ];
 }
+
+const tint = (agent: SwarmAgent, colors: MapColors) =>
+  awakeOrDim(agent, colors[LEVEL_COLOR[agent.level]], colors);
+
+let deckEyes: ReturnType<typeof toDeckMesh> | null = null;
 
 const deckMeshes = new Map<SwarmLevel, ReturnType<typeof toDeckMesh>>();
 // SimpleMeshLayer compares its mesh by reference: one per level for the whole session.
@@ -339,6 +350,24 @@ export function swarmLayers(swarm: Swarm, frame: MapFrame): Layer[] {
         },
         getColor: (node) => tint(node.agent, colors),
         pickable: true,
+        updateTriggers: { getPosition: t, getScale: t, getColor: colors },
+      }),
+    );
+    if (!WHITE_EYES.includes(level)) continue;
+    deckEyes ??= toDeckMesh(characterEyes());
+    layers.push(
+      new SimpleMeshLayer<Node>({
+        id: `swarm-eyes-${level}`,
+        data,
+        mesh: deckEyes,
+        sizeScale: mpp * grow,
+        getPosition: (node) => node.pos,
+        getOrientation: [0, yaw, 0],
+        getScale: (node) => {
+          const size = SIZE_PX[level] * (still ? 1 : 1 + 0.22 * bump(node, t));
+          return [size, size, size];
+        },
+        getColor: (node) => awakeOrDim(node.agent, colors.paper, colors),
         updateTriggers: { getPosition: t, getScale: t, getColor: colors },
       }),
     );

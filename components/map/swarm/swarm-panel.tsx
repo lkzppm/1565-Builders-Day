@@ -241,7 +241,8 @@ function PanelHead({ tick }: { tick: number | null }) {
 
 /**
  * The agent character in miniature, the same for every level as on the map: antenna, head with
- * two eyes (holes, so they show the surface behind), and the dome. The data-level stays for CSS.
+ * two eyes (holes, so they show the surface behind; CSS fills them white on the two dark blues),
+ * and the dome. The data-level stays for CSS.
  */
 function LevelGlyph({ level }: { level: SwarmLevel }) {
   return (
@@ -258,6 +259,8 @@ function LevelGlyph({ level }: { level: SwarmLevel }) {
         fillRule="evenodd"
         d="M7.1 2.4V1.5a.9.9 0 0 1 1.8 0v.9ZM5.45 2.4h5.1a1.7 1.7 0 0 1 1.7 1.7v2.5a1.7 1.7 0 0 1-1.7 1.7h-5.1a1.7 1.7 0 0 1-1.7-1.7V4.1a1.7 1.7 0 0 1 1.7-1.7ZM5.6 5.35a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0ZM8.8 5.35a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0ZM2.9 15.4h10.2a1.7 1.7 0 0 0 1.7-1.7A6.8 4.8 0 0 0 1.2 13.7a1.7 1.7 0 0 0 1.7 1.7Z"
       />
+      <circle data-eye="" cx="6.4" cy="5.35" r="0.8" />
+      <circle data-eye="" cx="9.6" cy="5.35" r="0.8" />
     </svg>
   );
 }
