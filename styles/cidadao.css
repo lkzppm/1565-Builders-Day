@@ -468,7 +468,14 @@
     translate: 0 -50%;
   }
 
+  .route-refresh {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+  }
+
   .trip-swap svg {
+    transition: rotate 320ms var(--ease-out);
     width: 1rem;
     height: 1rem;
   }
@@ -976,6 +983,10 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .trip-swap svg {
+      transition: none;
+    }
+
     .locate-button[data-state="asking"] svg {
       animation: none;
       opacity: 0.6;

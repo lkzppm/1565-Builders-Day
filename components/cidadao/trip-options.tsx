@@ -5,6 +5,7 @@ import { Fragment, type SVGProps } from "react";
 import { Button } from "@/components/ui/button";
 import { BrtIcon, BusIcon, MetroIcon } from "@/components/ui/icons";
 import type { Opcao, Perna, Plano } from "@/lib/cidadao/types";
+import { Refresh } from "./presence";
 import {
   badgeFor,
   chipLabel,
@@ -87,7 +88,9 @@ export function TripOptions({
           );
         })}
       </RadioGroup>
-      <TripSteps opcao={selected} onShowLeg={onShowLeg} onFollow={onFollow} />
+      <Refresh key={optionId(selected, opcoes.indexOf(selected))}>
+        <TripSteps opcao={selected} onShowLeg={onShowLeg} onFollow={onFollow} />
+      </Refresh>
     </>
   );
 }

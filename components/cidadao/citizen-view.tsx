@@ -26,6 +26,7 @@ import { placeOfAddress } from "./address-search";
 import { CitizenSearch } from "./citizen-search";
 import { LocateControl, PickHint } from "./locate-control";
 import { NearbyList } from "./nearby-list";
+import { Refresh } from "./presence";
 import { NearbyCard, type Placement, RouteCard } from "./route-card";
 import { honestyText, optionId } from "./route-format";
 import { focusCenter, initialSearchState, searchReducer } from "./search-state";
@@ -102,6 +103,8 @@ export function CitizenView() {
   const [tripId, setTripId] = useState<string | null>(null);
   const [nearbyClosed, setNearbyClosed] = useState(false);
   const [originFocus, setOriginFocus] = useState(0);
+  // Counts swaps: the two bars trade places on screen each time it changes.
+  const [swaps, setSwaps] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -127,8 +130,9 @@ export function CitizenView() {
   // Refreshed by id on every reading so the vehicle count follows; kept as picked if it drops out.
   const picked = state.picked ? (index.byId(state.picked.id) ?? state.picked) : null;
   const line = state.line;
-  // A line or a metro line is shown as itself, even from "Para": it is not somewhere to go.
-  const showResult = picked !== null && (!state.route || !isPlace(picked));
+  // The picked result's own card shows in the single-bar mode only: in route mode the bars hold
+  // places, and the place picked in "Para" is the trip's destination.
+  const showResult = picked !== null && !state.route;
 
   const from = useSettledPlace(informed ?? live);
   const pickedPlace = useMemo<Place | null>(() => {
@@ -239,6 +243,7 @@ export function CitizenView() {
     );
     setToOverride(from);
     setTripId(null);
+    setSwaps((n) => n + 1);
   }
 
   function showOption(opcao: Opcao) {
@@ -264,15 +269,21 @@ export function CitizenView() {
         informed={from.source !== "gps"}
         honesty={honestyText(trip)}
       >
-        <TripOptions
-          plano={plano}
-          selectedId={trip ? optionId(trip, chosenIndex) : null}
-          loading={false}
-          onSelect={setTripId}
-          onShowOption={showOption}
-          onShowLeg={showLeg}
-          onFollow={setSelected}
-        />
+        {/* Re-planned for new ends (a swap, another origin): the options come in afresh. */}
+        <Refresh
+          key={`${from.label}@${from.lng},${from.lat}>${to.label}@${to.lng},${to.lat}`}
+          className="route-refresh"
+        >
+          <TripOptions
+            plano={plano}
+            selectedId={trip ? optionId(trip, chosenIndex) : null}
+            loading={false}
+            onSelect={setTripId}
+            onShowOption={showOption}
+            onShowLeg={showLeg}
+            onFollow={setSelected}
+          />
+        </Refresh>
       </RouteCard>
     );
   } else if (problem && !showResult) {
@@ -294,13 +305,15 @@ export function CitizenView() {
         informed={from?.source !== "gps"}
         onClose={() => setNearbyClosed(true)}
       >
-        <NearbyList
-          chegadas={chegadas}
-          now={now}
-          selected={selected}
-          terminals={(linha) => index.byId(`linha:${linha}`)?.subtitle ?? null}
-          onFollow={setSelected}
-        />
+        <Refresh key={from ? `${from.lng},${from.lat}` : "-"}>
+          <NearbyList
+            chegadas={chegadas}
+            now={now}
+            selected={selected}
+            terminals={(linha) => index.byId(`linha:${linha}`)?.subtitle ?? null}
+            onFollow={setSelected}
+          />
+        </Refresh>
       </NearbyCard>
     );
   }
@@ -393,6 +406,7 @@ export function CitizenView() {
                   />
                 ),
                 swap: <SwapButton disabled={!from || !to} onSwap={swap} />,
+                swaps,
               }
             : null
         }
@@ -408,8 +422,11 @@ export function CitizenView() {
         onClose={() => setSelected(null)}
         onShowLine={(value) => {
           const result = index.byId(`linha:${value}`) ?? index.byId(`metro:${value}`);
-          // "Ver a linha" shows the vehicle's whole line and keeps the vehicle selected.
-          if (result) pick(result, true);
+          if (!result) return;
+          // "Ver a linha" shows the vehicle's whole line and keeps the vehicle selected. A line
+          // belongs to the single-bar mode, so a trip being planned is put away first.
+          if (state.route) closeRoute();
+          pick(result, true);
         }}
       />
     </TrafficMap>

@@ -8,7 +8,7 @@ import {
   AutocompleteItem,
   AutocompleteList,
 } from "@ui-sdk/react/autocomplete";
-import { AnimatePresence } from "motion/react";
+import { AnimatePresence, animate, useReducedMotion } from "motion/react";
 import {
   type ReactNode,
   type SVGProps,
@@ -29,10 +29,10 @@ import {
   isAddressValue,
   useAddressSearch,
 } from "./address-search";
-import { BarPresence, FadePresence } from "./presence";
+import { BarPresence, EASE_OUT, FadePresence } from "./presence";
 import { type Follow, SearchResultCard } from "./search-result-card";
 import { kindTag } from "./search-state";
-import { RouteIcon } from "./trip-fields";
+import { placeResults, RouteIcon } from "./trip-fields";
 
 /** "12 agora", or for the metro, whose trains come from the timetable, "4 estimados". */
 function countLabel(result: SearchResult): string | null {
@@ -68,6 +68,8 @@ type Props = {
   route?: {
     originBar: (limit: number) => ReactNode;
     swap: ReactNode;
+    /** Counts swaps: on each one the two bars trade places on screen. */
+    swaps: number;
     /** The destination's label when it is not the picked result (after a swap). */
     destinationLabel: string | null;
   } | null;
@@ -118,13 +120,41 @@ export function CitizenSearch({
   // What is shown is not a query: no address search for the picked result's own title.
   const address = useAddressSearch(shownLabel !== null && query === shownLabel ? "" : query);
   const room = Math.max(1, limit - (address.offered ? 1 : 0));
-  const results = useMemo(() => index.search(query, room), [index, query, room]);
+  // In route mode both bars look for places only: a line is not somewhere to go.
+  const results = useMemo(
+    () => (routing ? placeResults(index, query, room) : index.search(query, room)),
+    [index, query, room, routing],
+  );
 
   function pick(result: SearchResult) {
     setQuery(result.title);
     setOpen(false);
     onPick(result);
   }
+
+  // A swap: each bar starts where the other one was and glides home, so the eye follows "De"
+  // becoming "Para". Transform only; reduced motion gets a plain fade of the two texts.
+  const bars = useRef<HTMLDivElement>(null);
+  const reduceMotion = useReducedMotion();
+  const swaps = route?.swaps ?? 0;
+  const lastSwaps = useRef(swaps);
+  useEffect(() => {
+    if (swaps === lastSwaps.current) return;
+    lastSwaps.current = swaps;
+    const origin = bars.current?.querySelector<HTMLElement>(".trip-bar");
+    const destination = bar;
+    if (!origin || !destination) return;
+    if (reduceMotion) {
+      for (const el of [origin, destination]) {
+        animate(el.querySelectorAll("input"), { opacity: [0, 1] }, { duration: 0.18 });
+      }
+      return;
+    }
+    const distance = destination.getBoundingClientRect().top - origin.getBoundingClientRect().top;
+    const glide = { duration: 0.34, ease: EASE_OUT };
+    animate(origin, { y: [distance, 0] }, glide);
+    animate(destination, { y: [-distance, 0] }, glide);
+  }, [swaps, bar, reduceMotion]);
 
   // Route mode closed from the keyboard: focus would fall to the page, so it moves to "Para".
   const closedByKeyboard = useRef(false);
@@ -178,7 +208,7 @@ export function CitizenSearch({
           card
         )}
       </AnimatePresence>
-      <div className="search-bars" data-route={routing || undefined}>
+      <div className="search-bars" data-route={routing || undefined} ref={bars}>
         <AnimatePresence initial={false}>
           {route ? (
             <BarPresence
@@ -253,12 +283,8 @@ export function CitizenSearch({
               type="search"
               enterKeyHint="search"
               autoComplete="off"
-              aria-label={
-                route ? "Para: destino, estação ou linha" : "Buscar linha, estação ou destino"
-              }
-              placeholder={
-                route ? "Para onde? Destino, estação ou linha" : "Linha, estação ou destino"
-              }
+              aria-label={route ? "Para: para onde você vai" : "Buscar linha, estação ou destino"}
+              placeholder={route ? "Para onde?" : "Linha, estação ou destino"}
               className="search-bar-input"
               onKeyDown={(event) => {
                 if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
@@ -313,7 +339,9 @@ export function CitizenSearch({
             className="search-suggestions material"
           >
             <AutocompleteEmpty>
-              Nada encontrado. Tente uma linha, uma estação ou um bairro.
+              {route
+                ? "Nada encontrado. Tente um bairro, uma estação ou rua e número."
+                : "Nada encontrado. Tente uma linha, uma estação ou um bairro."}
             </AutocompleteEmpty>
             <AutocompleteList>
               {results.map((result) => {

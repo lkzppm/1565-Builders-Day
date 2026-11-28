@@ -70,3 +70,21 @@ export function useGlide() {
 export function useLeaving(): boolean {
   return !useIsPresent();
 }
+
+/**
+ * Content that was re-planned (swapped ends, another option): it comes in with a short rise and
+ * fade instead of snapping. Keyed by the caller on what changed, so a reading that only refreshes
+ * the numbers does not replay it.
+ */
+export function Refresh({ children, className }: { children: ReactNode; className?: string }) {
+  const reduce = useReducedMotion();
+  return (
+    <motion.div
+      className={className}
+      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0, transition: { duration: 0.22, ease: EASE_OUT } }}
+    >
+      {children}
+    </motion.div>
+  );
+}

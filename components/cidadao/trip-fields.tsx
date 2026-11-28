@@ -258,6 +258,8 @@ export function OriginBar({
 
 /** Between the two bars, at the right edge. */
 export function SwapButton({ disabled, onSwap }: { disabled: boolean; onSwap: () => void }) {
+  // Half a turn per press, always the same way round: the arrows trade places like the bars do.
+  const [turns, setTurns] = useState(0);
   return (
     <Button
       variant="secondary"
@@ -265,9 +267,12 @@ export function SwapButton({ disabled, onSwap }: { disabled: boolean; onSwap: ()
       className="trip-swap"
       aria-label="Inverter origem e destino"
       disabled={disabled}
-      onClick={onSwap}
+      onClick={() => {
+        setTurns((n) => n + 1);
+        onSwap();
+      }}
     >
-      <SwapIcon aria-hidden="true" />
+      <SwapIcon aria-hidden="true" style={{ rotate: `${turns * 180}deg` }} />
     </Button>
   );
 }
