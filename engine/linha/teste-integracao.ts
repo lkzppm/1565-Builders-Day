@@ -12,7 +12,7 @@ const { relatoriosLinha } = await m("linha/agent.ts");
 const { carregarLinhas } = await m("linha/dados.ts");
 const { criarReplay } = await m("linha/replay.ts");
 const { conectar, envelopeDeRegra } = await m("linha/conexao.ts");
-const { criarFerramentas } = await m("linha/gates.ts");
+const { criarFerramentas, parecerSemLeitura } = await m("linha/gates.ts");
 const { executar } = await m("linha/agente.ts");
 const { paraMapa } = await m("linha/mapa.ts");
 const bus = await m("onibus/agent.ts");
@@ -44,6 +44,7 @@ const onibus: Relatorio[] = bus
 const porId = new Map(onibus.map((r) => [r.agente, r]));
 
 const soma = { filhos: 0, encaixados: 0, rejeitados: 0, desenhadas: 0, comAlerta: 0, legiveis: 0 };
+const alertas = { total: 0, semModelo: 0 };
 const motivos: Record<string, number> = {};
 for (const r of reps) {
   const dos = [...new Set([...r.filhos, ...r.eventos.map((e: Evento) => `onibus:${e.id_veiculo}`)])];
@@ -52,6 +53,10 @@ for (const r of reps) {
   soma.encaixados += r.filhos.filter((id) => c.filhos.has(id)).length;
   soma.rejeitados += c.rejeitados.length;
   for (const x of c.rejeitados) for (const e of x.erros) motivos[e] = (motivos[e] ?? 0) + 1;
+  for (const e of r.eventos) {
+    alertas.total++;
+    if (parecerSemLeitura(e, c.filhos)) alertas.semModelo++;
+  }
   if (r.eventos.length) {
     soma.comAlerta++;
     const entrada = { id: `onibus:${r.eventos[0].id_veiculo}`, pergunta: "nenhuma" };
@@ -60,4 +65,4 @@ for (const r of reps) {
   }
   if (paraMapa(envelopeDeRegra(r), c.filhos, "regional:zona-norte")) soma.desenhadas++;
 }
-console.log({ linhas: reps.length, onibus: onibus.length, ...soma, motivos });
+console.log({ linhas: reps.length, onibus: onibus.length, ...soma, alertas, motivos });

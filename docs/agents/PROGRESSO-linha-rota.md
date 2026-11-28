@@ -1,6 +1,6 @@
 # Progresso: agentes de Linha e Rota (Tiago)
 
-Atualizado em **28/11, 13h32**. Entrega: 17h30.
+Atualizado em **28/11, 13h36**. Entrega: 17h30.
 
 ## Minha função
 
@@ -36,12 +36,14 @@ Testada numa cópia que juntou esta branch com `dev`, `fix/linha-detectores` (`7
 
 ## Quick wins
 
-| # | Ganho | Quem |
+| # | Ganho | Situação |
 | --- | --- | --- |
-| 1 | Rota: só pedir aviso de corredor quando várias linhas estão **lentas**, não só passando | eu |
-| 2 | Se o veículo do alerta não pode ser lido (12 de 42 linhas com alerta), responder `inconclusivo` sem gastar chamada | eu |
-| 3 | O motor pedir o relatório do veículo do alerta mesmo com sinal antigo (hoje só vêm os dos últimos 10 min); pode reduzir esses casos | Pedro |
+| 1 | Rota só pede aviso de corredor com 3 linhas **lentas** (cada uma com 2 ou mais passagens, 1,5x ou mais) | **feito**. Em 20 instantes dos dois sábados: pedidos de 68 para 51, linhas citadas nos pedidos de 414 para 278. Não há gabarito: isso não prova que os retirados eram falsos |
+| 2 | Veículo citado e ilegível: regra responde `inconclusivo` sem chamar o modelo | **feito** como trava. No teste (14h00Z), 0 de 54 alertas caíram nela: não houve economia |
+| 3 | Linha ganhar ferramentas de passagens e intervalos: `buraco` e `viagem_nao_saiu` não citam veículo, e ler um ônibus não basta para julgá-los | próximo, meu |
 | 4 | Juntar as correções de Pedro na `dev` | Pedro |
+
+**Correção:** a versão anterior dizia que o veículo do alerta não podia ser lido em 12 de 42 linhas e pedia mudança no motor. Estava errado: o teste contava alertas sem veículo. O pedido a Pedro sobre sinal antigo fica retirado.
 
 ## Bloqueios (não são rápidos)
 

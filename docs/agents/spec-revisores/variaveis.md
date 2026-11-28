@@ -18,13 +18,13 @@
 
 Medidas de regularidade: o excesso de espera (espera real média menos a planejada) é usado por TfL e Dublin Bus para serviço frequente ([TfL](https://foi.tfl.gov.uk/FOI-0143-2122/QSI%20Statistics%20Explained%20v2.0%2009.12.13.pdf), [Dublin](https://www.nationaltransport.ie/wp-content/uploads/2023/10/2021-to-2023-Dublin-Bus-Performance-Report-Punctuality-2.pdf); só os resumos da busca foram lidos). Dá para derivá-lo de `espera_media_s` e do intervalo planejado. O `cv` do relatório não deve ser apresentado como o indicador de aderência do TCQSM, que usa o desvio em relação ao intervalo **planejado**. A busca não confirmou limiar padrão de comboio, então nenhum é citado.
 
-## Rota: o que falta
+## Rota
 
-Hoje `engine/rota/agent.ts:72` soma em `linhasObs` **todas** as linhas que passaram pelos trechos lentos, e a linha 99 pede aviso do corredor quando há 3 ou mais. Isso mostra que as linhas passam ali, não que cada uma está lenta.
+Desde 28/11, 13h36, `engine/rota/agent.ts` conta como lenta só a linha com 2 ou mais passagens e mediana de 1,5x o típico nos trechos lentos, e pede aviso com 3 ou mais linhas lentas. Antes, bastava passar pelo trecho. Em 20 instantes: pedidos de 68 para 51, sem gabarito para dizer quais eram falsos.
 
 | Variável proposta                                  | O que separa                        | Situação                             |
 | -------------------------------------------------- | ----------------------------------- | ------------------------------------ |
-| Linhas lentas / linhas com amostra no mesmo trecho | corredor de problema de uma linha   | proposta, **prioridade 1**           |
+| Linhas lentas / linhas com amostra no mesmo trecho | corredor de problema de uma linha   | **feito** (contagem de linhas lentas); efeito acima |
 | Veículos distintos lentos                          | um veículo parado de lentidão geral | proposta                             |
 | Razão sem a linha mais lenta                       | se uma só linha puxa o agregado     | proposta                             |
 | Tempo em ponto contra tempo em movimento           | embarque demorado de trânsito       | proposta; falta ver se o GPS permite |

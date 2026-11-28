@@ -11,6 +11,7 @@ import {
   leituraDoOnibus,
   modelosDiferentes,
   type Parecer,
+  parecerSemLeitura,
   verificar,
 } from "./gates.ts";
 
@@ -107,6 +108,21 @@ describe("tools bound to scope and budget", () => {
     t = LIMITES.ms + 1;
     expect(await lento.consultarFilho(bus.agente)).toEqual({ erro: "orcamento_estourado" });
     expect(lento.estourou()).toBe(true);
+  });
+});
+
+describe("no model call without the candidate's bus", () => {
+  const filhos = conectar(rel, buses).filhos;
+  const doBus: Evento = { ...evento, id_veiculo: bus.agente.slice("onibus:".length) };
+
+  it("answers inconclusive when the named vehicle cannot be read", () => {
+    const p = parecerSemLeitura({ ...evento, id_veiculo: "SA-9" }, filhos);
+    expect(p).toMatchObject({ veredito: "inconclusivo", motivo: "dado_ausente" });
+  });
+
+  it("leaves the model to judge a readable vehicle or an event without one", () => {
+    expect(parecerSemLeitura(doBus, filhos)).toBeNull();
+    expect(parecerSemLeitura({ ...evento, id_veiculo: "" }, filhos)).toBeNull();
   });
 });
 

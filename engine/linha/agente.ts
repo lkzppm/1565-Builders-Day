@@ -9,6 +9,7 @@ import {
   type criarFerramentas,
   LIMITES,
   PERGUNTAS,
+  parecerSemLeitura,
   type Pergunta,
   SCHEMA_PARECER,
   verificar,
@@ -93,6 +94,8 @@ export async function executar(ferramentas: Ferramentas, nome: string, entrada: 
 export const DEFINICAO = {
   nivel: "linha" as const,
   limites: LIMITES,
+  /** Ask this first. A verdict here is the rule's: skip the model for this candidate. */
+  semModelo: parecerSemLeitura,
   requisicao,
   executar,
   verificar,

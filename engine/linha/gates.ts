@@ -162,6 +162,18 @@ export function criarFerramentas(
   };
 }
 
+/**
+ * The rule's verdict when the vehicle the candidate names cannot be read: inconclusive, with no
+ * model call. Null means the model has to judge it.
+ */
+export function parecerSemLeitura(
+  candidato: Evento,
+  filhos: Map<string, Relatorio>,
+): Parecer | null {
+  if (!candidato.id_veiculo || filhos.has(`onibus:${candidato.id_veiculo}`)) return null;
+  return { veredito: "inconclusivo", confianca: 0, evidencias: [], motivo: "dado_ausente" };
+}
+
 export type Verificacao = { ok: true; parecer: Parecer } | { ok: false; erro: string };
 
 /** The verifier. Its error text is the only feedback a single retry receives. */
