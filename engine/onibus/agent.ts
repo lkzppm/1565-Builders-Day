@@ -8,6 +8,17 @@ import { condAt, newDayObs, observeRun, type Cond, type DayObs } from "./segment
 
 export const DETECTOR = "regras-onibus-v1";
 export const LIMIARES = { foraM: 60, foraMinRegistros: 4, foraMinS: 120, paradoS: 300, terminalM: 300, sinalVelhoS: 120, sinalPerdidoS: 300, lentoRazao: 1.5 };
+/**
+ * Anomalias que descrevem o veículo mas não pedem atenção de ninguém: ficam no relatório e não mudam o estado.
+ * sem_tracado entra aqui porque o shape_id vem vazio em mais de um quarto da frota ativa: é falta de dado, não sinal de problema do veículo.
+ */
+export const INFORMATIVAS: ReadonlySet<string> = new Set(["sem_tracado", "parado_em_terminal", "fora_do_tracado_recente"]);
+
+/** Estado do relatório: lentidão medida ou anomalia que não é só informativa pedem atenção; candidato a evento com confiança >= 0,6 é crítico. */
+export function estadoDoVeiculo(rv: number | null, anomalias: string[], eventos: { confianca: number }[], L = LIMIARES): EstadoRel {
+  if (eventos.some((e) => e.confianca >= 0.6)) return "critico";
+  return (rv !== null && rv >= L.lentoRazao) || anomalias.some((a) => !INFORMATIVAS.has(a)) ? "atencao" : "ok";
+}
 
 export interface SaidaOnibus { relatorio: Relatorio; etas: Eta[]; estado: Estado }
 
@@ -61,9 +72,7 @@ export function relatorioDeEstado(est: Estado, ctx: Ctx = defaultCtx()): SaidaOn
   }
 
   const rv = veic && veic.ownRatio > 0 ? Math.round(veic.ownRatio * 100) / 100 : null;
-  let estado: EstadoRel = "ok";
-  if ((rv !== null && rv >= L.lentoRazao) || anomalias.some((a) => a !== "parado_em_terminal" && a !== "fora_do_tracado_recente")) estado = "atencao";
-  if (eventos.some((e) => e.confianca >= 0.6)) estado = "critico";
+  const estado = estadoDoVeiculo(rv, anomalias, eventos);
 
   const nome = prox ? ctx.gtfs.stops.get(prox.id)?.name ?? prox.id : null;
   let resumo: string;
