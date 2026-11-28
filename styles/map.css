@@ -741,6 +741,17 @@
   color: var(--fg);
 }
 
+/* The (i) sits on the same axis as the zoom control above it: the control is 38px wide and the (i)
+   26px, both pushed to the right edge, so the (i) steps in by half the difference. The margin stays
+   when the attribution opens, so the (i) does not move. Only where the zoom control shows. */
+@media (min-width: 64rem) {
+  .traffic-map[data-chrome="floating"]
+    .maplibregl-ctrl-bottom-right
+    .maplibregl-ctrl-attrib.maplibregl-compact {
+    margin-right: 0.375rem;
+  }
+}
+
 /* Its icons are dark drawings: turned light on the dark glass (the hue turn keeps the compass red). */
 :root[data-theme="dark"] .traffic-map[data-chrome="floating"] .maplibregl-ctrl-icon {
   filter: invert(1) hue-rotate(180deg);
