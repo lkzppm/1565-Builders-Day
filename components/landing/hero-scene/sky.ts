@@ -85,7 +85,8 @@ const rand = (seed: number) => {
 export type Sky = {
   group: Group;
   /** Hang the bodies for the layout: beside the hills on wide screens, higher on narrow ones. */
-  place: (wide: boolean) => void;
+  /** `lift`: world units to raise the bodies by, when the view is shifted down (narrow screens). */
+  place: (wide: boolean, lift?: number) => void;
   /** Pose for `night` (0 day, 1 night) at `time`, facing `camera`; `dark`: the palette's theme. */
   update: (night: number, time: number, camera: Camera, dark: boolean) => void;
   /** The visible body's world position and halo color (0..1 sRGB), for the backdrop's glow. */
@@ -207,8 +208,9 @@ export function makeSky(paint: Paint): Sky {
   const where = new Vector3();
   return {
     group,
-    place(wide) {
+    place(wide, lift = 0) {
       bodies3d.position.copy(wide ? SKY_WIDE : SKY_NARROW);
+      bodies3d.position.y += lift;
       bodies3d.scale.setScalar(wide ? 1 : 1.4);
       scatter(wide ? STARS_WIDE : STARS_NARROW);
     },
