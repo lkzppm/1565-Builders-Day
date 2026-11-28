@@ -282,11 +282,15 @@ export function fatoresEm(g: Grafo, d: Dia, T: number, minN = 2, op: OpVivo = OP
   return out;
 }
 
-export interface VeiculoPos { v: string; shape: string; servico: string; /** horário do último registro disponível */ t: number; dist: number; idade: number; /** índice do próximo ponto do traçado (stops.length se já passou do último) */ prox: number; lat: number; lon: number }
+export interface VeiculoPos {
+  v: string; shape: string; servico: string; /** horário do último registro disponível */ t: number; dist: number; idade: number; /** índice do próximo ponto do traçado (stops.length se já passou do último) */ prox: number; lat: number; lon: number;
+  /** metros avançados no traçado nos últimos 10 min de registros disponíveis desta corrida; null com menos de 2 min de histórico (não dá para dizer se anda) */
+  avanco10: number | null;
+}
 
 /** Última posição disponível (t < T e m < T) de cada veículo com traçado, se tiver até maxIdade segundos. Agrupado por shape. */
 export function veiculosEm(d: Dia, g: Grafo, T: number, maxIdade = 300): Map<string, VeiculoPos[]> {
-  const ult = new Map<string, { c: Corrida; t: number; dist: number }>();
+  const ult = new Map<string, { c: Corrida; t: number; dist: number; avanco10: number | null }>();
   for (const c of d.corridas) {
     const p = c.pts, n = p.length / 3;
     if (!n || p[0] >= T) continue;
@@ -297,10 +301,13 @@ export function veiculosEm(d: Dia, g: Grafo, T: number, maxIdade = 300): Map<str
     if (i < 0) continue;
     const t = p[3 * i];
     const u = ult.get(c.v);
-    if (!u || t > u.t) ult.set(c.v, { c, t, dist: p[3 * i + 2] });
+    if (u && t <= u.t) continue;
+    let j = i;
+    while (j > 0 && p[3 * (j - 1)] >= t - 600) j--;
+    ult.set(c.v, { c, t, dist: p[3 * i + 2], avanco10: t - p[3 * j] >= 120 ? p[3 * i + 2] - p[3 * j + 2] : null });
   }
   const out = new Map<string, VeiculoPos[]>();
-  for (const { c, t, dist } of ult.values()) {
+  for (const { c, t, dist, avanco10 } of ult.values()) {
     if (T - t > maxIdade) continue;
     const shp = g.gtfs.shapes.get(c.shape)!;
     let prox = 0;
@@ -308,7 +315,7 @@ export function veiculosEm(d: Dia, g: Grafo, T: number, maxIdade = 300): Map<str
     const [x, y] = pointAt(shp, dist);
     let a = out.get(c.shape);
     if (!a) out.set(c.shape, (a = []));
-    a.push({ v: c.v, shape: c.shape, servico: c.servico, t, dist, idade: T - t, prox, lat: Math.round(toLat(y) * 1e5) / 1e5, lon: Math.round(toLon(x) * 1e5) / 1e5 });
+    a.push({ v: c.v, shape: c.shape, servico: c.servico, t, dist, idade: T - t, prox, lat: Math.round(toLat(y) * 1e5) / 1e5, lon: Math.round(toLon(x) * 1e5) / 1e5, avanco10: avanco10 === null ? null : Math.round(avanco10) });
   }
   return out;
 }

@@ -12,7 +12,7 @@ export type Local = string | { stop: string } | { lat: number; lon: number };
 export type EtaFn = (q: { id_veiculo: string; stop_id: string; T: number; veiculo: VeiculoPos; shape: string; idx: number }) => number | null | undefined;
 export interface OpPlano {
   /** raio de caminhada quando o local é lat/lon (m, linha reta) */ raioM?: number;
-  /** raio extra quando o local é um stop_id (0 = só o ponto dado) */ raioParadaM?: number;
+  /** raio extra quando o local é um stop_id (0 = só o ponto dado; padrão 250 m, porque o ponto do outro lado da rua costuma ser o do sentido certo) */ raioParadaM?: number;
   maxOpcoes?: number;
   baldeacao?: boolean;
   /** preditor de ETA do nível Ônibus; sem ele, usa a soma dos trechos ao vivo */ eta?: EtaFn;
@@ -46,6 +46,7 @@ export interface Opcao {
   espera_s: number; embarcado_s: number; caminhada_s: number; baldeacoes: number;
   linhas: string[];
   /** true quando toda perna de ônibus tem veículo real identificado */ observado: boolean;
+  /** segundos somados à chegada só para ordenar: meio intervalo por perna sem veículo nem intervalo observado */ incerteza_s?: number;
   confianca: "alta" | "media" | "baixa";
   pernas: Perna[];
   explicacao: string;
@@ -61,6 +62,12 @@ export interface Plano {
 }
 
 const V_PE = 1.2, F_PE = 1.25;
+/** avanço mínimo nos últimos 10 min para um veículo ser prometido ao passageiro (m) */
+export const AVANCO_MIN_M = 100;
+/** embarque previsto para além disto (s) rebaixa a confiança: a previsão de um veículo a mais de 10 min erra mais */
+export const EMBARQUE_LONGE_S = 600;
+/** teto da penalidade de ordenação de uma perna sem veículo nem intervalo observado (s) */
+const PENAL_MAX_S = 600;
 const andar = (m: number) => Math.round((m * F_PE) / V_PE);
 const hhmm = (t: number) => new Date((Math.round(t) - 3 * 3600) * 1000).toISOString().slice(11, 16);
 const mins = (s: number) => { const m = Math.round(s / 60); return m <= 0 ? "menos de 1 min" : m + " min"; };
@@ -104,7 +111,8 @@ class Ctx {
     const shp = this.ins.g.gtfs.shapes.get(id)!, ar = this.ins.g.shapeArestas.get(id)!;
     const pref = new Float64Array(shp.stops.length);
     for (let k = 1; k < shp.stops.length; k++) pref[k] = pref[k - 1] + this.ins.tempo(ar[k - 1]).vivo;
-    const vehs = (this.ins.veiculos().get(id) ?? []).map((pos) => ({ pos, eta: etasNoTracado(this.ins, pos) }));
+    // só promete veículo que vinha andando: parado há 10 min (terminal, garagem, quebra) não entra como "veículo observado"; a espera cai no intervalo
+    const vehs = (this.ins.veiculos().get(id) ?? []).filter((pos) => pos.avanco10 === null || pos.avanco10 >= AVANCO_MIN_M).map((pos) => ({ pos, eta: etasNoTracado(this.ins, pos) }));
     this.shapes.set(id, (s = { shp, ar, pref, vehs, intervalos: new Map() }));
     return s;
   }
@@ -155,7 +163,7 @@ interface Bruta { chegada: number; andarIni: { stop: string; m: number }; andarF
  */
 export function planejar(ins: Instante, de: Local, para: Local, op: OpPlano = {}): Plano {
   const t0 = Date.now();
-  const o = { raioM: 400, raioParadaM: 0, maxOpcoes: 5, baldeacao: true, limiar: 1.5, minAmostras: 2, raioTrocaM: 150, folgaTroca: 60, ...op };
+  const o = { raioM: 400, raioParadaM: 250, maxOpcoes: 5, baldeacao: true, limiar: 1.5, minAmostras: 2, raioTrocaM: 150, folgaTroca: 60, ...op };
   const { g, T } = ins;
   const ctx = new Ctx(ins);
   const nome = (id: string) => g.gtfs.stops.get(id)?.name ?? id;
@@ -275,7 +283,8 @@ export function planejar(ins: Instante, de: Local, para: Local, op: OpPlano = {}
       pernas: [{ tipo: "a_pe", de: A[0].stop, de_nome: "origem", para: Bs[0].stop, para_nome: "destino", inicio: iso(T), fim: iso(T + dur), duracao_s: dur, metros: Math.round(reta * F_PE) }],
       explicacao: "Vá a pé: cerca de " + Math.round(reta * F_PE) + " m, " + mins(dur) + " (estimativa por distância em linha reta x " + br(F_PE) + ").", alertas: [] });
   }
-  plano.opcoes.sort((p, q) => p.chegada_s - q.chegada_s || p.baldeacoes - q.baldeacoes);
+  // perna só com intervalo planejado não tem ônibus visto: na ordem ela conta com meio intervalo a mais (até 10 min), o pior caso de quem acabou de perder o ônibus
+  plano.opcoes.sort((p, q) => p.chegada_s + (p.incerteza_s ?? 0) - (q.chegada_s + (q.incerteza_s ?? 0)) || p.baldeacoes - q.baldeacoes);
   plano.opcoes = plano.opcoes.slice(0, o.maxOpcoes);
   if (!plano.opcoes.length) plano.avisos.push("Nenhuma opção com até 1 baldeação entre os pontos a até " + o.raioM + " m.");
   else if (plano.opcoes[0].alertas.length && plano.opcoes[0].pernas.some((p) => p.trechos_lentos?.length)) plano.avisos.push("A melhor opção passa por trecho congestionado agora: " + plano.opcoes[0].alertas[0]);
@@ -286,7 +295,7 @@ export function planejar(ins: Instante, de: Local, para: Local, op: OpPlano = {}
 function montar(ctx: Ctx, b: Bruta, o: { eta?: EtaFn; limiar: number; minAmostras: number; folgaTroca: number }, nome: (id: string) => string): Opcao {
   const { ins } = ctx, { T, g } = ins;
   const pernas: Perna[] = [], alertas: string[] = [], frases: string[] = [];
-  let t = T, espera = 0, embarcado = 0, caminhada = 0;
+  let t = T, espera = 0, embarcado = 0, caminhada = 0, longe = false;
   const pe = (de: string, para: string, m: number, deNome?: string, paraNome?: string) => {
     if (m <= 0) return;
     const dur = andar(m);
@@ -313,6 +322,7 @@ function montar(ctx: Ctx, b: Bruta, o: { eta?: EtaFn; limiar: number; minAmostra
       if (emb < pronto - 1) alertas.push("O veículo " + veh.pos.v + " deve passar " + mins(pronto - emb) + " antes de você chegar ao ponto " + nome(st[p.i].id) + ": conexão em risco.");
     } else { const d = pronto + (p.emb.h ?? 0) / 2 - emb; emb += d; des += d; }
     const esp = Math.max(0, emb - t);
+    if (veh && emb - T > EMBARQUE_LONGE_S) { longe = true; alertas.push("Linha " + p.s.shp.servico + ": o embarque é em " + mins(emb - T) + "; previsão de veículo a mais de 10 min é menos confiável."); }
     const lentos: TrechoLento[] = [];
     let vivos = 0;
     for (let k = p.i; k < p.j; k++) {
@@ -345,9 +355,11 @@ function montar(ctx: Ctx, b: Bruta, o: { eta?: EtaFn; limiar: number; minAmostra
   const observado = bus.every((p) => p.id_veiculo);
   const planejado = bus.some((p) => p.fonte_espera === "intervalo_planejado");
   frases.push("Chegada estimada " + hhmm(t) + " (" + mins(t - T) + " no total).");
+  const base: Opcao["confianca"] = observado ? (bus.length === 1 ? "alta" : "media") : planejado ? "baixa" : "media";
+  const incerteza = bus.reduce((s, p) => s + (p.fonte_espera === "intervalo_planejado" ? Math.min(PENAL_MAX_S, (p.intervalo_s ?? 0) / 2) : 0), 0);
   return {
     chegada: iso(t), chegada_s: Math.round(t), duracao_s: Math.round(t - T), espera_s: Math.round(espera), embarcado_s: Math.round(embarcado), caminhada_s: caminhada, baldeacoes: bus.length - 1,
-    linhas: bus.map((p) => p.servico!), observado, confianca: observado ? (bus.length === 1 ? "alta" : "media") : planejado ? "baixa" : "media",
+    linhas: bus.map((p) => p.servico!), observado, incerteza_s: Math.round(incerteza), confianca: longe ? (base === "alta" ? "media" : "baixa") : base,
     pernas, explicacao: frases.join(" "), alertas,
   };
 }
