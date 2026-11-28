@@ -22,9 +22,9 @@ export function SiteFooter() {
                 {link.label}
               </Link>
             ))}
-            <Link href="/#creditos" className="footer-link">
-              Créditos das imagens
-            </Link>
+            <a href="/CREDITS.md" className="footer-link">
+              Créditos e licenças
+            </a>
           </nav>
         </div>
         <div className="flex flex-wrap items-center gap-4">
@@ -38,7 +38,7 @@ export function SiteFooter() {
           </span>
           <p className="text-muted">
             <span className="block font-medium text-fg">{site.track}</span>
-            Dados: SMTR / Prefeitura do Rio (CC BY 4.0).
+            Dados: SMTR, Prefeitura do Rio de Janeiro.
           </p>
         </div>
         <p className="text-muted">{site.disclaimer}</p>
