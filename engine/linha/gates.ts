@@ -232,8 +232,9 @@ export function verificar(
 }
 
 /**
- * Applies the verdicts to the rule report. Only a confirmed event keeps its requests: discarded,
- * inconclusive and unreviewed ones ask for nothing. The rule agent copies the event description
+ * Applies the verdicts to the rule report. A reviewed event keeps its requests only if confirmed:
+ * discarded and inconclusive ones ask for nothing. An event with no verdict (no key, failure, no
+ * trigger) stays as the rule reported it (docs/SPEC.md section 3). The rule agent copies the event description
  * into the request reason, which is the only link between the two today.
  */
 export function aplicarPareceres(rel: Relatorio, pareceres: Map<string, Parecer>): Relatorio {
@@ -241,7 +242,7 @@ export function aplicarPareceres(rel: Relatorio, pareceres: Map<string, Parecer>
   const eventos: Evento[] = [];
   for (const e of rel.eventos) {
     const p = pareceres.get(e.id_evento);
-    if (p?.veredito !== "confirmado") semPedido.add(e.descricao);
+    if (p && p.veredito !== "confirmado") semPedido.add(e.descricao);
     if (p?.veredito !== "descartado")
       eventos.push(p?.veredito === "confirmado" ? { ...e, confianca: p.confianca } : e);
   }

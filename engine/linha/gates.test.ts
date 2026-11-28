@@ -215,9 +215,11 @@ describe("verdicts applied to the rule report", () => {
       new Map([[evento.id_evento, { veredito, confianca: 0.5, evidencias: [], motivo: "" }]]),
     );
 
-  it("keeps a request only for a confirmed event", () => {
-    expect(dar("confirmado").pedidos.map((p) => p.motivo)).toEqual([evento.descricao]);
-    expect(dar("inconclusivo").pedidos).toEqual([]);
+  it("drops the request of a reviewed event unless confirmed", () => {
+    const outros = rel.eventos.slice(1).map((e) => e.descricao);
+    expect(dar("confirmado").pedidos).toHaveLength(rel.eventos.length);
+    // Events nobody reviewed keep what the rule asked.
+    expect(dar("inconclusivo").pedidos.map((p) => p.motivo)).toEqual(outros);
     expect(dar("inconclusivo").eventos).toHaveLength(rel.eventos.length);
     expect(dar("descartado").eventos).toHaveLength(rel.eventos.length - 1);
   });
