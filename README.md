@@ -1,11 +1,18 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/brand/rioway-logo-dark.svg">
+    <img src="public/brand/rioway-logo.svg" alt="RioWay" width="280">
+  </picture>
+</p>
+
 # RioWay
 
 Monitor inteligente da mobilidade do Rio de Janeiro: um painel 3D da frota de ônibus e BRT em tempo real, com um agente de IA que investiga a operação e propõe à Prefeitura onde alocar recursos, e uma tela para o passageiro achar o seu ônibus e o caminho até o destino.
 
 Feito no **Builders Day · 1565 × Taicor** (Rio, 28/11/2026).
 
-- **Nome do time:** _a preencher_
-- **Integrantes:** Lucas Pacheco, _a completar_
+- **Nome do time:** RioWay
+- **Integrantes:** Kaio Alves, Lucas Pacheco, Pedro Brasil, Tiago Gitirana
 - **Trilha:** Prefeitura do Rio (Monitor Inteligente da Mobilidade)
 
 ## Problema
@@ -46,7 +53,7 @@ _Custo em tempo e dinheiro: a preencher com os números do desafio._
 
 A lógica do projeto (dados, mapa, agente, painéis) foi escrita no evento, a partir da apresentação dos desafios. O que não foi feito no dia:
 
-- **Template de UI do time**, preparado antes do início e sem lógica do projeto. É o primeiro commit do repositório: botões, tokens de cor, estilos dos componentes do ui-sdk, fundos em WebGPU, transições de página, a galeria `/kit` e as notas de pesquisa sobre o evento em `spec/00` a `spec/04`.
+- **Template de UI do time**, preparado antes do início e sem lógica do projeto. É o primeiro commit do repositório: botões, tokens de cor, estilos dos componentes do ui-sdk, fundos em WebGPU, transições de página, a galeria `/kit` e as notas de pesquisa sobre o evento em `spec/00` a `spec/04`. O uso dessa biblioteca de UI foi consultado com a supervisão do evento e liberado. O commit (`1fc5524`) tem data de 10:35 porque foi feito ao montar este repositório; o conteúdo dele é anterior ao início.
 - **Skills de frontend para agentes de código** em `.claude/skills`, de terceiros (licenças na própria pasta).
 - **Bibliotecas:** Next.js, React, ui-sdk, Motion, vgpu, Tailwind, MapLibre GL, deck.gl, three.js, SDK da Anthropic, zod, gtfs-realtime-bindings, Biome, Vitest.
 - **Dados:** feeds GTFS-Realtime e GTFS estático da SMTR (`lib/traffic/routes.json` e `public/data/bus-lines.json` são gerados a partir dele), mapa do OpenStreetMap via OpenFreeMap e traçado e estações do metrô do OpenStreetMap (`lib/traffic/metro-lines.json`). As coordenadas dos pontos de referência da busca e o contorno do município também vêm do OpenStreetMap (Nominatim), consultados uma vez no dia e gravados em `lib/search/landmarks.ts` e `lib/traffic/regions.json`. O acervo fornecido pela organização (`mobilidade/` no repositório do evento) ainda não é usado pelo app.
