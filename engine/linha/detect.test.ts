@@ -2,6 +2,7 @@
 import { expect, test } from "vitest";
 import { makeShape, toLat, toLon } from "../core.ts";
 import type { Gtfs, Run } from "../core.ts";
+import { knowTick, passagensDoTrecho, semAtrasados } from "./base.ts";
 import type { HistShape } from "./base.ts";
 import { COMBOIO_HEADWAY_MIN_S, cruzamentosNoPonto, DESVIO_HABITUAL, detectarDesvio, detectarParado, referenciasComboio } from "./detect.ts";
 import type { DadosLinha, VeicLinha } from "./detect.ts";
@@ -95,4 +96,28 @@ test("parado em rota vira candidato, mas não junto ao extremo do traçado de ou
   const outra = makeShape("outra", ["200", "r200", "0", "Bairro"], [1040, 3000, 1040, 0], [[1, "o0", 0], [2, "o1", 3000]], []);
   const comOutra: Gtfs = { stops: new Map(), shapes: new Map([[ida.id, ida], [outra.id, outra]]) };
   expect(detectarParado(paradoNoMeio, ida, { gtfs: comOutra, hist: {} }, "teste")).toEqual([]);
+});
+
+// ---- causalidade: um registro do meio chega 3 min depois dos vizinhos
+test("registro que chega depois de outro mais novo fica de fora, e o conhecido em cada tick é um prefixo", () => {
+  const pts = [{ t: 0, m: 0 }, { t: 30, m: 0 }, { t: 60, m: 240 }, { t: 90, m: 60 }, { t: 120, m: 120 }];
+  const limpo = semAtrasados(pts);
+  expect(limpo.map((p) => p.t)).toEqual([0, 30, 90, 120]);
+  const ks = limpo.map((p) => knowTick(p.t, p.m));
+  expect(ks).toEqual([...ks].sort((a, b) => a - b));
+  // sem atrasado nenhum, devolve a mesma sequência
+  expect(semAtrasados(limpo)).toBe(limpo);
+});
+
+test("passagem calculada no lote é a mesma que o tempo real calcula quando ela fica disponível", () => {
+  const reg = (t: number, m: number, dist: number) => ({ t, m, dist, off: 0, lat: toLat(0), lon: toLon(dist), vel: 30 });
+  // o registro de t = 60 (dist 950) só chega no minuto 240; os vizinhos chegam antes e já cruzam o ponto de x = 1000
+  const todos = [reg(0, 0, 700), reg(30, 0, 850), reg(60, 240, 950), reg(90, 60, 1100), reg(120, 120, 1300)];
+  const corridaDe = (pts: typeof todos): Run => ({ v: "A", shape: "ida", servico: "100", sentido: "0", modo: "onibus", pts: semAtrasados(pts) });
+  const noLote = passagensDoTrecho(corridaDe(todos), ida, 0).find((p) => p.idx === 2);
+  const T = 120; // primeiro tick em que o par (850, 1100) está disponível
+  const noTempoReal = passagensDoTrecho(corridaDe(todos.filter((p) => knowTick(p.t, p.m) <= T)), ida, 0).find((p) => p.idx === 2);
+  expect(noTempoReal).toBeDefined();
+  expect(noLote?.k).toBe(T);
+  expect(noLote?.t).toBeCloseTo(noTempoReal?.t ?? Number.NaN, 6);
 });

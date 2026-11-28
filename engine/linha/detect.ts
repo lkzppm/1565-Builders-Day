@@ -91,6 +91,7 @@ export interface DadosLinha {
   /** eventos de veículo (desvio, parado, atraso) já com tick de detecção causal */
   evVeic: EventoLinha[];
   tMin: number; tMax: number;
+  /** último minuto_utc recebido (s); o arquivo cobre até aqui */ mMax?: number;
   _idx?: Map<string, IndiceShape>; _idxN?: number;
 }
 

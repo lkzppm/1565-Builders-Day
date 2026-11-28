@@ -1,44 +1,72 @@
 // Testes do replay: (1) avançar minuto a minuto dá os mesmos eventos que avançar de uma vez;
-// (2) causalidade: rodar só com o que estava disponível até T0 dá os mesmos eventos (detectados até T0) que rodar com o arquivo inteiro.
-// Uso: node engine/linha/teste-causal.ts [fonte] [T0 ISO]
-import { loadGtfs, readTracks, ts } from "../core.ts";
-import { knowTick, loadHist } from "./base.ts";
-import { adicionarTrecho, carregarLinhas, novaLinha } from "./dados.ts";
+// (2) causalidade em TODOS os ticks: para cada minuto T, monta as linhas só com os registros disponíveis em T, roda o
+// replay até T e compara os candidatos detectados em T com os que o arquivo inteiro detecta nesse mesmo minuto
+// (id, tick, confiança e evidência). Qualquer diferença é uso de dado que ainda não tinha chegado.
+// Uso: node engine/linha/teste-causal.ts [fonte] [passo em ticks, padrão 1]
+import { iso, loadGtfs, readTracks } from "../core.ts";
+import type { Run } from "../core.ts";
+import { knowTick, loadHist, TICK_S } from "./base.ts";
+import type { EventoLinha } from "./base.ts";
+import { adicionarTrecho, novaLinha } from "./dados.ts";
 import type { DadosLinha } from "./detect.ts";
 import { criarReplay } from "./replay.ts";
 
 const ROOT = new URL("../../", import.meta.url).pathname;
 const fonte = process.argv[2] ?? "principal-b";
-const dia = fonte === "principal-b" ? "2026-01-10" : fonte.startsWith("hist-") ? fonte.slice(5) : "2026-01-03";
-const T0 = ts(process.argv[3] ?? dia + "T13:45:00Z");
+const passo = Math.max(1, Number(process.argv[3] ?? 1));
 const ctx = { gtfs: loadGtfs(ROOT + "data/cache/gtfs.json"), hist: loadHist(ROOT + "data/cache/linha/hist.json") };
-const path = ROOT + "data/cache/tracks-" + fonte + ".jsonl";
 
-const cheio = await carregarLinhas(path, ctx, fonte);
-const fim = Math.max(...[...cheio.values()].map((l) => l.tMax));
-const a = criarReplay(cheio.values(), ctx);
-a.ate(fim + 60);
-const b = criarReplay(cheio.values(), ctx);
-let passo = 0;
-for (let t = b.T + 60; t <= fim + 60; t += 60) passo += b.ate(t).length;
-const idsA = a.eventos.map((e) => e.id_evento + "@" + e.det + "@" + e.confianca).sort().join(",");
-const idsB = b.eventos.map((e) => e.id_evento + "@" + e.det + "@" + e.confianca).sort().join(",");
-console.log("(1) de uma vez: " + a.eventos.length + " eventos; minuto a minuto: " + b.eventos.length + " (" + passo + " devolvidos nos passos); idênticos: " + (idsA === idsB));
-
-const trunc = new Map<string, DadosLinha>();
-for await (const run of readTracks(path)) {
+const runs: Run[] = [];
+let tMin = Infinity, mMax = 0;
+for await (const run of readTracks(ROOT + "data/cache/tracks-" + fonte + ".jsonl")) {
   if (!run.servico) continue;
-  const pts = run.pts.filter((p) => knowTick(p.t, p.m) <= T0);
-  if (!pts.length) continue;
-  let l = trunc.get(run.servico);
-  if (!l) trunc.set(run.servico, (l = novaLinha(run.servico, fonte)));
-  adicionarTrecho(l, { ...run, pts }, ctx);
+  runs.push(run);
+  for (const p of run.pts) { if (p.t < tMin) tMin = p.t; if (p.m > mMax) mMax = p.m; }
 }
-const c = criarReplay(trunc.values(), ctx);
-c.ate(T0);
-const full = new Map(a.eventos.filter((e) => e.det <= T0).map((e) => [e.id_evento, e]));
-const tr = new Map(c.eventos.map((e) => [e.id_evento, e]));
-let iguais = 0, soCheio = 0, soTrunc = 0, difConf = 0;
-for (const [id, e] of full) { const o = tr.get(id); if (!o) soCheio++; else if (o.det === e.det && o.confianca === e.confianca) iguais++; else difConf++; }
-for (const id of tr.keys()) if (!full.has(id)) soTrunc++;
-console.log("(2) até " + new Date(T0 * 1000).toISOString() + ": arquivo inteiro " + full.size + " eventos, só dados disponíveis " + tr.size + "; iguais (id, tick, confiança) " + iguais + "; mesmo id com tick/confiança diferente " + difConf + "; só no inteiro " + soCheio + "; só no truncado " + soTrunc);
+/** Linhas montadas só com o que estava disponível em T (Infinity = arquivo inteiro). */
+function montar(T: number): Map<string, DadosLinha> {
+  const linhas = new Map<string, DadosLinha>();
+  for (const run of runs) {
+    const pts = T === Infinity ? run.pts : run.pts.filter((p) => knowTick(p.t, p.m) <= T);
+    if (!pts.length) continue;
+    let l = linhas.get(run.servico);
+    if (!l) linhas.set(run.servico, (l = novaLinha(run.servico, fonte)));
+    adicionarTrecho(l, { ...run, pts }, ctx);
+  }
+  return linhas;
+}
+const fim = mMax + TICK_S; // último tick em que o arquivo ainda cobre o minuto anterior
+const assinatura = (e: EventoLinha) => e.id_evento + "@" + e.det + "@" + e.confianca;
+
+const cheio = montar(Infinity);
+const a = criarReplay(cheio.values(), ctx);
+a.ate(fim);
+const b = criarReplay(cheio.values(), ctx);
+let devolvidos = 0;
+for (let t = b.T + TICK_S; t <= fim; t += TICK_S) devolvidos += b.ate(t).length;
+const iguaisPasso = a.eventos.map(assinatura).sort().join(",") === b.eventos.map(assinatura).sort().join(",");
+console.log("(1) de uma vez: " + a.eventos.length + " eventos; minuto a minuto: " + b.eventos.length + " (" + devolvidos + " devolvidos nos passos); idênticos: " + iguaisPasso);
+
+const lote = new Map(a.eventos.map((e) => [e.id_evento, e]));
+const online = new Map<string, EventoLinha>();
+const primeiro = Math.floor(tMin / TICK_S) * TICK_S + TICK_S;
+let ticks = 0;
+for (let T = primeiro; T <= fim; T += TICK_S * passo) {
+  const c = criarReplay(montar(T).values(), ctx);
+  c.ate(T);
+  for (const e of c.eventos) if ((passo > 1 || e.det === T) && !online.has(e.id_evento)) online.set(e.id_evento, e);
+  ticks++;
+}
+let iguais = 0;
+const difs: string[] = [];
+for (const [id, e] of lote) {
+  const o = online.get(id);
+  if (!o) { if (passo === 1 || e.det <= primeiro + TICK_S * passo * (ticks - 1)) difs.push(id + " " + e.tipo + " " + e.servico + ": só no lote (" + e.detectado_em + ")"); }
+  else if (o.det !== e.det) difs.push(id + " " + e.tipo + " " + e.servico + ": lote " + e.detectado_em + ", tempo real " + o.detectado_em);
+  else if (o.confianca !== e.confianca || o.evidencia !== e.evidencia) difs.push(id + " " + e.tipo + " " + e.servico + ": mesma hora, confiança ou evidência diferente");
+  else iguais++;
+}
+for (const [id, e] of online) if (!lote.has(id)) difs.push(id + " " + e.tipo + " " + e.servico + ": só no tempo real (" + e.detectado_em + ")");
+console.log("(2) " + fonte + ", " + ticks + " ticks de " + iso(primeiro) + " a " + iso(fim) + ": lote " + lote.size + " candidatos, tempo real " + online.size + "; iguais " + iguais + "; diferem " + difs.length);
+for (const d of difs.slice(0, 40)) console.log("    " + d);
+if (!iguaisPasso || difs.length) process.exitCode = 1;

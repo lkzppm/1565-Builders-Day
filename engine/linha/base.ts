@@ -10,6 +10,24 @@ export const TICK_S = 60;
 /** Primeiro tick (minuto cheio) em que um registro (t, m) está disponível: t < T e m < T. */
 export const knowTick = (t: number, m: number) => (Math.floor(Math.max(t, m) / TICK_S) + 1) * TICK_S;
 
+/**
+ * Tira os registros que chegaram depois de outro mais novo da mesma sequência (ordenada por datetime). Com o que sobra, a
+ * disponibilidade não decresce ao longo da sequência: o que se conhece em qualquer tick é um prefixo dela, e rodar com o
+ * arquivo inteiro dá exatamente o que o tempo real daria. Sem isso, um registro atrasado no meio troca os vizinhos das
+ * passagens e o lote só "vê" 1 a 4 min depois uma passagem que o tempo real já conhecia.
+ */
+export function semAtrasados<P extends { t: number; m: number }>(pts: P[]): P[] {
+  const fica = new Array<boolean>(pts.length);
+  let minK = Infinity, todos = true;
+  for (let i = pts.length - 1; i >= 0; i--) {
+    const k = knowTick(pts[i].t, pts[i].m);
+    fica[i] = k <= minK;
+    if (!fica[i]) todos = false;
+    if (k < minK) minK = k;
+  }
+  return todos ? pts : pts.filter((_, i) => fica[i]);
+}
+
 export function mediana(a: number[]): number {
   if (!a.length) return NaN;
   const s = [...a].sort((x, y) => x - y);

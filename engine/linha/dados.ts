@@ -1,7 +1,7 @@
 // Ingestão: transforma trechos (Run) em DadosLinha por servico. Streaming: os pontos brutos não ficam na memória.
 import { readTracks, toX, toY } from "../core.ts";
 import type { Run } from "../core.ts";
-import { knowTick, passagensDoTrecho } from "./base.ts";
+import { knowTick, passagensDoTrecho, semAtrasados } from "./base.ts";
 import type { Ctx } from "./base.ts";
 import { detectarAtraso, detectarDesvio, detectarParado } from "./detect.ts";
 import type { DadosLinha } from "./detect.ts";
@@ -12,8 +12,12 @@ export function novaLinha(servico: string, fonte: string): DadosLinha {
 
 let RID = 0;
 /** Acrescenta um trecho de veículo à linha (os trechos de um veículo devem vir em ordem de tempo, como em tracks-*.jsonl). */
-export function adicionarTrecho(linha: DadosLinha, run: Run, ctx: Ctx): void {
-  if (!run.pts.length) return;
+export function adicionarTrecho(linha: DadosLinha, trecho: Run, ctx: Ctx): void {
+  if (!trecho.pts.length) return;
+  // causalidade estrita: registro que chega depois de outro mais novo fica de fora (ver semAtrasados)
+  for (const p of trecho.pts) if (p.m > (linha.mMax ?? -Infinity)) linha.mMax = p.m;
+  const pts = semAtrasados(trecho.pts);
+  const run = pts === trecho.pts ? trecho : { ...trecho, pts };
   let vl = linha.veics.get(run.v);
   if (!vl) linha.veics.set(run.v, (vl = { v: run.v, t: [], k: [], dist: [], sh: [], x: [], y: [] }));
   const shp = run.shape ? ctx.gtfs.shapes.get(run.shape) : undefined;
