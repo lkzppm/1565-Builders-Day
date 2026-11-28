@@ -1,8 +1,26 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { aggregateCells } from "@/lib/traffic/grid";
 import type { TrafficSnapshot, Vehicle } from "@/lib/traffic/types";
 import type { AgentEvent } from "./events";
-import { runMock } from "./mock";
+import { mockEnabled, runMock } from "./mock";
+
+afterEach(() => vi.unstubAllEnvs());
+
+test.each([
+  // AGENT_MODE, AGENT_MOCK, VERCEL_ENV, scripted?
+  [undefined, undefined, "production", false],
+  ["mock", undefined, "production", true],
+  [" Mock ", undefined, "production", true],
+  ["real", undefined, "production", false],
+  ["real", "1", "production", false],
+  [undefined, "1", undefined, true],
+  ["", "1", undefined, true],
+])("AGENT_MODE=%s AGENT_MOCK=%s on %s: scripted run %s", (mode, legacy, env, scripted) => {
+  vi.stubEnv("AGENT_MODE", mode);
+  vi.stubEnv("AGENT_MOCK", legacy);
+  vi.stubEnv("VERCEL_ENV", env);
+  expect(mockEnabled()).toBe(scripted);
+});
 
 // Eight buses crawling in one block of Copacabana: six of line 474 in a convoy, two of line 455.
 const vehicles: Vehicle[] = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({

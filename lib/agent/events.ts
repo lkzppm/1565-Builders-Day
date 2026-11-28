@@ -26,7 +26,7 @@ export type ProposalDraft = {
 export type Proposal = ProposalDraft & { id: string; revisao: Review };
 
 export type AgentEvent =
-  // First event of a scripted run (AGENT_MOCK, lib/agent/mock.ts): the page labels the turn.
+  // First event of a scripted run (AGENT_MODE=mock, lib/agent/mock.ts): the page labels the turn.
   | { type: "simulated" }
   | { type: "thinking"; delta: string }
   | { type: "text"; delta: string }

@@ -68,11 +68,12 @@ https://rioway.vercel.app
 - Nomes e trajetos das linhas: GTFS estático da SMTR. O trajeto é o planejado, não o percorrido.
 - A busca de endereço: as sugestões aparecem enquanto o passageiro digita, vindas do Photon (busca da komoot sobre o OpenStreetMap) e, quando há número de porta, do localizador de endereços da Prefeitura (SIURB), que acha o número na base oficial e vem primeiro na lista. O Nominatim, do OpenStreetMap, só é consultado ao apertar Enter, quando os dois não acham nada. O que é digitado vai a esses serviços pela rota do próprio app (`/api/lugares`), nunca direto do navegador; o servidor guarda as respostas em cache e espaça as consultas a cada serviço.
 - A posição do passageiro, quando ele a concede: lida pelo navegador e usada só no aparelho, para as chegadas perto dele e para o caminho.
-- Os agentes: chamadas reais ao modelo, ferramentas reais sobre os dados ao vivo. O revisor é uma segunda execução do modelo, com prompt e ferramentas próprios, não uma regra fixa.
+- Os agentes, com `AGENT_MODE=real` (o padrão): chamadas reais ao modelo, ferramentas reais sobre os dados ao vivo. O revisor é uma segunda execução do modelo, com prompt e ferramentas próprios, não uma regra fixa.
 - População, pontos de parada, itinerários e garagens: dados abertos da Prefeitura (data.rio), carregados no Supabase. A análise de alocação compara a parte da população de cada região e bairro com a parte da frota em operação: ao vivo quando o feed da SMTR responde, e pela média do GPS de sábado, 21/11/2026 (acervo do desafio) quando não responde. O painel diz qual das duas está na tela.
 
 **Simulado ou limitado**
 
+- **Com `AGENT_MODE=mock`, o analista e o revisor seguem um roteiro fixo.** Nesse modo a rota do agente não chama o modelo: os passos, o raciocínio e os pareceres são prontos, e só os números vêm das ferramentas reais sobre a frota ao vivo. O painel marca cada rodada como "Simulação". É a chave que pausa o gasto da API no deploy.
 - **O modo "Simulação" da aba Civil é um replay, não tempo real.** Ele reexibe em laço 30 minutos do GPS real da SMTR de sábado, 21/11/2026 (10h30 às 11h, acervo do desafio), em quadros de 20 segundos, com um aviso fixo e o relógio simulado na tela. As chegadas e os caminhos são calculados sobre essas posições. Abre também por `/mapa?sim=1`.
 - **A alocação de recursos mede moradores, não passageiros.** A demanda é a população residente do Censo 2022; não há dado de embarques por bairro. O Centro, para onde a cidade inteira viaja, aparece com sobra por construção, e o painel diz isso. A sugestão de mover ônibus entre regiões é uma conta sobre esses números e não despacha nada.
 - **Uma decisão do analista não despacha nada.** Ela fica registrada só na tela; não há integração com sistemas do COR, da SMTR ou dos consórcios.
@@ -104,6 +105,6 @@ pnpm dev                     # http://localhost:3000
 
 No deploy, defina `GEOCODER_USER_AGENT` com um nome que identifique o app: a política de uso do Nominatim pede isso na busca de endereço.
 
-Para mexer no painel sem gastar créditos da API, rode com `AGENT_MOCK=1` em `.env.local`: a rota do agente passa a repetir um roteiro fixo (passos, raciocínio e pareceres prontos) sobre os dados reais da frota, sem chamar o modelo. O painel marca a rodada como "Simulação", e a variável é ignorada no deploy de produção.
+`AGENT_MODE` escolhe quem responde na rota do agente: `real` (o padrão) chama o modelo com a `ANTHROPIC_API_KEY`; `mock` repete um roteiro fixo (passos, raciocínio e pareceres prontos) sobre os dados reais da frota, sem chamar o modelo e sem gastar créditos, e o painel marca a rodada como "Simulação". Vale em `.env.local` e no deploy: na Vercel, mude a variável em Settings → Environment Variables (Production) e refaça o deploy, porque o valor só entra em deploys novos.
 
 RioWay é um protótipo de hackathon e não é um serviço oficial da Prefeitura do Rio.
