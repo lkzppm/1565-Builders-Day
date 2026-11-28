@@ -1,25 +1,26 @@
 # Progresso: agentes de Linha e Rota (Tiago)
 
-Atualizado em **28/11, 14h05**. Entrega: 17h30.
+Atualizado em **28/11, 14h12**. Entrega: 17h30.
 
 ## Painel (leia só isto para saber onde estamos)
 
 | Item | Pronto? |
 | --- | --- |
 | Persona da Linha de **ônibus** | sim, versão mínima |
-| Persona da Rota | sim, **só o texto** (`skills/revisor-rota`), sem conexão |
-| Persona da Linha de **metrô** | sim, **só o texto** (`skills/revisor-linha-metro`), sem conexão |
-| Motor dos agentes (`engine/agentes/linha.ts`) | sim, para a Linha de ônibus; testado com modelo simulado |
+| Rota | persona, travas, ferramentas e motor (`engine/agentes/rota.ts`); testada com modelo simulado. A leitura dos trechos bateu com a regra em 10 de 10 corredores reais |
+| Linha de **metrô** | persona, travas, ferramentas e motor (`engine/agentes/metro.ts`); **sem gerador de dados**, testada com leituras montadas no teste |
+| Motor dos agentes | comum aos três (`engine/agentes/laco.ts`) |
+| **Conexão para o time** | um arquivo, `engine/agentes/index.ts`; [guia por colega](spec-revisores/conectividade.md) |
 | IA real chamada | **não** (sem `ANTHROPIC_API_KEY`) |
 | Encaixe com os dados de Pedro | sim, em cópia de teste; as branches dele ainda não estão na `dev` |
-| Tela de Lucas | formato compatível; **nenhuma tela chama o agente** |
+| Tela (parte de Lucas) | saída da Linha de ônibus pronta para o mapa; a tela é de Lucas |
 | Código de Caio | **não chegou** (só documentos e dados) |
 
 **Próximo:** rodar um caso com IA real. Caso escolhido: linha 665, um alerta de `buraco` (ensaiado sem chave; o padrão do comando, linha 371, só tem alertas que param na regra). Comando, com a chave em `.env.local` e cobrança por chamada: `node --env-file-if-exists=.env.local engine/agentes/rodar.ts 665 principal-a 2026-01-03T14:00:00Z`
 
 ## Minha função
 
-Receber o que o Ônibus (e o Metrô) medem, julgar o que é problema real na Linha e na Rota, e entregar ao Regional e à tela. **Faço os agentes e o motor deles; Pedro faz os motores de dados.**
+Receber o que o Ônibus (e o Metrô) medem, julgar o que é problema real na Linha e na Rota, e entregar ao Regional e à tela. **Faço os agentes, o motor deles e as entradas e saídas para o time se conectar; Pedro faz os motores de dados; o front é de Lucas.**
 
 ## Ordem do trabalho
 
@@ -69,7 +70,6 @@ Testada numa cópia que juntou esta branch com `dev`, `fix/linha-detectores` (`7
 ## Bloqueios (não são rápidos)
 
 - **Chave da API:** o motor da Linha existe (`engine/agentes/linha.ts`); sem chave ele devolve relatório de regra.
-- **Rota que o usa:** falta uma rota do app que chame `revisarLinha` e entregue o resultado à tela.
 - **Deploy:** `data/` não vai para o Git; faltam arquivos compactos versionados.
 - **Modelos:** Linha e triagem precisam ser diferentes.
 

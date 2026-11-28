@@ -10,7 +10,8 @@
 | --------------------------------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------- |
 | Agente **Ônibus** (P1)                                                      | Caio       | Cada ônibus individualmente: ferramentas (tool calling), variáveis e chamadas relevantes        |
 | Revisores de **Linha** e **Rota** (P2 e P3)                                 | Tiago      | A forma agêntica: técnica, método, comportamento, travas de segurança, revisão de erro e provas |
-| Demais frentes (Regional, runtime `engine/agentes/`, telas, deploy, README) | a combinar | Este documento não atribui                                                                      |
+| Motor dos agentes (`engine/agentes/`) e conexão dos revisores | Tiago | Definido em 28/11; guia em [`conectividade.md`](spec-revisores/conectividade.md) |
+| Demais frentes (Regional, telas, deploy, README) | a combinar | Este documento não atribui                                                                      |
 
 Tiago é o responsável pela arquitetura de Linha e Rota: define sozinho e apresenta para revisão do time depois de pronta. Contratos compartilhados (`engine/types.ts`, `TEMPLATE.md`) continuam dependendo de acordo.
 
