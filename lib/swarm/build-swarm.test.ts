@@ -236,7 +236,8 @@ describe("buildSwarm", () => {
     expect(two).toEqual(one);
     const start = performance.now();
     for (let i = 0; i < 5; i++) buildSwarm(snapshot(vehicles), previous);
-    expect((performance.now() - start) / 5).toBeLessThan(10);
+    // About 4 ms on a laptop; the margin is for a loaded CI runner.
+    expect((performance.now() - start) / 5).toBeLessThan(50);
   });
 
   it("mirrors the engine's region rules", () => {

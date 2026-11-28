@@ -1,8 +1,8 @@
 import type { Layer, PickingInfo } from "@deck.gl/core";
-import { ColumnLayer, PathLayer, ScatterplotLayer } from "@deck.gl/layers";
+import { ColumnLayer, IconLayer, PathLayer, ScatterplotLayer } from "@deck.gl/layers";
 import { SimpleMeshLayer } from "@deck.gl/mesh-layers";
 import type { BusLinePath } from "@/lib/traffic/bus-lines";
-import { METRO_LINES, type MetroLine, type MetroStation } from "@/lib/traffic/metro";
+import { METRO_LINES, type MetroLine } from "@/lib/traffic/metro";
 import { speedBand, type TrafficCell, type Vehicle, type VehicleMode } from "@/lib/traffic/types";
 import type { MapLayerId } from "./frame";
 import type { MapColors } from "./map-style";
@@ -52,20 +52,93 @@ function deckMesh(mode: VehicleMode) {
   return mesh;
 }
 
-type StationPoint = MetroStation & { line: MetroLine; position: [number, number] };
-const STATIONS: StationPoint[] = METRO_LINES.flatMap((line) =>
-  line.stations.map((station) => {
-    const point = [0, 0, 0];
-    // A station is where the track passes it, so its dot sits on the drawn line.
-    const { along, path } = line;
-    let i = 1;
-    while (i < along.length - 1 && along[i] < station.at) i++;
-    const t = (station.at - along[i - 1]) / (along[i] - along[i - 1] || 1);
-    point[0] = path[i - 1][0] + (path[i][0] - path[i - 1][0]) * t;
-    point[1] = path[i - 1][1] + (path[i][1] - path[i - 1][1]) * t;
-    return { ...station, line, position: [point[0], point[1]] as [number, number] };
-  }),
-);
+/** A station as the map draws it: one mark, however many lines stop there. */
+type StationPoint = { name: string; lines: MetroLine[]; position: [number, number] };
+
+// Lines 1 and 2 share the track from Central to Botafogo, and lines 1 and 4 meet at General
+// Osório: the same station comes once per line in the data and is merged here by name.
+const STATIONS: StationPoint[] = (() => {
+  const byName = new Map<string, StationPoint>();
+  for (const line of METRO_LINES) {
+    for (const station of line.stations) {
+      // A station is where the track passes it, so its mark sits on the drawn line.
+      const { along, path } = line;
+      let i = 1;
+      while (i < along.length - 1 && along[i] < station.at) i++;
+      const t = (station.at - along[i - 1]) / (along[i] - along[i - 1] || 1);
+      const position: [number, number] = [
+        path[i - 1][0] + (path[i][0] - path[i - 1][0]) * t,
+        path[i - 1][1] + (path[i][1] - path[i - 1][1]) * t,
+      ];
+      const seen = byName.get(station.name);
+      if (seen) seen.lines.push(line);
+      else byName.set(station.name, { name: station.name, lines: [line], position });
+    }
+  }
+  return [...byName.values()];
+})();
+const SINGLE_STATIONS = STATIONS.filter((station) => station.lines.length === 1);
+const SHARED_STATIONS = STATIONS.filter((station) => station.lines.length > 1);
+
+const pairKey = (station: StationPoint) => station.lines.map((line) => line.id).join("+");
+
+// A shared station is a ring split down the middle, half in each line's color. deck.gl's circles
+// take one color, so the split rings are painted on a canvas and drawn as icons. Repainted only
+// when the theme changes the colors.
+const ICON_PX = 64;
+let stationIcons: {
+  version: number;
+  atlas: string;
+  mapping: Record<string, { x: number; y: number; width: number; height: number }>;
+} | null = null;
+function sharedStationIcons(colors: MapColors, version: number) {
+  if (stationIcons?.version === version) return stationIcons;
+  const pairs = [
+    ...new Map(SHARED_STATIONS.map((station) => [pairKey(station), station])).values(),
+  ];
+  const canvas = document.createElement("canvas");
+  canvas.width = ICON_PX * pairs.length;
+  canvas.height = ICON_PX;
+  const context = canvas.getContext("2d");
+  const mapping: Record<string, { x: number; y: number; width: number; height: number }> = {};
+  const rgb = (color: readonly number[]) => `rgb(${color[0]} ${color[1]} ${color[2]})`;
+  pairs.forEach((station, index) => {
+    mapping[pairKey(station)] = { x: index * ICON_PX, y: 0, width: ICON_PX, height: ICON_PX };
+    if (!context) return;
+    const center = index * ICON_PX + ICON_PX / 2;
+    const radius = ICON_PX * 0.36;
+    context.fillStyle = rgb(colors.bg);
+    context.beginPath();
+    context.arc(center, ICON_PX / 2, radius, 0, Math.PI * 2);
+    context.fill();
+    context.lineWidth = ICON_PX * 0.17;
+    // Left half in the first line's color, right half in the second's.
+    const [first, second] = station.lines;
+    context.strokeStyle = rgb(lineColor(colors, first));
+    context.beginPath();
+    context.arc(center, ICON_PX / 2, radius, Math.PI / 2, (Math.PI * 3) / 2);
+    context.stroke();
+    context.strokeStyle = rgb(lineColor(colors, second));
+    context.beginPath();
+    context.arc(center, ICON_PX / 2, radius, (Math.PI * 3) / 2, Math.PI / 2);
+    context.stroke();
+  });
+  // deck.gl takes the atlas as an image URL.
+  stationIcons = { version, atlas: canvas.toDataURL(), mapping };
+  return stationIcons;
+}
+
+// Layers compare `data` by reference: the stations of one picked line are filtered once.
+let pickedStations: { line: string; stations: StationPoint[] } | null = null;
+function stationsOf(line: string) {
+  if (pickedStations?.line !== line) {
+    pickedStations = {
+      line,
+      stations: STATIONS.filter((station) => station.lines.some((item) => item.id === line)),
+    };
+  }
+  return pickedStations.stations;
+}
 
 const lineColor = (colors: MapColors, line: MetroLine) => colors[line.id];
 
@@ -164,20 +237,44 @@ export function trafficLayers(scene: SceneInput): Layer[] {
       }),
       new ScatterplotLayer<StationPoint>({
         id: "metro-stations",
-        data: line ? STATIONS.filter((item) => item.line.id === line) : STATIONS,
+        // With one line picked, every station on it is drawn in that line's color.
+        data: line ? stationsOf(line) : SINGLE_STATIONS,
         getPosition: (item) => item.position,
         getFillColor: colors.bg,
-        getLineColor: (item) => lineColor(colors, item.line),
+        getLineColor: (item) =>
+          lineColor(colors, item.lines.find((entry) => entry.id === line) ?? item.lines[0]),
         getRadius: 30,
         radiusMinPixels: 3.5,
         radiusMaxPixels: 8,
         stroked: true,
         lineWidthUnits: "pixels",
         getLineWidth: 2,
-        updateTriggers: { getFillColor: scene.colorVersion, getLineColor: scene.colorVersion },
+        updateTriggers: {
+          getFillColor: scene.colorVersion,
+          getLineColor: [scene.colorVersion, line],
+        },
         pickable: true,
       }),
     );
+    if (!line) {
+      const icons = sharedStationIcons(colors, scene.colorVersion);
+      out.push(
+        new IconLayer<StationPoint>({
+          id: "metro-stations-shared",
+          data: SHARED_STATIONS,
+          iconAtlas: icons.atlas,
+          iconMapping: icons.mapping,
+          getIcon: pairKey,
+          getPosition: (item) => item.position,
+          // A step larger than a one-line station: an interchange.
+          getSize: 96,
+          sizeUnits: "meters",
+          sizeMinPixels: 13,
+          sizeMaxPixels: 24,
+          pickable: true,
+        }),
+      );
+    }
   }
 
   if (layers.has("onibus")) {
@@ -311,9 +408,15 @@ export function trafficTooltip({ layer, object }: PickingInfo) {
     }
     case "metro-lines":
       return say(`${(object as MetroLine).name}`);
-    case "metro-stations": {
+    case "metro-stations":
+    case "metro-stations-shared": {
       const station = object as StationPoint;
-      return say(`Estação ${station.name} · ${station.line.name.split(" · ")[0]}`);
+      const numbers = station.lines.map((line) => line.id.slice(1));
+      const lines =
+        numbers.length > 1
+          ? `Linhas ${numbers.slice(0, -1).join(", ")} e ${numbers.at(-1)}`
+          : `Linha ${numbers[0]}`;
+      return say(`Estação ${station.name} · Metrô ${lines}`);
     }
     case "metro-cars":
     case "metro-trains": {
