@@ -42,14 +42,8 @@ function subscribePhone(onChange: () => void) {
 }
 const isPhone = () => window.matchMedia(PHONE).matches;
 
-/** What is known about one vehicle, in a bar at the left of the map (a sheet on phones). */
-export function VehiclePanel({
-  vehicleId,
-  snapshot,
-  onClose,
-  onShowLine,
-  children,
-}: VehiclePanelProps) {
+/** The picked vehicle in the reading, its last fix when it drops out, and its speeds so far. */
+function useVehicle(vehicleId: string | null, snapshot: TrafficSnapshot | null) {
   const live = vehicleId ? (snapshot?.vehicles.find((v) => v.id === vehicleId) ?? null) : null;
   // The last fix seen, so a vehicle that drops out of a reading keeps its facts on screen.
   const [last, setLast] = useState<Vehicle | null>(null);
@@ -71,6 +65,18 @@ export function VehiclePanel({
   }, [live]);
 
   const vehicle = live ?? (last?.id === vehicleId ? last : null);
+  return { vehicle, lost: !live, samples: history.id === vehicle?.id ? history.samples : [] };
+}
+
+/** What is known about one vehicle, in a bar at the left of the map. */
+export function VehiclePanel({
+  vehicleId,
+  snapshot,
+  onClose,
+  onShowLine,
+  children,
+}: VehiclePanelProps) {
+  const { vehicle, lost, samples } = useVehicle(vehicleId, snapshot);
   const reduce = useReducedMotion();
   const headingId = useId();
   const phone = useSyncExternalStore(subscribePhone, isPhone, () => false);
@@ -92,9 +98,9 @@ export function VehiclePanel({
           <PanelBody
             headingId={headingId}
             vehicle={vehicle}
-            lost={!live}
+            lost={lost}
             snapshot={snapshot}
-            samples={history.id === vehicle.id ? history.samples : []}
+            samples={samples}
             onClose={onClose}
             onShowLine={onShowLine}
           >
@@ -103,6 +109,38 @@ export function VehiclePanel({
         </motion.aside>
       ) : null}
     </AnimatePresence>
+  );
+}
+
+/**
+ * The same facts with no frame of their own, for a container that already is one: the bottom
+ * sheet of the Civil screen on a phone (components/cidadao/citizen-sheet.tsx).
+ */
+export function VehicleFacts({
+  vehicleId,
+  snapshot,
+  onClose,
+  onShowLine,
+  children,
+}: VehiclePanelProps & { children?: ReactNode }) {
+  const { vehicle, lost, samples } = useVehicle(vehicleId, snapshot);
+  const headingId = useId();
+  if (!vehicleId || !vehicle) return null;
+  return (
+    <section className="vehicle-facts sheet-panel" aria-labelledby={headingId}>
+      <div className="route-scroll">
+        <PanelBody
+          headingId={headingId}
+          vehicle={vehicle}
+          lost={lost}
+          snapshot={snapshot}
+          samples={samples}
+          onClose={onClose}
+          onShowLine={onShowLine}
+        />
+        {children}
+      </div>
+    </section>
   );
 }
 

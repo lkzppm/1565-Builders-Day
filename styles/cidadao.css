@@ -1,4 +1,6 @@
-/* The Civil screen (components/cidadao): one floating search over the map, its result card above. */
+/* The Civil screen (components/cidadao). Wide: the bars float at the bottom of the map, with what
+   they show in a card above them or a panel at the left. Below 60rem: the bars on top, the rest in
+   a bottom sheet. */
 @layer components {
   /* Bottom center, clear of the legend (bottom left) and MapLibre's controls (bottom right). */
   .citizen-search {
@@ -1018,20 +1020,369 @@
     }
   }
 
-  /* Phones: the (i) sits above the full-width search bar; the button goes above both. The cards
-     stop short of the layer rail at the right. */
-  @media (max-width: 40rem) {
-    .search-card.route-card {
-      max-height: 36dvh;
+  /* ---------------------------------------------------------------------------------------------
+   * Below 60rem: the phone (spec/07-celular.md). The bars sit under the header and open their
+   * suggestions downward; what a card or a side panel shows on a wide screen lives in a bottom
+   * sheet with three heights; the map keeps only "Minha localização" over it.
+   */
+  @media (max-width: 59.99rem) {
+    .citizen-search {
+      top: var(--chrome-top, 4.5rem);
+      right: var(--chrome-edge, 0.5rem);
+      bottom: auto;
+      left: var(--chrome-edge, 0.5rem);
+      width: auto;
+      max-width: 36rem;
+      margin-inline: auto;
+      translate: none;
     }
 
+    [data-slot="autocomplete-content"].search-suggestions:is(
+        [data-starting-style],
+        [data-ending-style]
+      ) {
+      translate: 0 -6px;
+    }
+
+    /* The mode switch is the first thing under the header and stays there: nothing rises. */
+    .citizen-search[data-route] .search-above {
+      translate: none;
+    }
+
+    /* "De" takes the top of the bars' box and "Para" steps down one bar to make room: the mirror
+       of the wide layout, where "De" hangs above a "Para" anchored to the bottom. Transform only,
+       like there: changing modes lays nothing out again. */
+    .search-bars .trip-bar {
+      top: 0;
+      bottom: auto;
+    }
+
+    .search-bars:not([data-route]) .trip-bar {
+      translate: 0 -0.75rem;
+    }
+
+    .search-bars .search-bar:not(.trip-bar) {
+      transition:
+        translate 220ms var(--ease-out),
+        border-color 160ms var(--ease-out);
+    }
+
+    .search-bars[data-route] .search-bar:not(.trip-bar) {
+      translate: 0 calc(var(--bar-height) + 0.5rem);
+    }
+
+    /* The seam of the two bars is one bar down from the top now. */
+    .trip-swap.btn {
+      top: calc(var(--bar-height) + 0.25rem);
+    }
+
+    /* Under the switch and the bar, or under both bars in "Rotas". */
     .pick-hint {
-      top: calc(var(--chrome-top, 4.5rem) + 3rem);
+      top: calc(var(--chrome-top, 4.5rem) + 7rem);
+      width: max-content;
+    }
+
+    .traffic-map:has(.search-bars[data-route]) .pick-hint {
+      top: calc(var(--chrome-top, 4.5rem) + 10.875rem);
     }
   }
 
-  /* Tablets: the legend (bottom left) leaves no room to center, so the search starts past it. */
-  @media (min-width: 40.0625rem) and (max-width: 64rem) {
+  /* The wrapper the map's overlay positions; the drawer inside positions itself. */
+  .citizen-sheet-root {
+    display: contents;
+  }
+
+  /* The sheet (ui-sdk Drawer): three heights, never closed. The drawer moves it; this is only its
+     size and surface. */
+  .citizen-sheet {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    width: 100%;
+    max-width: 36rem;
+    height: 86dvh;
+    max-height: none;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 1.25rem 1.25rem 0 0;
+    /* Solid, not glass: it is read outdoors, and the map moving under text costs legibility. */
+    background: var(--bg);
+    box-shadow: var(--shadow-pop);
+    pointer-events: auto;
+    transition: opacity 120ms var(--ease-out);
+  }
+
+  /* It holds no action of its own: the ring belongs to what is inside it. */
+  .citizen-sheet:focus-visible {
+    outline: none;
+  }
+
+  .citizen-sheet-handle {
+    position: relative;
+    flex: none;
+    align-self: center;
+    width: 4rem;
+    height: 1.375rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .citizen-sheet-handle::before {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 2.25rem;
+    height: 0.3125rem;
+    border-radius: 999px;
+    background: var(--line-strong);
+    content: "";
+    translate: -50% -50%;
+  }
+
+  .citizen-sheet-handle:focus-visible {
+    border-radius: 0.5rem;
+    outline: 2px solid var(--accent);
+    outline-offset: -4px;
+  }
+
+  .citizen-sheet-backdrop {
+    background: color-mix(in oklab, var(--ink) 45%, transparent);
+  }
+
+  /* "Minha localização" rides the sheet's top edge, and steps out when the sheet takes the screen. */
+  .citizen-sheet-float {
+    position: absolute;
+    right: 0.75rem;
+    bottom: calc(100% + 0.75rem);
+    transition: opacity 160ms var(--ease-out);
+  }
+
+  .citizen-sheet[data-expanded] .citizen-sheet-float {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* A thumb's target, and solid like the sheet it rides. */
+  .citizen-sheet-float .locate-button.btn {
+    width: 3rem;
+    height: 3rem;
+    border-radius: 999px;
+    background: var(--bg);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .citizen-sheet-float .locate-button svg {
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+
+  .citizen-sheet-float .locate-message {
+    background: var(--bg);
+  }
+
+  /* What the sheet shows: a head that stays in view when it is folded, and a body that scrolls
+     under it. Pulled down from its top, the same drag moves the sheet. */
+  .sheet-panel {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .sheet-panel > :is(.route-card-head, .search-card-head, .sheet-head) {
+    flex: none;
+    padding: 0 1rem 0.5rem;
+  }
+
+  .sheet-panel > .route-scroll {
+    gap: 0.875rem;
+    margin-inline: 0;
+    padding: 0.125rem 1rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* The panel's title is a label here: the first row under it is what the fold is for. */
+  .sheet-panel .route-card-title,
+  .sheet-eyebrow,
+  .sheet-label {
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+    font-weight: 650;
+    letter-spacing: 0;
+  }
+
+  .sheet-panel .route-honesty {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  /* Minutes large enough to read standing in the sun. */
+  .sheet-panel :is(.nearby-min, .trip-option-total) strong {
+    font-size: 2rem;
+    line-height: 1;
+  }
+
+  .sheet-panel .nearby-row.btn {
+    min-height: 3.5rem;
+  }
+
+  .sheet-panel .nearby-dest {
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+
+  .sheet-panel .nearby-meta {
+    font-size: 0.8125rem;
+  }
+
+  /* The sheet scrolls as a whole: the list of a line's vehicles is not a second scroller in it. */
+  .sheet-panel .search-vehicles {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .sheet-panel .search-vehicles .btn {
+    min-height: 2.75rem;
+  }
+
+  .sheet-panel .search-card-title {
+    font-size: 1.375rem;
+  }
+
+  .sheet-panel .trip-step {
+    min-height: 2.75rem;
+  }
+
+  .sheet-head {
+    display: grid;
+    gap: 0.125rem;
+  }
+
+  .sheet-title {
+    font-size: 1.125rem;
+    font-weight: 650;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  .sheet-sub {
+    color: var(--fg-muted);
+    font-size: 0.875rem;
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+
+  .sheet-note {
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  .sheet-actions {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .sheet-actions .btn {
+    width: 100%;
+  }
+
+  /* In the sheet the vehicle's own card has no frame: its head is what the fold shows. */
+  .sheet-panel.vehicle-facts > .route-scroll {
+    gap: 1.25rem;
+    padding-top: 0;
+  }
+
+  /* The map's own controls at the end of the sheet. */
+  .sheet-map {
+    display: grid;
+    gap: 0.75rem;
+    padding-top: 0.875rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .sheet-sections {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+  }
+
+  .sheet-layers[data-slot="toggle-group"] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+  }
+
+  .sheet-layers [data-slot="toggle"] {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.3125rem 0.875rem 0.3125rem 0.375rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--fg-muted);
+    font-size: 0.875rem;
+    font-weight: 550;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 120ms var(--ease-out);
+  }
+
+  .sheet-layers [data-slot="toggle"][data-pressed] {
+    border-color: var(--line-strong);
+    color: var(--fg);
+  }
+
+  .sheet-layers [data-slot="toggle"]:active {
+    transform: scale(0.97);
+  }
+
+  .sheet-layers .map-layer-icon {
+    width: 1.875rem;
+    height: 1.875rem;
+  }
+
+  .sheet-about {
+    display: grid;
+    gap: 0.375rem;
+  }
+
+  /* Typing in a bar with the phone's keyboard up: the sheet, which the keyboard pushes up against
+     the bars, steps out so the suggestions have the room. */
+  @media (pointer: coarse) {
+    .map-screen:has(.citizen-search input:focus)
+      [data-slot="drawer-viewport"][data-keyboard]
+      .citizen-sheet {
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .sheet-layers [data-slot="toggle"]:hover {
+      color: var(--fg);
+    }
+  }
+
+  @media (prefers-contrast: more) {
+    .citizen-sheet {
+      border-color: var(--line-strong);
+    }
+  }
+
+  /* Narrow laptops: the legend (bottom left) leaves no room to center, so the search starts past it. */
+  @media (min-width: 60rem) and (max-width: 64rem) {
     .citizen-search {
       right: var(--chrome-edge, 1rem);
       left: calc(var(--chrome-edge, 1rem) + 14.5rem);
@@ -1043,7 +1394,7 @@
 
   /* With a vehicle's panel open at the left (22rem), the search and its card start past it until
      the screen is wide enough for a centered bar to clear the panel. */
-  @media (min-width: 40.0625rem) and (max-width: 89.9375rem) {
+  @media (min-width: 60rem) and (max-width: 89.9375rem) {
     .traffic-map:has(.vehicle-panel) .citizen-search {
       right: var(--chrome-edge, 1rem);
       left: calc(22rem + 2 * var(--chrome-edge, 1rem));
@@ -1056,6 +1407,19 @@
   @media (prefers-reduced-motion: reduce) {
     .trip-swap svg {
       transition: none;
+    }
+
+    .citizen-sheet,
+    .citizen-sheet-float,
+    .sheet-layers [data-slot="toggle"],
+    .sheet-layers [data-slot="toggle"]:active {
+      transform: none;
+      transition: none;
+    }
+
+    /* On a phone "Para" changes rows with the mode: in place, like the rest. */
+    .search-bars .search-bar:not(.trip-bar) {
+      transition: border-color 160ms var(--ease-out);
     }
 
     /* The modes change in place: a short fade, nothing travels. */
@@ -1100,17 +1464,4 @@
    accent border), which is what reads as the field, not on the bare input inside it. */
 .search-bar-input:focus-visible {
   outline: none;
-}
-
-/* Unlayered, like MapLibre's own CSS: on a phone its corner (the location button and the (i))
-   sits above the bars and the mode switch, whichever mode is on. */
-@media (max-width: 40rem) {
-  .traffic-map[data-chrome="floating"]:has(.citizen-search) .maplibregl-ctrl-bottom-right {
-    bottom: calc(var(--chrome-bottom) + 7rem);
-  }
-
-  .traffic-map[data-chrome="floating"]:has(.citizen-search[data-route])
-    .maplibregl-ctrl-bottom-right {
-    bottom: calc(var(--chrome-bottom) + 11rem);
-  }
 }
