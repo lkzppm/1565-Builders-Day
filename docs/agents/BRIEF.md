@@ -16,7 +16,7 @@ LEIA ANTES
 - data/mobilidade/README.md, DADOS.md e CHEGADAS.md
 
 AMBIENTE
-- TypeScript sem dependências; Node 26 roda .ts direto (node engine/<NIVEL>/arquivo.ts).
+- TypeScript sem dependências (exceção: engine/agentes/ usa @anthropic-ai/sdk); Node 26 roda .ts direto (node engine/<NIVEL>/arquivo.ts).
   Só type-stripping: sem enum, namespace ou parameter properties; imports com extensão .ts.
 - Dados prontos em data/cache/: gtfs.json (loadGtfs) e tracks-<dia>.jsonl (readTracks), com os dias
   hist-2026-11-07, hist-2026-11-14, hist-2026-11-21 (com gabarito em data/mobilidade/historico/),
@@ -27,7 +27,8 @@ REGRAS
 - Em uma decisão no instante T só vale registro com t < T e m < T (availableAt). Histórico de outros dias é livre.
 - Veículos dos casos (SA-/SB-) não existem no histórico: aprenda por traçado, trecho e horário.
 - Identificadores são texto. Evento é candidato, com evidência e confiança, nunca fato.
-- Código determinístico calcula; LLM só onde há julgamento.
+- Código mede (ferramentas, gatilhos, verificador, relatório de regra); o agente LLM do nível decide. Ver docs/SPEC.md seção 3, "Onde entra LLM".
+- Seu engine/<NIVEL>/agent.ts exporta o prompt do agente (pt-BR, byte-estável), as ferramentas do nível e o relatório de regra. O loop do modelo é do runtime engine/agentes/: não escreva outro.
 - Escreva só em engine/<NIVEL>/, data/cache/<NIVEL>/ e nas entregas listadas abaixo.
   Não edite engine/core.ts, engine/types.ts nem a pasta de outro nível: se faltar algo, peça ao dono.
 - Exporte funções puras que um route handler do Next.js possa chamar no replay, além do CLI.
@@ -84,7 +85,7 @@ Número não medido não entra.
 
 ### regional
 
-- **ESCOPO:** uma área da cidade. Onde colocar a frota e o que avisar ao público. É onde entram o LLM e a decisão humana.
+- **ESCOPO:** uma área da cidade. Onde colocar a frota e o que avisar ao público. É onde entra a decisão humana.
 - **ENTREGAS:**
   1. `engine/regional/regions.ts`: 5 regiões por caixa geográfica e a região de cada linha.
   2. `engine/regional/allocate.ts`: guloso que minimiza a espera ponderada `Σ w·C/(2n)·(1+CV²)`, com proxy de demanda declarado, restrições e ganho estimado. Seção 4.4 da spec. Saída: `Diretiva[]` com `aprovado_por: "pendente"`. Mostrar as 10 melhores realocações e a espera antes/depois nos dois sábados.

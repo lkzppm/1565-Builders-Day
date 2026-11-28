@@ -17,7 +17,8 @@ Segue `docs/agents/TEMPLATE.md`. Algoritmos e limiares: `docs/SPEC.md` seção 4
 | **Saídas** | Relatório abaixo; linhas de `eventos.csv` (`modelo_detector` = `regra-intervalo-v1`, `regra-saida-v1`, `regra-atraso-v1`, `distancia-ao-shape-v1`); pedidos ao pai |
 | **Cadência** | A cada tick de replay (1 min) |
 | **Métrica** | Bate com os guias dos 5 exemplos (629: mediana 5,4 e 12,5 min, 2 comboios, 0 buracos); alerta disponível em ≤ 2 min do fato; toda linha de `eventos.csv` com evidência conferível no GPS |
-| **Usa LLM?** | Não (detector por regras; é o "modelo" diferente do da triagem) |
+| **Agente LLM** | Sim. `claude-haiku-5-5`, effort `medium`, até 8 ferramentas e 20 s. Os detectores geram candidatos; o agente confirma ou descarta cada um, ajusta a confiança, consulta os ônibus envolvidos e decide o que pedir ao pai. É o `modelo_detector` de `eventos.csv`, diferente do modelo do Regional. Acorda com candidato ≥ 0,4, filho em `atencao` ou `critico`, ou consulta do pai |
+| **Relatório de regra** | Eventos dos detectores com a confiança das regras abaixo, `modelo_detector` = nome da regra |
 
 ## Relatório (sobe para o pai)
 

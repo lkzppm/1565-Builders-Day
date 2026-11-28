@@ -17,7 +17,8 @@ Segue `docs/agents/TEMPLATE.md`. Algoritmos e limiares: `docs/SPEC.md` seção 4
 | **Saídas** | Relatório abaixo; tabela `{segment_id: r_j}` lida pelos ônibus no tick seguinte; resposta de `/api/rota`; bônus: feeds GTFS-realtime |
 | **Cadência** | Fatores a cada tick (1 min); A→B sob demanda |
 | **Métrica** | Ganho de % dentro de 2 min do ETA com `r_j` contra sem `r_j` (validação em 21/11); A→B responde em < 500 ms; ETA de chegada A→B conferido contra chegadas observadas em 10 pares do exemplo |
-| **Usa LLM?** | Não no cálculo. Opcional (corte nº 3): Claude interpreta o pedido do passageiro e chama `rotaAB` |
+| **Agente LLM** | Sim. `claude-sonnet-5-5`, effort `medium`, até 8 ferramentas e 20 s. Decide se a lentidão é do corredor (várias linhas) ou de uma linha, funde alertas iguais e escolhe o pedido ao pai; consulta as linhas filhas. Acorda pelo gatilho do corredor ou com linha filha em `atencao`. A→B continua determinístico (< 500 ms); passageiro em linguagem natural segue opcional (corte nº 3) |
+| **Relatório de regra** | Fatores `r_j`, trechos `lento` e evento de corredor pelos limiares acima |
 
 ## Relatório (sobe para o pai)
 

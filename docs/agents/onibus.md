@@ -17,7 +17,8 @@ Segue `docs/agents/TEMPLATE.md`. Algoritmos e limiares: `docs/SPEC.md` seção 4
 | **Saídas** | Relatório abaixo; lista de ETAs `{stop_id, eta, eta_p25, eta_p75, fonte}`; linhas de `previsoes-caso-*.csv`; eventos `desvio` e `atraso` (parado) candidatos |
 | **Cadência** | A cada tick de replay (1 min); em lote uma vez em `feita_em` = 11h10 para os CSVs |
 | **Métrica** | % de previsões com erro ≤ 2 min (`avaliar_previsao.py`): > 46% é o piso, meta do dia > 55%; por faixa 0–5, 5–10, 10–20 min; 0 pedidos em branco |
-| **Usa LLM?** | Não |
+| **Agente LLM** | Sim. `claude-haiku-5-5`, effort `low`, até 4 ferramentas e 10 s. Decide o estado do veículo (terminal, parado de verdade, desvio, sinal ruim) e qual correção de ETA aplicar entre as que `eta` oferece; nunca escreve horário. Acorda por um gatilho de "Escala quando" ou por consulta da Linha. No lote dos CSVs, roda pela Message Batches API e a correção só entra se ganhar no histórico |
+| **Relatório de regra** | Projeção, ETA pela cascata H1 a H4 e anomalias pelos limiares acima |
 
 ## Relatório (sobe para o pai)
 

@@ -14,7 +14,9 @@ Linha     (servico + sentido: intervalos, comboio, buraco, viagem que não saiu)
 Ônibus    (um id_veiculo: posição no traçado, ETA nos próximos pontos, anomalias)
 ```
 
-Regra: cada agente só lê o próprio escopo e os relatórios dos filhos. Sobe relatório, desce diretiva. Nunca pula nível.
+Regra: cada agente só lê o próprio escopo e os relatórios dos filhos. Sobe relatório, desce consulta ou diretiva. Nunca pula nível.
+
+Cada nível é um **agente LLM** (SPEC seção 3, "Onde entra LLM"). O runtime `engine/agentes/` impõe a hierarquia: cada agente recebe só as ferramentas de medição do próprio escopo, mais `consultar_filho` e `propor_diretiva`, que só aceitam os filhos dele.
 
 ## Ficha
 
@@ -25,13 +27,14 @@ Regra: cada agente só lê o próprio escopo e os relatórios dos filhos. Sobe r
 | **Dono no time** | pessoa responsável |
 | **Pergunta que responde** | uma frase |
 | **Entradas** | dados brutos do escopo + relatórios dos filhos |
-| **Ferramentas** | funções determinísticas que pode chamar (código calcula, modelo decide) |
+| **Ferramentas** | funções determinísticas que o agente pode chamar (código mede, agente decide), além de `consultar_filho` e `propor_diretiva` |
 | **Decisões próprias** | o que decide sozinho |
-| **Escala quando** | condição objetiva para subir ao pai ou ao humano |
+| **Escala quando** | condição objetiva para subir ao pai ou ao humano. É também o **gatilho** que acorda o agente LLM no tick |
 | **Saídas** | relatório (schema abaixo) + artefatos (previsões, eventos, diretivas) |
 | **Cadência** | a cada tick de replay (1 min) / sob demanda |
 | **Métrica** | como saber se está bom (ex.: % dentro de 2 min) |
-| **Usa LLM?** | não / sim (qual modelo e para quê) |
+| **Agente LLM** | modelo padrão e effort, o que decide, limite de ferramentas e de tempo por chamada |
+| **Relatório de regra** | o que o nível devolve sem chamar o modelo (sem gatilho, sem chave, falha ou estouro do tick) |
 
 ## Relatório (sobe para o pai)
 
@@ -48,9 +51,20 @@ Regra: cada agente só lê o próprio escopo e os relatórios dos filhos. Sobe r
       "evidencia": "números e registros que sustentam", "veiculos": [], "stop_id": null }
   ],
   "pedidos": [ { "para": "pai", "acao": "ex.: realocar 1 veículo", "motivo": "..." } ],
-  "filhos": ["onibus:SA-02828"]
+  "filhos": ["onibus:SA-02828"],
+  "autor": "llm:claude-haiku-5-5 | regra",
+  "ferramentas": [ { "nome": "detectarComboio", "args": {} } ],
+  "verificacao": "ok | falhou | nao_se_aplica"
 }
 ```
+
+## Consulta (desce para o filho, sem efeito)
+
+```json
+{ "de": "linha:629:ida", "para": "onibus:B27231", "tick": "...", "pergunta": "está parado no terminal ou na rua?" }
+```
+
+A resposta é o `Relatorio` do filho no mesmo tick. Se o filho já rodou no tick, a pergunta vai junto e ele responde em um turno novo.
 
 ## Diretiva (desce para o filho)
 
@@ -62,7 +76,8 @@ Regra: cada agente só lê o próprio escopo e os relatórios dos filhos. Sobe r
 
 ## Regras de implementação
 
-- **Código calcula, modelo decide.** Projeção no traçado, ETA, intervalos e otimização são determinísticos e testados. LLM só entra onde há julgamento (triagem, texto ao público, explicar uma realocação).
+- **Código mede, agente decide.** Projeção no traçado, ETA, intervalos e otimização são ferramentas determinísticas e testadas. O agente LLM do nível escolhe quais chamar, interpreta e decide. Número em relatório sempre vem de ferramenta; o verificador do nível reprova o que não veio.
+- **Sempre há relatório.** Sem gatilho, sem chave ou com falha, o nível devolve o relatório de regra, com `autor: "regra"`.
 - **Só usa o que estava disponível.** Registro vale em `feita_em` se `datetime < feita_em` e `minuto_utc` é de minuto anterior.
 - **Evento é candidato, não fato.** Sempre com evidência e confiança.
 - **Tudo rastreável.** Cada relatório, diretiva e decisão humana é gravado (append-only) com tick e autor.

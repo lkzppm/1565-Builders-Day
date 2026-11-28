@@ -6,6 +6,8 @@ Prazo: **17h30 de 28/11**. Time de até 4 pessoas, cada uma dona de um nível. F
 
 Onde os nomes de arquivo das seções 3 a 6 divergirem desta seção, **vale esta**. Os algoritmos, limiares e contratos das seções 4 e 5 continuam valendo.
 
+**Mudança das 11h35: cada nível é um agente LLM** (seção 3, "Onde entra LLM"). Os algoritmos da seção 4 viram ferramentas, gatilhos e relatório de regra desses agentes; não saem do código.
+
 | Caminho | O que é | Estado |
 | --- | --- | --- |
 | `engine/core.ts` | Leitura de GPS (.xz/.gz em stream) e GTFS, projeção no traçado, regra de disponibilidade (`availableAt`), trilhas por veículo, chegadas observadas | Pronto. Reproduz ~99,5% das chegadas oficiais nos 5 exemplos (`node engine/check-core.ts 629`) |
@@ -16,6 +18,7 @@ Onde os nomes de arquivo das seções 3 a 6 divergirem desta seção, **vale est
 | `entregas/` | Os 4 CSVs de entrega | Em construção |
 | `docs/agents/TEMPLATE.md` | Contrato de agente (ficha, relatório, diretiva) | Pronto |
 | `docs/agents/BRIEF.md` | Modelo de mensagem para cada pessoa abrir o agente construtor do seu nível | Pronto |
+| `engine/agentes/` | Runtime comum dos agentes LLM: `rodarAgente(nivel, escopo, T)`, fila e pool por tick, `consultar_filho` e `propor_diretiva`, verificador, log, relatório de regra quando o agente não roda | A fazer (líder) |
 | `app/` | UI Next.js do starter. Importa os módulos de `engine/<nivel>/` nos route handlers | A fazer depois dos engines |
 
 Preparar a máquina (cada pessoa): Node 26+, `xz`, baixar a pasta `mobilidade` do repositório do evento para `data/mobilidade/`, descompactar `referencias/gtfs_schedule.zip` em `data/mobilidade/referencias/gtfs/`, rodar `node engine/build-cache.ts all`.
@@ -30,7 +33,7 @@ Preparar a máquina (cada pessoa): Node 26+, `xz`, baixar a pasta `mobilidade` d
 | Critério (peso) | Como pontuamos |
 | --- | --- |
 | Impacto Real (30) | Nota de previsão medida (% dentro de 2 min) acima de 46% nos dois casos; alerta em até 2 min; fluxo do operador utilizável como está |
-| Fluxo Agêntico (20) | 4 níveis que sobem relatório e descem diretiva; triagem por LLM com ferramentas (decide o que consultar), verificador em código, humano aprova; log append-only rastreável |
+| Fluxo Agêntico (20) | 4 níveis de agentes LLM; cada um escolhe as próprias ferramentas e só fala com o pai e os filhos; verificador em código em todo nível; humano aprova diretiva de frota e aviso; log append-only de cada chamada |
 | Produto (15) | Dois fluxos testáveis sem ajuda (seção 9), horário simulado sempre visível |
 | Engenharia (15) | Mesmo engine no build e no deploy, regra de disponibilidade aplicada, testes nos 5 exemplos, dado sujo tratado (seção 4.0) |
 | Ideia (10) / Apresentação (10) | Hierarquia ônibus→linha→rota→regional; fecha o ciclo detectar → decidir → alocar; honestidade sobre o que é estimativa |
@@ -55,7 +58,7 @@ Formatos (copiados de `referencias/modelo-*.csv`; UTC ISO com `Z`; identificador
 
 ## 3. Arquitetura
 
-Stack: **engine em TypeScript sem dependências** (`engine/`, Node 26 executa `.ts` nativo) + app Next.js 16 do starter. O mesmo código do engine roda (a) em lote na máquina local, para gerar artefatos e CSVs, e (b) dentro dos route handlers no deploy. Python só para medir (`scripts/avaliar_previsao.py` do dataset).
+Stack: **engine em TypeScript sem dependências** (`engine/`, Node 26 executa `.ts` nativo; exceção: `engine/agentes/` usa `@anthropic-ai/sdk`) + app Next.js 16 do starter. O mesmo código do engine roda (a) em lote na máquina local, para gerar artefatos e CSVs, e (b) dentro dos route handlers no deploy. Python só para medir (`scripts/avaliar_previsao.py` do dataset).
 
 ```
 data/mobilidade/ (gitignored: GPS .xz/.gz, GTFS zip, histórico)
@@ -81,23 +84,51 @@ app/(cco|passageiro)  UI com relógio simulado
 | Tempo típico por trecho, shapes, pontos, headway planejado | Pré-computado no build | Rotulado "histórico (3 sábados)" |
 | Projeção no shape de cada registro | Pré-computada no build (campo `s` no replay) | não é exibida como cálculo ao vivo |
 | ETA, eventos, relatórios, rota A→B, alocação | **Calculados na requisição** pelo engine, a partir do replay filtrado por `tick` | resposta traz `calculado_em` (relógio real) e `tick` |
-| Triagem LLM | **Chamada real** à API a cada evento novo | mostra modelo, latência e ferramentas chamadas |
+| Agentes LLM (4 níveis) | **Chamadas reais** à API no tick, só para os escopos que acordaram | cada relatório mostra autor (modelo ou regra), latência e ferramentas chamadas |
 | Decisão humana | **Real**, feita pelo jurado/operador | gravada com `operador` e `decidido_em` |
 | Efeito de uma realocação | **Estimativa** (o replay não muda o passado) | rotulado "ganho estimado", nunca como resultado |
 
 Regra de disponibilidade em todo cálculo no tick `T`: só registros com `datetime < T` **e** `minuto_utc` de minuto anterior a `T`. Uma única função `disponiveis(replay, T)` em `engine/core/tempo.ts`; ninguém filtra por conta própria.
 
-### Onde entra LLM
+### Onde entra LLM: um agente por nível (mudança das 11h35)
 
-| Ponto | LLM? | Detalhe |
-| --- | --- | --- |
-| Projeção, ETA, headway, detectores, grafo, otimização | Não | Código determinístico com testes |
-| Triagem de evento (Regional) | **Sim** | Claude via API em `app/api/triagem/route.ts`, com tool use: o modelo escolhe quais ferramentas chamar (`consultar_linha`, `consultar_veiculo`, `consultar_trecho`, `eventos_relacionados`, `simular_realocacao`), devolve `confianca`, `recomendacao`, `texto_sugerido`, `justificativa` |
-| Verificação da triagem | Não | Código: texto ≤ 200 caracteres, cita só linha/ponto que existem no evento, números batem com a evidência; se falhar, volta ao modelo 1 vez, depois marca `verificacao: falhou` e exige humano |
-| Explicar proposta de realocação ao operador | Sim (mesma rota) | Texto a partir dos números do guloso; os números nunca vêm do modelo |
-| Passageiro em linguagem natural ("como chego na Saens Peña?") | Sim, opcional (corte nº 3) | Modelo resolve os pontos e chama `rota_ab` |
+Decisão do time: os padrões que levam à melhor ação (comboio de terminal ou de rua, lentidão do corredor ou de uma linha, desvio coletivo, qual veículo segurar) são complexos demais para regra fixa. Cada nível passa a ser um **agente LLM**: um modelo que escolhe as próprias ferramentas e decide. O código não sai, muda de papel: vira as **ferramentas** (medem), os **gatilhos** (acordam o agente), o **verificador** (barra número inventado) e o **relatório de regra** (quando o agente não roda ou falha).
 
-"Modelo diferente": detector = regras (`regra-*-v1`), triagem = LLM. Gravar os dois nomes em cada linha. Chave `ANTHROPIC_API_KEY` só no servidor; ID do modelo em `lib/llm.ts` (conferir pela skill `claude-api`). Limite: 1 triagem por evento, cache por `id_evento`, máximo 6 chamadas de ferramenta.
+| | Ônibus | Linha | Rota | Regional |
+| --- | --- | --- | --- | --- |
+| Instâncias | 1 por `id_veiculo` | 1 por `servico+sentido` | 1 por corredor | 1 por região |
+| Modelo padrão (`AGENTE_MODELO_<NIVEL>`) | `claude-haiku-5-5`, effort `low` | `claude-haiku-5-5`, effort `medium` | `claude-sonnet-5-5`, effort `medium` | `claude-opus-5-5`, effort `medium` |
+| Decide | estado do veículo (terminal, parado de verdade, desvio, sinal ruim) e qual correção de ETA aplicar | quais candidatos a evento são reais, a confiança, o que pedir ao pai | se a lentidão é do corredor ou de uma linha, fundir alertas, o que pedir | triagem, aviso ao público, quais diretivas propor ao humano |
+| Acorda quando | gatilho da ficha ("Escala quando") ou consulta da Linha | candidato ≥ 0,4, filho em `atencao`/`critico` ou consulta do pai | gatilho do corredor ou linha filha em `atencao` | todo tick |
+| Limite por chamada | 4 ferramentas, 10 s | 8 ferramentas, 20 s | 8 ferramentas, 20 s | 10 ferramentas, 30 s |
+
+**A hierarquia é imposta pelo código, não pelo prompt.** Cada agente recebe só as ferramentas de medição do próprio escopo e duas de comunicação:
+
+- `consultar_filho(id, pergunta)`: acorda o agente filho (se ele ainda não rodou no tick) e devolve o `Relatorio` dele. Só aceita ids que estão em `filhos` do escopo.
+- `propor_diretiva(para, acao, parametros, motivo)`: registra uma diretiva para um filho. Diretiva de frota e aviso ao público ficam `pendente` até o humano.
+
+Não existe ferramenta para falar com o avô, com um irmão ou com outro escopo. O relatório final é a única coisa que sobe.
+
+**Por que escala para muitos veículos, rotas e regiões.**
+
+1. **Custo proporcional às anomalias, não à frota.** Escopo sem gatilho e sem consulta não chama o modelo: devolve o relatório de regra (`autor: "regra"`). Na Zona Norte (268 ônibus, 31 linhas) a maior parte da frota fica em regra num tick normal; acorda quem o gatilho marcou.
+2. **Teto por tick e fila por prioridade.** Teto inicial por região e tick: 40 ônibus, 20 linhas, 8 corredores, 1 regional. Fila ordenada por `confianca × w_ℓ`. Pool de 16 chamadas em paralelo. Orçamento de 45 s por tick: quem não terminou entra como relatório de regra marcado `atrasado`. Os tetos são ponto de partida; calibrar com o custo e a latência medidos.
+3. **Regiões independentes.** Cada região é uma árvore separada: mais regiões = mais workers, sem coordenação entre eles. Corredor que cruza regiões fica na região com mais linhas nele.
+4. **Cache de prompt por nível.** Todos os agentes de um nível compartilham `system` e ferramentas byte a byte, com `cache_control`; escopo, tick e dados vão na mensagem do usuário. Cada instância paga cheia só a parte variável.
+5. **Lote offline mais barato.** Os CSVs de previsão rodam em lote às 11h10 pela Message Batches API (50% do preço): contexto do veículo pré-calculado pelas ferramentas, saída estruturada, sem loop de ferramentas.
+6. **Sobe no tick, desce na aprovação.** No tick: gatilhos → ônibus → linhas → rotas → regional; cada nível espera os filhos que acordaram. Diretiva aprovada pelo humano desce no tick seguinte.
+
+**O modelo nunca é a fonte do número.** ETA, headway, fator de trecho e ganho de alocação saem das ferramentas. A saída de todo agente é JSON estrito (`output_config.format` com o schema do `Relatorio`). O verificador do nível reprova número, veículo, linha ou ponto que não veio de uma ferramenta chamada naquele turno; reprovou, uma nova tentativa; reprovou de novo, relatório de regra com `verificacao: "falhou"`.
+
+**ETA dos CSVs (nota automática).** O agente Ônibus não escreve horário: escolhe uma correção entre as que a ferramenta `eta` oferece (fonte H1 a H4, espera de terminal, veículo parado, fator do veículo) e justifica. A correção só entra no CSV se a validação no histórico (4.1) mostrar ganho sobre o ETA de regra; senão o CSV é o de regra. Pedido em branco continua proibido.
+
+**"Modelo diferente".** `eventos.csv`: `modelo_detector` = modelo do agente Linha (ou o nome da regra, quando ele não rodou). `decisoes.csv`: `modelo_triagem` = modelo do agente Regional. Nos padrões são modelos diferentes (Haiku e Opus); quem mudar `AGENTE_MODELO_*` mantém essa diferença.
+
+**Superfície: Messages API com orquestrador próprio** em `engine/agentes/`, com `@anthropic-ai/sdk` (já instalado; única dependência do engine). Não usamos Claude Managed Agents: lá a delegação tem um nível só e no máximo 25 subagentes por sessão (docs conferidas em 28/11), e a árvore tem 4 níveis e centenas de escopos. Regras da API para os modelos acima: thinking adaptativo (nunca `budget_tokens` nem `disabled`), sem `tool_choice` forçado, `strict: true` nas ferramentas, `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`) no Sonnet e no Opus, checar `stop_reason` antes de ler o conteúdo. Chave `ANTHROPIC_API_KEY` só no servidor.
+
+**Log.** Cada chamada grava agente, tick, modelo, ferramentas chamadas com argumentos, latência, tokens e resultado do verificador. A UI mostra isso por relatório: é a prova do fluxo agêntico.
+
+**Sem chave de API**, todos os níveis devolvem relatório de regra e a UI diz "agentes desligados: relatório de regra". Nunca texto fixo fingindo ser do modelo.
 
 ### Rotas do app
 
@@ -114,6 +145,8 @@ Regra de disponibilidade em todo cálculo no tick `T`: só registros com `dateti
 Cache Components está ligado: dado dependente de `tick` é lido em componente cliente via fetch, ou em server component dentro de `<Suspense>`. Ler `node_modules/next/dist/docs/` antes de escrever route handler.
 
 ## 4. Algoritmos
+
+Desde a mudança das 11h35, tudo nesta seção é **ferramenta** ou **gatilho** dos agentes da seção 3, e é também o relatório de regra usado quando o agente não acorda ou falha. Os limiares de "Escala quando" das fichas são os gatilhos que acordam o agente.
 
 ### 4.0 Limpeza (antes de tudo, `engine/core/limpeza.ts`)
 
@@ -194,7 +227,7 @@ Guloso: a cada rodada, o par `(d, r)` de maior `Δ > 0`; aplica nos contadores e
 
 ## 5. Contratos de dados
 
-Relatório e diretiva: exatamente os de `TEMPLATE.md`. Só `metricas` muda por nível (ver fichas). Artefatos em `artifacts/` (commitados):
+Relatório e diretiva: exatamente os de `TEMPLATE.md`. Só `metricas` muda por nível (ver fichas). Com os agentes LLM, o relatório ganha `autor`, `ferramentas` e `verificacao`, e entra um terceiro contrato, `Consulta` (pai pergunta ao filho, sem efeito). **Proposta:** entra em `engine/types.ts` com o acordo dos 4 donos. Artefatos em `artifacts/` (commitados):
 
 ```jsonc
 // gtfs/shapes.json        { "<shape_id>": { "servico":"629", "direction_id":0, "destino":"...", "pts":[[lat,lon,s_m],...],
@@ -232,8 +265,8 @@ Log append-only (`decisoes`): uma entrada por triagem e por decisão humana, com
 | --- | --- |
 | 11h45 | Repo público com 1º commit; `build/gtfs.ts` gera `shapes.json`/`stops.json`; leitura em stream do GPS funcionando; schemas desta spec congelados |
 | 12h30 | P1: fallback 78 s/ponto gera os **dois CSVs completos** e commitados (piso de 46%). P4: deploy "hello" no Vercel com relógio simulado |
-| 13h30 | P1: `trechos.json` + ETA H1/H2 medido nos 5 exemplos. P2: headway e comboio/buraco batendo com o guia da 629. P3: `replay/<regiao>.json` + `/api/eta` |
-| 14h30 | `/api/estado` devolve relatórios dos 4 níveis; `/ponto` usável; triagem LLM respondendo para 1 evento |
+| 13h30 | P1: `trechos.json` + ETA H1/H2 medido nos 5 exemplos. P2: headway e comboio/buraco batendo com o guia da 629. P3: `replay/<regiao>.json` + `/api/eta`. Líder: `engine/agentes/` (runtime, roteamento pai e filho, verificador, log) com 1 agente de linha rodando ponta a ponta |
+| 14h30 | `/api/estado` devolve relatórios dos 4 níveis; `/ponto` usável; agentes Linha e Regional rodando no tick da demo, Ônibus e Rota acordando por gatilho; custo e latência por tick medidos |
 | 15h30 | Fluxo CCO completo no deploy: alerta → triagem → decisão gravada. Alocação gulosa com proposta. `/ir` com opção direta |
 | 16h15 | **Congela funcionalidade.** CSVs finais de previsão regenerados e medidos; `eventos.csv` gerado; uma pessoa do time opera a triagem de ≥ 20 eventos para `decisoes.csv` |
 | 16h45 | README completo com exemplo de teste; teste do deploy em aba anônima por alguém de fora do nível; `pnpm check` e `pnpm build` |
@@ -252,19 +285,25 @@ Log append-only (`decisoes`): uma entrada por triagem e por decisão humana, com
 | Projeção errada em shape que se cruza | Janela de busca por `s` anterior; teste com a 629 contra `chegadas-observadas.csv` |
 | `viagem_nao_saiu` com falso positivo | Confiança com teto 0,6 e triagem obrigatória |
 | Ganho de alocação contestado | Fórmula e proxy expostos na UI; rótulo "estimativa" |
+| Custo e latência de LLM por tick | Só escopo com gatilho chama modelo; teto por nível e tick; pool de 16; orçamento de 45 s; Haiku nos níveis de volume; cache de prompt por nível; tokens e custo no log e na UI |
+| Modelo inventa número ou veículo | Saída JSON estrita e verificador por nível; reprovou 2 vezes, relatório de regra com `verificacao: "falhou"` |
+| CSV de previsão não reprodutível | O agente escolhe correção entre opções da ferramenta; a correção só entra se ganhar no histórico; o CSV de regra das 12h30 continua sendo o piso |
+| Rate limit da API | Lote pela Message Batches API; ao vivo, retry com `retry-after` e queda para relatório de regra |
 
 ## 8. Cortes de escopo, em ordem
 
 1. Bônus GTFS-realtime.
 2. Ação `encurtar_viagem` e ajuste de rota na alocação.
 3. Passageiro em linguagem natural.
-4. Baldeação no `/ir` (fica só linha direta).
-5. Mapa (fica lista/tabela por linha).
-6. Mais de uma região na demo.
-7. Fator ao vivo `r_j` de outros veículos (fica `r_v`).
-8. Alocação entre linhas (fica só `segurar_no_ponto`).
+4. Agente Ônibus por LLM (o nível volta ao relatório de regra; o CSV de previsão já tem o de regra como piso).
+5. Baldeação no `/ir` (fica só linha direta).
+6. Mapa (fica lista/tabela por linha).
+7. Agente Rota por LLM (volta ao relatório de regra).
+8. Mais de uma região na demo.
+9. Fator ao vivo `r_j` de outros veículos (fica `r_v`).
+10. Alocação entre linhas (fica só `segurar_no_ponto`).
 
-Nunca cortar: os dois CSVs de previsão, deploy, relógio simulado visível, triagem LLM com decisão humana gravada.
+Nunca cortar: os dois CSVs de previsão, deploy, relógio simulado visível, agentes LLM de Linha e Regional, decisão humana gravada.
 
 ## 9. Exemplo de teste para o README (rascunho)
 
@@ -278,10 +317,12 @@ Nunca cortar: os dois CSVs de previsão, deploy, relógio simulado visível, tri
 | # | Decisão | Recomendação | Quem decide |
 | --- | --- | --- | --- |
 | 1 | Onde gravar decisões humanas no deploy (Vercel não tem disco gravável) | Vercel Blob ou KV se der em 20 min; senão `localStorage` + exportar CSV, e `entregas/decisoes.csv` commitado com as decisões que uma pessoa do time tomou | Regional |
-| 2 | Modelo da triagem | `claude-haiku-5-5` (rápido e barato; o detector é por regras, então atende ao "modelo diferente"), configurável por `TRIAGE_MODEL` | Regional |
+| 2 | Modelo de cada nível | Ônibus e Linha `claude-haiku-5-5` (volume), Rota `claude-sonnet-5-5`, Regional `claude-opus-5-5` (triagem e diretivas); configurável por `AGENTE_MODELO_<NIVEL>`. Linha e Regional precisam ficar em modelos diferentes ("modelo diferente") | líder |
 | 3 | Região e dia da demo | Zona Norte, sábado A, 10h00 às 11h10 | líder |
 | 4 | Proxy de demanda | `3600 / headway planejado`, declarado na tela; multiplicar por nº de pontos só se sobrar tempo | Regional |
 | 5 | Definição de corredor | Trechos contíguos com ≥ 3 linhas; se fragmentar demais, fixar à mão 3 ou 4 corredores da região da demo | Rota |
 | 6 | Limiares numéricos (pesos do fator ao vivo, τ, janelas, limites) | São ponto de partida. Cada dono calibra no histórico (treino em 2 sábados, teste no 3º) e registra o valor final na ficha | cada dono |
 | 7 | Nomes dos donos | Trocar P1..P4 nas fichas | líder |
 | 8 | Repositório público | `git` não está instalado na máquina do líder; instalar e criar o repo antes de 12h (regra 1: 1º commit depois das 10h) | líder |
+| 9 | Superfície dos agentes | Messages API com orquestrador próprio em `engine/agentes/`; Managed Agents só delega um nível e tem 25 subagentes por sessão | líder |
+| 10 | Tetos por tick | 40 ônibus, 20 linhas, 8 corredores, 1 regional por região; pool 16; 45 s. Calibrar com custo e latência medidos às 14h30 | líder |
