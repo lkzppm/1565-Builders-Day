@@ -2,13 +2,14 @@
 
 Everything known before the problem statement, so the first 30 minutes after kickoff go to deciding, not researching.
 
-| File                   | What                                                                                          | When to read                                                |
-| ---------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `00-event.md`          | Builders Day facts: rules, tracks, schedule, hosts, what's still unknown                      | Before kickoff, and before submitting                       |
-| `01-stack.md`          | What's installed, where each library's docs live, what's prebuilt, what's missing             | Before writing any code                                     |
-| `02-agent-playbook.md` | How to put an AI agent at the center of this app (Claude API, ui-sdk agent bridge)            | When designing the agent                                    |
-| `03-rio-context.md`    | Prefeitura do Rio data and API landscape, earlier city hackathons, 1565 Mural themes          | If the track is Prefeitura, or the problem touches the city |
-| `04-problem-intake.md` | Template to fill in when the problem arrives, plus the day's timebox and submission checklist | At kickoff                                                  |
+| File                   | What                                                                                                                    | When to read                                                |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `00-event.md`          | Builders Day facts: rules, tracks, schedule, hosts, what's still unknown                                                | Before kickoff, and before submitting                       |
+| `01-stack.md`          | What's installed, where each library's docs live, what's prebuilt, what's missing                                       | Before writing any code                                     |
+| `02-agent-playbook.md` | How to put an AI agent at the center of this app (Claude API, ui-sdk agent bridge)                                      | When designing the agent                                    |
+| `03-rio-context.md`    | Prefeitura do Rio data and API landscape, earlier city hackathons, 1565 Mural themes                                    | If the track is Prefeitura, or the problem touches the city |
+| `04-problem-intake.md` | Template to fill in when the problem arrives, plus the day's timebox and submission checklist                           | At kickoff                                                  |
+| `05-traffic-3d.md`     | 3D traffic map: prior art, the live SMTR feeds, what is wired in `lib/traffic` and `components/map`, the agent proposal | Before touching the map or the traffic data                 |
 
 ## When the problem arrives
 

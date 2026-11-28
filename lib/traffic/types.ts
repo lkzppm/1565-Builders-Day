@@ -1,0 +1,46 @@
+// The one shape the map and the agent tools read. Every data source (the SMTR live feeds today,
+// the hackathon dataset when it arrives) is normalized to this in its own adapter.
+
+export type VehicleMode = "onibus" | "brt";
+
+export type Vehicle = {
+  id: string;
+  mode: VehicleMode;
+  /** SMTR's internal route key (e.g. O0849AAA0A), not the number painted on the bus. */
+  routeId: string | null;
+  lng: number;
+  lat: number;
+  speedKmh: number;
+  /** Degrees clockwise from north, when the source reports it. */
+  bearing: number | null;
+  /** Unix seconds of the GPS fix. */
+  timestamp: number;
+};
+
+/** One square of the congestion grid: every vehicle seen inside it, averaged. */
+export type TrafficCell = {
+  lng: number;
+  lat: number;
+  vehicles: number;
+  avgSpeedKmh: number;
+  /** Share of the cell's vehicles moving under SLOW_KMH, 0 to 1. */
+  slowShare: number;
+};
+
+export type TrafficSnapshot = {
+  source: "smtr-gtfs-rt";
+  /** Unix seconds. */
+  fetchedAt: number;
+  vehicles: Vehicle[];
+  cells: TrafficCell[];
+};
+
+export const SLOW_KMH = 10;
+export const FREE_KMH = 25;
+
+export type SpeedBand = "slow" | "medium" | "free";
+
+export function speedBand(kmh: number): SpeedBand {
+  if (kmh < SLOW_KMH) return "slow";
+  return kmh < FREE_KMH ? "medium" : "free";
+}

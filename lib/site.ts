@@ -7,5 +7,6 @@ export const site = {
 
 export const NAV = [
   { href: "/", label: "Overview" },
+  { href: "/mapa", label: "Mapa" },
   { href: "/kit", label: "Kit" },
 ] as const;

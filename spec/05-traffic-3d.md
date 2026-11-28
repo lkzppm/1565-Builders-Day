@@ -1,0 +1,55 @@
+# Traffic in 3D: prior art, data, and what is wired
+
+Researched and built 2026-11-28. Idea: a 3D model of sections of Rio showing traffic in real time, with an agent working on top of it. The official dataset had not been handed out when this was written; `spec/problem.md` outranks this file once it exists.
+
+## Prior art (web search, 2026-11-28)
+
+| Project                                            | What it is                                                                     | Takeaway                                                              |
+| -------------------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `nagix/mini-tokyo-3d` (MIT)                        | Real-time 3D map of Tokyo transit: Mapbox GL + three.js custom layer + deck.gl | The reference for the genre. Nothing equivalent exists for Rio        |
+| `bilawalsidhu/gods-eye-view` PR #1481              | Cesium globe; added Rio buses and BRT from SMTR's GTFS-RT feeds                | Source of the feed URLs; its reviewers measured speed as m/s          |
+| `apps-rafa/rio-onibus-tracker`                     | Leaflet 2D map of Rio buses, behind a login                                    | Notes the GPS API has no CORS: proxy on the server                    |
+| `Miqell24/rio-bus-map`                             | MapLibre map of bus lines, map-matched to OSM (HMM)                            | Static geometry, no live positions                                    |
+| `RJ-SMTR` on GitHub (`app-monitoramento-realtime`) | The transport secretariat's own monitor (GPL v3)                               | The city already watches buses; COM RIO control center opened 2026-10 |
+| COR + Waze for Cities                              | The operations center receives Waze jams and incidents                         | Probably what "the traffic dataset" is (_inference_). Not public      |
+
+Nobody found shows Rio in 3D with live traffic, and none puts an agent on it. A viewer alone is not the product (see "The agent" below).
+
+## Live data that works today (verified from this repo)
+
+- Buses: `https://dados.mobilidade.rio/gtfs/realtime/onibus/vehicle-positions`
+- BRT: `https://dados.mobilidade.rio/gtfs/realtime/brt/vehicle-positions`
+- GTFS-Realtime protobuf, no key, CC BY 4.0, tagged beta. About 1,500 buses and 180 BRT vehicles at 10:00 on a Saturday. `position.speed` is **m/s**. Fixes are 30 s to a few minutes old. Rate limit per the catalog: 5 req/s, 60 req/min. No CORS.
+- Route ids are internal keys (`O0849AAA0A`); the public line number needs `routes.txt` from the static GTFS at `https://dados.mobilidade.rio/gtfs/schedule` (_unverified_, from a third-party README).
+- The older JSON endpoints (`/gps/sppo`, `/gps/brt`) are being switched off by 2026-11-30. Don't use them.
+- Bus GPS is a **probe** of traffic, not traffic itself: a slow bus may be at a stop. Say so in the pitch.
+
+## What is wired
+
+| Path                       | What                                                                                    |
+| -------------------------- | --------------------------------------------------------------------------------------- |
+| `lib/traffic/types.ts`     | `Vehicle`, `TrafficCell`, `TrafficSnapshot`: the shape every source is normalized to    |
+| `lib/traffic/smtr.ts`      | Fetches and decodes the two feeds (filters stale fixes and fixes outside the city)      |
+| `lib/traffic/grid.ts`      | 400 m grid: vehicles, average speed and slow share per cell                             |
+| `lib/traffic/snapshot.ts`  | `getTrafficSnapshot()`, cached 15 s in memory. Call this from agent tools too           |
+| `lib/traffic/sections.ts`  | Camera presets: Cidade, Centro, Zona Sul, Zona Norte, Barra                             |
+| `app/api/traffic/route.ts` | `GET /api/traffic`, the browser's proxy to the feeds                                    |
+| `components/map/`          | MapLibre GL 6 (3D buildings from OpenFreeMap vector tiles, keyless) + deck.gl 9 overlay |
+| `app/mapa/page.tsx`        | The page, at `/mapa`                                                                    |
+
+Stack choice: MapLibre + deck.gl instead of three.js or Cesium, because extruded buildings come free from OSM tiles and deck.gl layers (`ColumnLayer`, `ScatterplotLayer`, later `TripsLayer`, `PathLayer`, `HeatmapLayer`) take plain arrays. vgpu stays for backdrops.
+
+Gotchas:
+
+- MapLibre 6 ships its worker as a separate file: `scripts/copy-map-worker.mjs` copies it to `public/maplibre/` before `dev` and `build`.
+- MapLibre sets `position: relative` on its container, so the container sits inside a positioned wrapper.
+- Map and layer colors are read from the tokens at runtime (`components/map/read-tokens.ts`) and re-read on theme change.
+- Add a new deck.gl layer package with `pnpm add @deck.gl/<name>@9.4.2` (versions must match).
+
+## When the dataset arrives
+
+Write one adapter next to `smtr.ts` that returns `Vehicle[]` (or add a new type for road segments or incidents), and merge it in `snapshot.ts`. If it is Waze-style jams (line geometries with speed), draw them with `PathLayer`. If it is historical, drive `TripsLayer` with a time slider.
+
+## The agent (the judges score this)
+
+Agents in production are an evaluation focus. The map is the agent's workspace, not the product. Candidate (_proposal_, pending the brief): an operator at COR or SMTR asks or is alerted; the agent calls tools over the snapshot (`slowest_cells`, `vehicles_in_area`, `compare_with_usual`, `fly_to_section`, `highlight_cells`) and its steps show on the map as it works. `@anthropic-ai/sdk` and `zod` are installed; see `02-agent-playbook.md` and load the `claude-api` skill before writing it.

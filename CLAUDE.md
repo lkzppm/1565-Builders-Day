@@ -15,6 +15,7 @@ This repo is for **Builders Day · 1565 × Taicor** (Rio, 2026-11-28): build wit
 | `spec/02-agent-playbook.md` | Building the agent: Claude API surfaces, models, ui-sdk agent bridge        |
 | `spec/03-rio-context.md`    | Prefeitura do Rio data and APIs, earlier city hackathons                    |
 | `spec/04-problem-intake.md` | Intake template, timebox, submission checklist                              |
+| `spec/05-traffic-3d.md`     | 3D traffic map: prior art, live SMTR feeds, what is wired, agent proposal   |
 | `spec/problem.md`           | The brief, verbatim, once it exists. It outranks everything else in `spec/` |
 
 What the event requires of the product:
@@ -48,6 +49,8 @@ What the event requires of the product:
 | `components/ui/`                   | Button, theme switch, header/nav/footer, page transition, toaster, pill tabs, icons |
 | `components/motion/`               | Reveal, Stagger, CountUp, Spotlight                                                 |
 | `components/gpu/`                  | `<GpuBackdrop variant="halftone" \| "cells" \| "aurora">` and its vgpu renderer     |
+| `components/map/`, `app/mapa/`     | The 3D traffic map at `/mapa`: MapLibre GL (OSM buildings) + deck.gl layers         |
+| `lib/traffic/`, `app/api/traffic/` | Live bus/BRT positions from SMTR, normalized and gridded; `getTrafficSnapshot()`    |
 | `components/kit/`                  | Demos for /kit, HueTuner, StackRow                                                  |
 | `styles/`                          | tokens, motion, site chrome, buttons, ui-sdk part styles                            |
 | `lib/site.ts`                      | Project name, description, nav links                                                |
