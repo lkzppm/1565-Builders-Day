@@ -11,6 +11,7 @@ import {
 } from "@/lib/swarm/types";
 import type { MapFrame } from "../frame";
 import type { MapColors } from "../map-style";
+import { mapTip } from "../map-tip";
 import { characterEyes, characterMesh } from "../models/character-meshes";
 import { toDeckMesh } from "../models/mesh-kit";
 import type { Rgb } from "../read-tokens";
@@ -456,37 +457,40 @@ const KIND_NAME: Record<SwarmMessage["kind"], string> = {
 export const authorName = (author: string) =>
   author === "regra" ? "regra (sem modelo)" : author.startsWith("llm:") ? author.slice(4) : author;
 
-// deck.gl styles its tooltip inline, so the tokens go in as inline styles too.
-const TOOLTIP_STYLE = {
-  maxWidth: "22rem",
-  padding: "0.5rem 0.625rem",
-  borderRadius: "0.5rem",
-  background: "var(--bg-raised)",
-  boxShadow: "var(--shadow-pop)",
-  color: "var(--fg)",
-  fontSize: "0.8125rem",
-  lineHeight: "1.35",
-  whiteSpace: "pre-line",
+const STATE_TINT: Record<SwarmState, string> = {
+  ok: "var(--success)",
+  atencao: "var(--warning)",
+  critico: "var(--danger)",
 };
 
-/** The tooltip for a picked object of a "swarm-" layer, or null. */
-export function swarmTooltip(
-  info: PickingInfo,
-): { text: string; style?: Record<string, string> } | null {
+/** The card for a picked object of a "swarm-" layer (map-tip.ts), or null. */
+export function swarmTooltip(info: PickingInfo) {
   const { layer, object } = info;
   if (!layer || !object || !layer.id.startsWith("swarm-")) return null;
   if (layer.id === "swarm-messages") {
     const { message, from, to } = object as Packet;
-    return {
-      style: TOOLTIP_STYLE,
-      text: `${KIND_NAME[message.kind]} · ${from.agent.label} → ${to.agent.label}\n${message.text}`,
-    };
+    return mapTip({
+      // A report goes up to the superior; a query or a directive comes down.
+      icon: message.kind === "relatorio" ? "sobe" : "desce",
+      tint: `var(--agent-${from.agent.level})`,
+      kicker: KIND_NAME[message.kind],
+      title: `${from.agent.label} → ${to.agent.label}`,
+      facts: [{ text: STATE_NAME[message.state], dot: STATE_TINT[message.state] }],
+      body: message.text,
+    });
   }
   if (!layer.id.startsWith("swarm-agents-")) return null;
   const { agent } = object as Node;
-  const status = `${STATE_NAME[agent.state]}${agent.awake ? "" : " · dormindo"}`;
-  return {
-    style: TOOLTIP_STYLE,
-    text: `${agent.label}\n${LEVEL_NAME[agent.level]} · ${status}\n${agent.summary}\nAutor: ${authorName(agent.author)}`,
-  };
+  return mapTip({
+    icon: "agente",
+    tint: `var(--agent-${agent.level})`,
+    kicker: LEVEL_NAME[agent.level],
+    title: agent.label,
+    facts: [
+      { text: STATE_NAME[agent.state], dot: STATE_TINT[agent.state] },
+      ...(agent.awake ? [] : [{ text: "dormindo" }]),
+    ],
+    body: agent.summary,
+    note: `Autor: ${authorName(agent.author)}`,
+  });
 }
