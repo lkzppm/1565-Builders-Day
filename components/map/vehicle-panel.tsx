@@ -26,6 +26,8 @@ export type VehiclePanelProps = {
   onClose: () => void;
   /** "Ver a linha": the screen shows that whole line. Without it the action is not offered. */
   onShowLine?: (line: string) => void;
+  /** Extra content a screen adds at the end of the panel (the Prefeitura's agents above it). */
+  children?: ReactNode;
 };
 
 const MODE_ICON = { onibus: BusIcon, brt: BrtIcon, metro: MetroIcon } as const;
@@ -67,7 +69,13 @@ function useVehicle(vehicleId: string | null, snapshot: TrafficSnapshot | null) 
 }
 
 /** What is known about one vehicle, in a bar at the left of the map. */
-export function VehiclePanel({ vehicleId, snapshot, onClose, onShowLine }: VehiclePanelProps) {
+export function VehiclePanel({
+  vehicleId,
+  snapshot,
+  onClose,
+  onShowLine,
+  children,
+}: VehiclePanelProps) {
   const { vehicle, lost, samples } = useVehicle(vehicleId, snapshot);
   const reduce = useReducedMotion();
   const headingId = useId();
@@ -95,7 +103,9 @@ export function VehiclePanel({ vehicleId, snapshot, onClose, onShowLine }: Vehic
             samples={samples}
             onClose={onClose}
             onShowLine={onShowLine}
-          />
+          >
+            {children}
+          </PanelBody>
         </motion.aside>
       ) : null}
     </AnimatePresence>
@@ -142,6 +152,7 @@ function PanelBody({
   samples,
   onClose,
   onShowLine,
+  children,
 }: {
   headingId: string;
   vehicle: Vehicle;
@@ -150,6 +161,7 @@ function PanelBody({
   samples: SpeedSample[];
   onClose: () => void;
   onShowLine?: (line: string) => void;
+  children?: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -259,6 +271,7 @@ function PanelBody({
           Ver a linha {estimated ? vehicle.line.replace(/^L/, "") : vehicle.line}
         </Button>
       ) : null}
+      {children}
     </div>
   );
 }

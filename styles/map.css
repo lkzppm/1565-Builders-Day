@@ -635,8 +635,8 @@
   border: 1px solid var(--line);
   border-radius: 0.875rem;
   background: var(--glass);
-  backdrop-filter: blur(20px) saturate(170%);
   -webkit-backdrop-filter: blur(20px) saturate(170%);
+  backdrop-filter: blur(20px) saturate(170%);
   box-shadow: var(--shadow-pop);
 }
 
@@ -652,8 +652,8 @@
 .traffic-map[data-chrome="floating"] .maplibregl-ctrl-attrib.maplibregl-compact {
   border: 1px solid var(--line);
   background: var(--glass);
-  backdrop-filter: blur(20px) saturate(170%);
   -webkit-backdrop-filter: blur(20px) saturate(170%);
+  backdrop-filter: blur(20px) saturate(170%);
   color: var(--fg);
 }
 
