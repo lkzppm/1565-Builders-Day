@@ -1,0 +1,42 @@
+{
+  "name": "buildersday",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "biome check",
+    "format": "biome check --write",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "shaders": "for f in components/gpu/shaders/*.wgsl; do vgpu check \"$f\" --require-validation > /dev/null || exit 1; echo \"ok $f\"; done",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm shaders"
+  },
+  "dependencies": {
+    "@ui-sdk/core": "0.1.0-beta.17",
+    "@ui-sdk/react": "0.1.0-beta.17",
+    "motion": "14.14.0",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vgpu": "0.6.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@tailwindcss/turbopack": "4.3.5",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.13",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vgpu/wgsl": "0.6.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "jsdom": "^31.0.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "^5",
+    "vitest": "5.1.2"
+  },
+  "packageManager": "pnpm@11.25.0"
+}

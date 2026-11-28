@@ -1,0 +1,321 @@
+/*
+ * Buttons (components/ui/button.tsx). The face is a ::before layer and the shadow an ::after
+ * layer behind it, so every press is transform-only.
+ * - primary, secondary, danger: a flat face that lifts off its offset shadow on hover and presses
+ *   into it on pointer-down (the cartoon hand of IDEM and ARKS).
+ * - ghost: a fill that fades in on hover. quiet: text and an arrow. glow: a gradient face with a
+ *   soft glow and a shine that sweeps across on hover. Those three scale on press.
+ * Hover only for fine pointers; movement only without prefers-reduced-motion.
+ */
+@layer components {
+  .btn {
+    --btn-h: 2.75rem;
+    --btn-px: 1.25rem;
+    --btn-fs: 0.9375rem;
+    --btn-face: transparent;
+    --btn-edge: transparent;
+    --btn-shadow: transparent;
+    --btn-ink: var(--fg);
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    height: var(--btn-h);
+    padding: 0 var(--btn-px);
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--btn-ink);
+    font: inherit;
+    font-size: var(--btn-fs);
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      transform 240ms var(--ease-back),
+      color 150ms ease;
+  }
+
+  .btn::before,
+  .btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    transition:
+      transform 240ms var(--ease-back),
+      opacity 220ms var(--ease-out),
+      background-color 150ms ease,
+      border-color 150ms ease,
+      box-shadow 150ms ease;
+  }
+
+  .btn::before {
+    z-index: -1;
+    border: 2px solid var(--btn-edge);
+    background: var(--btn-face);
+  }
+
+  .btn::after {
+    z-index: -2;
+    background: var(--btn-shadow);
+    transform: translate(3px, 3px);
+  }
+
+  .btn svg {
+    width: 1.05em;
+    height: 1.05em;
+    flex-shrink: 0;
+  }
+
+  .btn-sm {
+    --btn-h: 2.25rem;
+    --btn-px: 1rem;
+    --btn-fs: 0.875rem;
+  }
+
+  .btn-lg {
+    --btn-h: 3.25rem;
+    --btn-px: 1.625rem;
+    --btn-fs: 1rem;
+  }
+
+  .btn-icon {
+    width: var(--btn-h);
+    padding: 0;
+  }
+
+  .btn-primary {
+    --btn-face: var(--primary);
+    --btn-edge: var(--primary);
+    --btn-shadow: color-mix(in oklab, var(--primary) 45%, var(--fg));
+    --btn-ink: var(--primary-fg);
+  }
+
+  .btn-secondary {
+    --btn-face: var(--bg);
+    --btn-edge: var(--line-strong);
+    --btn-shadow: var(--line-strong);
+  }
+
+  .btn-danger {
+    --btn-face: var(--danger);
+    --btn-edge: var(--danger);
+    --btn-shadow: color-mix(in oklab, var(--danger) 45%, var(--fg));
+    --btn-ink: var(--primary-fg);
+  }
+
+  .btn-ghost::after,
+  .btn-quiet::before,
+  .btn-quiet::after {
+    content: none;
+  }
+
+  .btn-quiet {
+    --btn-h: 2.25rem;
+    --btn-ink: var(--accent);
+    padding: 0 0.25rem;
+  }
+
+  .btn-glow {
+    --btn-ink: var(--primary-fg);
+  }
+
+  .btn-glow::before {
+    border: 0;
+    background: linear-gradient(120deg, var(--primary), var(--accent-2));
+  }
+
+  .btn-glow::after {
+    inset: 12% 10% -6%;
+    background: linear-gradient(120deg, var(--primary), var(--accent-2));
+    filter: blur(14px);
+    opacity: 0.45;
+    transform: translateY(4px) scale(0.92);
+  }
+
+  .btn-shine {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  .btn-shine::before {
+    content: "";
+    position: absolute;
+    inset: -20% auto -20% 0;
+    width: 40%;
+    background: linear-gradient(100deg, transparent, oklch(1 0 0 / 0.45), transparent);
+    transform: translateX(-160%) skewX(-14deg);
+  }
+
+  .btn-label {
+    display: inline-flex;
+    align-items: center;
+    gap: inherit;
+    transition: opacity 150ms var(--ease-out);
+  }
+
+  .btn-arrow {
+    transition:
+      transform 280ms var(--ease-back),
+      opacity 150ms var(--ease-out);
+  }
+
+  /* Pending (a press handler that returned a Promise): the label gives way to a spinner. */
+  .btn-spinner {
+    position: absolute;
+    inset: 0;
+    width: 1.1em;
+    height: 1.1em;
+    margin: auto;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    opacity: 0;
+    scale: 0.6;
+    animation: spin 700ms linear infinite paused;
+    transition:
+      opacity 150ms var(--ease-out),
+      scale 200ms var(--ease-out);
+  }
+
+  .btn[data-pending] {
+    filter: none;
+    cursor: progress;
+  }
+
+  .btn[data-pending] .btn-spinner {
+    opacity: 1;
+    scale: 1;
+    animation-play-state: running;
+    transition-delay: 150ms;
+  }
+
+  .btn[data-pending] :is(.btn-label, .btn-arrow) {
+    opacity: 0;
+    transition-delay: 150ms;
+  }
+
+  .btn:is(:disabled, [data-disabled], [aria-disabled="true"]) {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .btn:focus-visible {
+    outline: none;
+  }
+
+  .btn:focus-visible::before {
+    box-shadow:
+      0 0 0 3px var(--bg),
+      0 0 0 5px var(--accent);
+  }
+
+  .btn-quiet:focus-visible {
+    border-radius: 0.5rem;
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .btn-secondary:not(:disabled, [data-disabled]):hover {
+      --btn-edge: var(--accent);
+      --btn-shadow: var(--accent);
+    }
+
+    .btn-ghost:not(:disabled, [data-disabled]):hover::before {
+      background: color-mix(in oklab, var(--fg) 8%, transparent);
+    }
+
+    .btn-quiet:not(:disabled, [data-disabled]):hover {
+      --btn-ink: var(--fg);
+    }
+
+    .btn-glow:not(:disabled, [data-disabled]):hover::after {
+      opacity: 0.8;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @media (hover: hover) and (pointer: fine) {
+      .btn:is(.btn-primary, .btn-secondary, .btn-danger):not(:disabled, [data-disabled]):hover {
+        transform: translate(-2px, -2px);
+      }
+
+      .btn:is(.btn-primary, .btn-secondary, .btn-danger):not(
+          :disabled,
+          [data-disabled]
+        ):hover::after {
+        transform: translate(5px, 5px);
+      }
+
+      .btn:not(:disabled, [data-disabled]):hover .btn-arrow {
+        transform: translateX(4px);
+      }
+
+      .btn-glow:not(:disabled, [data-disabled]):hover {
+        transform: translateY(-1px);
+      }
+
+      .btn-glow:not(:disabled, [data-disabled]):hover::after {
+        transform: translateY(7px) scale(1);
+      }
+
+      .btn-glow:not(:disabled, [data-disabled]):hover .btn-shine::before {
+        transform: translateX(320%) skewX(-14deg);
+        transition: transform 750ms var(--ease-out);
+      }
+    }
+
+    .btn:is(.btn-primary, .btn-secondary, .btn-danger):focus-visible {
+      transform: translate(-2px, -2px);
+    }
+
+    .btn:is(.btn-primary, .btn-secondary, .btn-danger):focus-visible::after {
+      transform: translate(5px, 5px);
+    }
+
+    .btn:is(.btn-primary, .btn-secondary, .btn-danger):not(:disabled, [data-disabled]):active {
+      transform: translate(3px, 3px);
+      transition-duration: 80ms;
+    }
+
+    .btn:is(.btn-primary, .btn-secondary, .btn-danger):not(
+        :disabled,
+        [data-disabled]
+      ):active::after {
+      transform: translate(0, 0);
+      transition-duration: 80ms;
+    }
+
+    .btn:is(.btn-ghost, .btn-quiet, .btn-glow):not(:disabled, [data-disabled]):active {
+      transform: scale(0.97);
+      transition: transform 120ms var(--ease-out);
+    }
+  }
+
+  /* Anything else pressable answers on pointer-down. */
+  .press {
+    transition: transform 160ms var(--ease-out);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .press:active {
+      transform: scale(0.97);
+    }
+  }
+}

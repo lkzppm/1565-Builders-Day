@@ -1,0 +1,516 @@
+/* Site chrome and page building blocks. No new colors: only the tokens of styles/tokens.css. */
+@layer components {
+  /* ui-sdk's web.css underlines and recolors every link; a link here shows it is one through its
+   * own component (buttons, nav links) or a utility class. */
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .page-width {
+    width: 100%;
+    max-width: 72rem;
+    margin-inline: auto;
+    padding-inline: clamp(1.25rem, 4vw, 2.5rem);
+  }
+
+  .display {
+    font-size: clamp(2.6rem, 6.4vw, 4.9rem);
+    font-weight: 650;
+    line-height: 1.02;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+
+  .title {
+    font-size: clamp(1.75rem, 3.4vw, 2.5rem);
+    font-weight: 650;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
+  .lede {
+    font-size: clamp(1.0625rem, 1.5vw, 1.25rem);
+    line-height: 1.55;
+    letter-spacing: -0.005em;
+    color: var(--fg-muted);
+    text-wrap: pretty;
+  }
+
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  .gradient-text {
+    background: linear-gradient(110deg, var(--accent), var(--accent-2));
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+  }
+
+  .card {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg-raised);
+    box-shadow: var(--shadow-card);
+  }
+
+  .material {
+    background: var(--glass);
+    backdrop-filter: blur(20px) saturate(170%);
+    -webkit-backdrop-filter: blur(20px) saturate(170%);
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklab, var(--fg) 5%, transparent),
+      0 1px 0 var(--line);
+  }
+
+  .code {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    background: var(--bg-sunken);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  kbd {
+    padding: 0.05rem 0.35rem;
+    border: 1px solid var(--line-strong);
+    border-bottom-width: 2px;
+    border-radius: 0.35rem;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+  }
+
+  /* The header: real material that pages scroll under (components/ui/site-header.tsx). */
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    height: 4rem;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+
+  .brand-mark {
+    width: 1.75rem;
+    height: 1.75rem;
+    color: var(--accent);
+    transition: rotate 420ms var(--ease-back);
+  }
+
+  .nav-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    height: 2.25rem;
+    padding: 0 0.875rem;
+    border-radius: 999px;
+    color: var(--fg-muted);
+    font-size: 0.875rem;
+    font-weight: 550;
+    transition: color 150ms ease;
+  }
+
+  .nav-link:hover,
+  .nav-link[aria-current="page"] {
+    color: var(--fg);
+  }
+
+  .nav-link-label {
+    position: relative;
+    z-index: 1;
+    display: inline-block;
+    transition: transform 140ms var(--ease-out);
+  }
+
+  .nav-hover {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--fg) 8%, transparent);
+  }
+
+  .nav-dot {
+    position: absolute;
+    bottom: 1px;
+    left: calc(50% - 2.5px);
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  /* The theme switch: a ui-sdk Switch whose thumb slides on a springy curve and sits under the
+   * icon of the theme in effect. Transitions wait for the first paint (data-ready). */
+  .theme-switch[data-slot="switch"] {
+    position: relative;
+    justify-content: space-between;
+    width: 3.5rem;
+    height: 2rem;
+    padding: 0 0.4375rem;
+    border: 1.5px solid var(--line-strong);
+    background: var(--bg-raised);
+    color: var(--fg-muted);
+  }
+
+  .theme-switch[data-slot="switch"][data-checked] {
+    border-color: var(--line-strong);
+    background: var(--bg-raised);
+  }
+
+  .theme-switch svg {
+    position: relative;
+    z-index: 1;
+    width: 0.9375rem;
+    height: 0.9375rem;
+  }
+
+  .theme-switch[data-checked] .theme-switch-moon,
+  .theme-switch:not([data-checked]) .theme-switch-sun {
+    color: var(--primary-fg);
+  }
+
+  .theme-switch [data-slot="switch-thumb"] {
+    position: absolute;
+    top: 2.5px;
+    left: 2.5px;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0;
+    background: var(--primary);
+    box-shadow: none;
+    translate: 0 0;
+  }
+
+  .theme-switch [data-slot="switch-thumb"][data-checked] {
+    margin: 0;
+    background: var(--primary);
+    translate: 1.5rem 0;
+  }
+
+  .theme-switch[data-ready] svg {
+    transition: color 200ms ease;
+  }
+
+  .theme-switch[data-ready] [data-slot="switch-thumb"] {
+    transition:
+      translate 320ms var(--ease-back),
+      scale 120ms var(--ease-out);
+  }
+
+  /* Small pill labels: the hero's eyebrow and the stack row. */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 1.875rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--bg-raised) 70%, transparent);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: var(--fg-muted);
+    font-size: 0.8125rem;
+    font-weight: 550;
+  }
+
+  .live-dot {
+    position: relative;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .live-dot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--accent);
+    animation: ping 2.4s var(--ease-out) infinite;
+  }
+
+  .stack-chip[data-slot="tooltip-trigger"] {
+    height: 2rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--bg-raised) 60%, transparent);
+    color: var(--fg-muted);
+    font-size: 0.8125rem;
+    font-weight: 550;
+    transition:
+      color 150ms ease,
+      border-color 150ms ease,
+      background-color 150ms ease,
+      transform 160ms var(--ease-out);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .stack-chip[data-slot="tooltip-trigger"]:hover {
+      border-color: color-mix(in oklab, var(--accent) 45%, var(--line));
+      background: color-mix(in oklab, var(--accent) 10%, var(--bg-raised));
+      color: var(--fg);
+    }
+  }
+
+  /* The hero: it slides up under the translucent header, so the backdrop fills the viewport. */
+  .hero {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    min-height: min(54rem, 100svh);
+    margin-top: -4rem;
+    padding-top: 4rem;
+    overflow: hidden;
+  }
+
+  .hero-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: radial-gradient(
+      58% 60% at 26% 52%,
+      color-mix(in oklab, var(--bg) 88%, transparent) 0%,
+      transparent 72%
+    );
+  }
+
+  /* The WebGPU backdrop (components/gpu/backdrop.tsx): fades in after its first frame, dips out
+   * while it swaps shaders, and gives way to a CSS dot grid without WebGPU. */
+  .backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .backdrop-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transition: opacity 900ms var(--ease-out);
+  }
+
+  .backdrop[data-state="live"] .backdrop-canvas {
+    opacity: 1;
+  }
+
+  .backdrop[data-state="live"] .backdrop-canvas[data-swapping] {
+    opacity: 0;
+    transition-duration: 180ms;
+  }
+
+  .backdrop-fallback {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    background-image: radial-gradient(
+      color-mix(in oklab, var(--fg) 16%, transparent) 1.2px,
+      transparent 1.7px
+    );
+    background-size: 18px 18px;
+    mask-image: linear-gradient(to bottom, #000 25%, transparent 90%);
+    transition: opacity 600ms var(--ease-out);
+  }
+
+  .backdrop[data-state="fallback"] .backdrop-fallback {
+    opacity: 1;
+  }
+
+  /* Cards that follow the pointer with a soft light (components/motion/spotlight.tsx). */
+  .spotlight {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg-raised);
+    box-shadow: var(--shadow-card);
+    transition:
+      transform 260ms var(--ease-out),
+      border-color 200ms ease;
+  }
+
+  .spotlight::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(
+      24rem circle at var(--mx, 50%) var(--my, 0%),
+      color-mix(in oklab, var(--accent) 16%, transparent),
+      transparent 70%
+    );
+    opacity: 0;
+    transition: opacity 300ms var(--ease-out);
+  }
+
+  .tile {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 1px solid color-mix(in oklab, var(--accent) 30%, var(--line));
+    border-radius: 0.75rem;
+    background: color-mix(in oklab, var(--accent) 12%, var(--bg-raised));
+    color: var(--accent);
+    transition: transform 320ms var(--ease-back);
+  }
+
+  .tile svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .spotlight:hover {
+      border-color: color-mix(in oklab, var(--accent) 35%, var(--line));
+    }
+
+    .spotlight:hover::before {
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+    .spotlight:hover {
+      transform: translateY(-3px);
+    }
+
+    .spotlight:hover .tile {
+      transform: scale(1.08) rotate(-6deg);
+    }
+
+    .brand:hover .brand-mark {
+      rotate: 90deg;
+    }
+  }
+
+  .stat-value {
+    font-size: clamp(2.5rem, 5vw, 3.5rem);
+    font-weight: 650;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The kit page (app/kit/page.tsx). */
+  .kit-section {
+    scroll-margin-top: 5rem;
+  }
+
+  .demo-label {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--fg-muted);
+  }
+
+  .toc-link {
+    display: inline-flex;
+    align-items: center;
+    height: 2rem;
+    padding: 0 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--fg-muted);
+    font-size: 0.8125rem;
+    font-weight: 550;
+    transition:
+      color 150ms ease,
+      border-color 150ms ease,
+      background-color 150ms ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .toc-link:hover {
+      border-color: color-mix(in oklab, var(--accent) 45%, var(--line));
+      background: color-mix(in oklab, var(--accent) 10%, transparent);
+      color: var(--fg);
+    }
+  }
+
+  .stage {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: calc(var(--radius) * 1.25);
+    background: var(--bg);
+  }
+
+  .swatch {
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    transition: background-color 200ms ease;
+  }
+
+  /* The hue slider's track shows the whole wheel at the accent's lightness. */
+  .hue-track[data-slot="slider-track"] {
+    height: 0.625rem;
+    background: linear-gradient(90deg in oklch longer hue, oklch(0.7 0.15 0), oklch(0.7 0.15 360));
+  }
+
+  .footer-link {
+    color: var(--fg-muted);
+    transition: color 150ms ease;
+  }
+
+  .footer-link:hover {
+    color: var(--fg);
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .live-dot::after {
+      animation: none;
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .material,
+    .chip {
+      background: var(--bg);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+  }
+}

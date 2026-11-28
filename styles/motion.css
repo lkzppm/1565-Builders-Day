@@ -1,0 +1,130 @@
+/*
+ * Page-level motion: route changes, the theme reveal and the hero entrance. Transform and
+ * opacity only (clip-path for the reveal), and every one has a reduced-motion form below.
+ */
+
+/* Route changes (components/ui/page.tsx): the old page leaves fast, the new one rises and settles. */
+::view-transition-old(.page-exit) {
+  animation: 150ms var(--ease-out) both vt-fade-out;
+}
+
+::view-transition-new(.page-enter) {
+  animation:
+    220ms var(--ease-out) 90ms both vt-fade-in,
+    420ms var(--ease-out) both vt-rise;
+}
+
+/* The header stays put above the pages while they change (components/ui/site-header.tsx). */
+.site-header {
+  view-transition-name: site-header;
+}
+
+::view-transition-group(site-header) {
+  animation: none;
+  z-index: 10;
+}
+
+::view-transition-old(site-header) {
+  display: none;
+}
+
+::view-transition-new(site-header) {
+  animation: none;
+}
+
+/* The theme switch: the new theme grows as a circle out of the toggle (lib/theme.ts). The header
+ * gives up its own name for it, so the circle sweeps over it too. */
+:root[data-theme-switch] .site-header {
+  view-transition-name: none;
+}
+
+:root[data-theme-switch]::view-transition-old(root),
+:root[data-theme-switch]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+:root[data-theme-switch]::view-transition-new(root) {
+  clip-path: circle(0 at var(--vt-x) var(--vt-y));
+  animation: theme-reveal 560ms var(--ease-in-out) forwards;
+}
+
+/* The hero's entrance: CSS, so it plays before hydration; --i orders it. */
+.enter {
+  animation: enter 640ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 70ms + 60ms);
+}
+
+@keyframes vt-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-rise {
+  from {
+    transform: translateY(14px);
+  }
+}
+
+@keyframes theme-reveal {
+  to {
+    clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y));
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rise, 12px));
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes ping {
+  from {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.8);
+  }
+}
+
+@keyframes slide-across {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(.page-enter) {
+    animation: 220ms var(--ease-out) both vt-fade-in;
+  }
+
+  .enter {
+    animation-name: fade-in;
+    animation-delay: 0ms;
+  }
+}

@@ -1,0 +1,6 @@
+allowBuilds:
+  sharp: false
+  unrs-resolver: false
+  # Dawn (Node WebGPU) for `vgpu check --require-validation` and headless shader renders.
+  "@vgpu/adapter-node": true
+  webgpu: true
