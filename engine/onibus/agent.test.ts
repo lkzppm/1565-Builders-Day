@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { makeShape, toLat, toLon, ts, type Gtfs, type Run, type TrackPt } from "../core.ts";
 import { classificarParada, estadoDoVeiculo, idEvento, LIMIARES, primeiraDeteccao, relatorioOnibus } from "./agent.ts";
-import type { Ctx } from "./predict.ts";
+import { estadoEm, predict, type Ctx } from "./predict.ts";
 
 // Serviço 100: "ida" e "ida-b" (0 a 6 km pelo eixo x, mesmo desenho com dois shape_id) e "parcial", que começa no km 3 da ida.
 const pontos = (de: number, ate: number): [number, string, number][] => {
@@ -132,4 +132,12 @@ test("o id segue o veículo quando o trecho escolhido troca de um tick para o ou
   expect(["13:09", "13:10", "13:11"].map((h) => rel(runs, h).eventos.map((e) => e.id_evento))).toEqual(Array(3).fill(["onibus:V4:atraso:2026-01-03T13:09:00Z"]));
   // só com o trecho de A, a regra teria disparado um tick antes: o id não pode depender de qual trecho está valendo
   expect(rel([runA], "13:10").eventos[0].id_evento).toBe("onibus:V4:atraso:2026-01-03T13:08:00Z");
+});
+test("predict recusa T anterior ao estado, que traria registros do futuro", () => {
+  const T = ts("2026-01-03T13:10:00Z");
+  const est = estadoEm(veiculoQuePara(1500, 45 * 60), T);
+  if (!est) throw new Error("sem estado");
+  expect(() => predict(est, "P1750", T - 60, ctx)).toThrow(/anterior ao estado/);
+  expect(predict(est, "P1750", T, ctx).chegada).toBeGreaterThan(T);
+  expect(predict(est, "P1750", T + 30, ctx).feita_em).toBe(T + 30);
 });

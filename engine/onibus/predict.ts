@@ -247,6 +247,8 @@ export function predictAll(est: Estado, ctx: Ctx = defaultCtx(), k = 15): Eta[] 
 
 /** ETA do veículo a um ponto. Reutilizável por Rota e Linha. Ponto fora dos próximos 40 do traçado: regra de bolso. */
 export function predict(est: Estado, stop_id: string, T: number = est.T, ctx: Ctx = defaultCtx()): Eta {
+  // o estado traz registros de até est.T: prever para antes disso usaria dado que ainda não existia em T
+  if (T < est.T) throw new Error(`predict: T (${T}) é anterior ao estado do veículo ${est.v} (${est.T}); monte o estado em T com estadoEm(runs, T)`);
   const e = T === est.T ? est : { ...est, T, idade: T - est.last.t };
   const hit = predictAll(e, ctx, 40).find((x) => x.stop_id === stop_id);
   if (hit) return hit;
