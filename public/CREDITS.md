@@ -11,7 +11,7 @@ Imagens e marcas de terceiros usadas no RioWay. A logomarca da Prefeitura do Rio
 - Posições de ônibus e BRT, nomes e trajetos das linhas: SMTR, Prefeitura do Rio de Janeiro (`dados.mobilidade.rio`).
 - Traçado e estações do metrô (`lib/traffic/metro-lines.json`) e o mapa de fundo: © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright), licença ODbL; mapa servido pelo OpenFreeMap.
 - Contorno do município do Rio de Janeiro (`lib/traffic/regions.json`, base da camada Regiões): © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright), licença ODbL, via Nominatim. A divisão em regiões é a regra operacional do RioWay, aproximada, não o limite oficial.
-- Endereços digitados na busca: consultados no Nominatim, do OpenStreetMap (© colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright), licença ODbL), pela rota do próprio app.
+- Endereços digitados na busca: consultados primeiro no "Buscador de endereços e logradouros SIURB", da Prefeitura da Cidade do Rio de Janeiro ([GeocodeServer](https://pgeo3.rio.rj.gov.br/arcgis/rest/services/Geocode/Geocode_composto_SIURB/GeocodeServer)), que procura na base de números de porta e no Cadastro de Logradouros (CADLOG). A página do serviço, lida em 28/11/2026, não traz texto de direitos autorais nem termos de uso. Se ele falhar ou não achar nada, a busca vai ao Nominatim, do OpenStreetMap (© colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright), licença ODbL). As duas consultas saem da rota do próprio app.
 
 ## Feito pelo time
 

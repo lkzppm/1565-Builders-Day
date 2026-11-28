@@ -62,7 +62,7 @@ https://rioway.vercel.app
 
 - Posições e velocidades: feeds da SMTR (`dados.mobilidade.rio`), sem chave, lidos a cada 15 a 20 segundos. A descrição da API não traz termo de licença; a fonte é citada como a organização pede: "SMTR, Prefeitura do Rio de Janeiro".
 - Nomes e trajetos das linhas: GTFS estático da SMTR. O trajeto é o planejado, não o percorrido.
-- A busca de endereço: o texto vai ao Nominatim, do OpenStreetMap, pela rota do próprio app (`/api/lugares`), só quando o passageiro confirma o que escreveu, nunca a cada letra. O navegador não chama o Nominatim; o servidor guarda as respostas em cache e faz no máximo uma consulta por segundo.
+- A busca de endereço: o texto vai primeiro ao localizador de endereços da Prefeitura (SIURB), que acha o número da porta na base oficial; só se ele falhar ou não achar nada vai ao Nominatim, do OpenStreetMap. As duas consultas saem da rota do próprio app (`/api/lugares`), só quando o passageiro confirma o que escreveu, nunca a cada letra. O navegador não chama esses serviços; o servidor guarda as respostas em cache e faz no máximo uma consulta por segundo a cada um.
 - A posição do passageiro, quando ele a concede: lida pelo navegador e usada só no aparelho, para as chegadas perto dele e para o caminho.
 - Os agentes: chamadas reais ao modelo, ferramentas reais sobre os dados ao vivo. O revisor é uma segunda execução do modelo, com prompt e ferramentas próprios, não uma regra fixa.
 

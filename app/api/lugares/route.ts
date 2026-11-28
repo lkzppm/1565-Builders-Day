@@ -1,97 +1,62 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { type Lugar, lugaresDe, normalizarConsulta, RIO_BOX } from "@/lib/cidadao/lugares";
+import {
+  type Fila,
+  type Geocodificacao,
+  geocodificar,
+  normalizarConsulta,
+} from "@/lib/cidadao/lugares";
 
-// Address search through Nominatim (OpenStreetMap), under its usage policy: requests come only when
-// the person confirms the text, at most one per second from this instance, cached, inside the Rio
-// box. Reading request.nextUrl keeps this handler out of the build-time prerender.
+// Address search: the Prefeitura's SIURB locator first, Nominatim (OpenStreetMap) as the fallback
+// (lib/cidadao/lugares.ts). Requests come only when the person confirms the text; each source gets
+// one call at a time, at most one per second from this instance, and answers are cached. Reading
+// request.nextUrl keeps this handler out of the build-time prerender.
 
-const NOMINATIM = "https://nominatim.openstreetmap.org/search";
 const USER_AGENT = process.env.GEOCODER_USER_AGENT || "transit-map-prototype/1.0";
 const GAP_MS = 1100;
-const TIMEOUT_MS = 8000;
 const MAX_WAITING = 10;
 const CACHE_SIZE = 200;
 const CACHE_MS = 24 * 60 * 60 * 1000;
 
 const Query = z.string().trim().min(3).max(120);
 
-const Result = z.object({
-  place_id: z.number().optional(),
-  osm_type: z.string().optional(),
-  osm_id: z.number().optional(),
-  lat: z.string(),
-  lon: z.string(),
-  name: z.string().optional(),
-  display_name: z.string().optional(),
-  address: z.record(z.string(), z.string()).optional(),
-});
-const Results = z.array(z.unknown());
+const cache = new Map<string, { at: number; busca: Geocodificacao }>();
 
-const cache = new Map<string, { at: number; lugares: Lugar[] }>();
-
-function cached(key: string): Lugar[] | undefined {
+function cached(key: string): Geocodificacao | undefined {
   const hit = cache.get(key);
   if (!hit) return undefined;
   if (Date.now() - hit.at > CACHE_MS) {
     cache.delete(key);
     return undefined;
   }
-  return hit.lugares;
+  return hit.busca;
 }
 
-function remember(key: string, lugares: Lugar[]) {
+function remember(key: string, busca: Geocodificacao) {
   cache.delete(key);
-  cache.set(key, { at: Date.now(), lugares });
+  cache.set(key, { at: Date.now(), busca });
   if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value as string);
 }
 
-// One upstream call at a time, each starting at least GAP_MS after the one before.
-let queue: Promise<unknown> = Promise.resolve();
-let lastStart = 0;
-let waiting = 0;
-
-function throttled<T>(task: () => Promise<T>): Promise<T> {
-  waiting++;
-  const run = queue.then(async () => {
-    const wait = lastStart + GAP_MS - Date.now();
-    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
-    lastStart = Date.now();
-    try {
-      return await task();
-    } finally {
-      waiting--;
-    }
-  });
-  queue = run.catch(() => undefined);
-  return run;
+/** One upstream call at a time, each starting at least GAP_MS after the one before. */
+function fila(): Fila {
+  let queue: Promise<unknown> = Promise.resolve();
+  let lastStart = 0;
+  return (task) => {
+    const run = queue.then(async () => {
+      const wait = lastStart + GAP_MS - Date.now();
+      if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+      lastStart = Date.now();
+      return task();
+    });
+    queue = run.catch(() => undefined);
+    return run;
+  };
 }
 
-async function geocode(q: string): Promise<Lugar[]> {
-  const url = new URL(NOMINATIM);
-  url.search = new URLSearchParams({
-    format: "jsonv2",
-    q,
-    countrycodes: "br",
-    viewbox: `${RIO_BOX.west},${RIO_BOX.north},${RIO_BOX.east},${RIO_BOX.south}`,
-    bounded: "1",
-    limit: "5",
-    addressdetails: "1",
-    "accept-language": "pt-BR",
-  }).toString();
-  const response = await fetch(url, {
-    headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-  if (!response.ok) throw new Error(`Nominatim ${response.status}`);
-  const list = Results.parse(await response.json());
-  return lugaresDe(
-    list.flatMap((item) => {
-      const parsed = Result.safeParse(item);
-      return parsed.success ? [parsed.data] : [];
-    }),
-  );
-}
+const filas = { siurb: fila(), nominatim: fila() };
+// Searches still waiting on an upstream, by normalized query: twins share one.
+const inflight = new Map<string, Promise<Geocodificacao>>();
 
 export async function GET(request: NextRequest) {
   const q = Query.safeParse(request.nextUrl.searchParams.get("q") ?? "");
@@ -103,20 +68,20 @@ export async function GET(request: NextRequest) {
   }
   const key = normalizarConsulta(q.data);
   try {
-    let lugares = cached(key);
-    if (!lugares) {
-      if (waiting >= MAX_WAITING) throw new Error("busy");
-      lugares = await throttled(async () => {
-        // A twin query may have filled the cache while this one waited its turn.
-        const hit = cached(key);
-        if (hit) return hit;
-        const fresh = await geocode(q.data);
-        remember(key, fresh);
-        return fresh;
-      });
+    let busca = cached(key) ?? (await inflight.get(key));
+    if (!busca) {
+      if (inflight.size >= MAX_WAITING) throw new Error("busy");
+      const pending = geocodificar(q.data, { userAgent: USER_AGENT, ...filas });
+      inflight.set(key, pending);
+      try {
+        busca = await pending;
+      } finally {
+        inflight.delete(key);
+      }
+      remember(key, busca);
     }
     return Response.json(
-      { lugares, fonte: "nominatim" },
+      { lugares: busca.lugares, fonte: busca.fonte },
       { headers: { "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800" } },
     );
   } catch {
