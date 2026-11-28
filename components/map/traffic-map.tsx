@@ -26,6 +26,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import {
   BotIcon,
   BrtIcon,
@@ -89,6 +90,8 @@ type Props = {
   picking?: boolean;
   /** Panels drawn over the map. */
   children?: ReactNode;
+  /** The screen's own controls, stacked above the map's zoom buttons at the bottom right. */
+  corner?: ReactNode;
 };
 
 const LAYER_LABELS: Record<MapLayerId, string> = {
@@ -222,11 +225,13 @@ export function TrafficMap({
   onMapClick,
   picking = false,
   children,
+  corner,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const overlay = useRef<MapboxOverlay | null>(null);
   const [section, setSection] = useState<SectionId | null>(initialSection);
+  const [cornerSlot, setCornerSlot] = useState<HTMLElement | null>(null);
   const [ownLayers, setOwnLayers] = useState<MapLayerId[]>(() => [
     ...(defaultLayers ?? DEFAULT_LAYERS),
   ]);
@@ -312,6 +317,12 @@ export function TrafficMap({
       },
     });
     instance.addControl(new NavigationControl({ visualizePitch: true }), "bottom-right");
+    // A slot above the zoom buttons for the screen's own controls. MapLibre stacks it with its
+    // own, so it keeps their alignment and gap at every width (bottom controls stack upward).
+    const slot = document.createElement("div");
+    slot.className = "maplibregl-ctrl map-corner-slot";
+    instance.addControl({ onAdd: () => slot, onRemove: () => slot.remove() }, "bottom-right");
+    setCornerSlot(slot);
     if (chromeAtStart.current === "floating") {
       // MapLibre opens the attribution on wide maps; floating chrome keeps the map clear and leaves
       // its (i) button to open it.
@@ -797,6 +808,7 @@ export function TrafficMap({
         <div ref={host} />
       </div>
       <div className="traffic-overlay">{children}</div>
+      {cornerSlot && corner ? createPortal(corner, cornerSlot) : null}
       {floating ? (
         <>
           <div className="map-sections-bar">

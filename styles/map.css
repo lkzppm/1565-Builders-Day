@@ -662,6 +662,19 @@
   margin: 0;
 }
 
+/* The screen's own corner controls (TrafficMap's 'corner'): a column, right-aligned with the zoom
+   group under it. Empty, it takes no room. */
+.map-corner-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.map-corner-slot:empty {
+  display: none;
+}
+
 .traffic-map[data-chrome="floating"] .maplibregl-ctrl-group {
   overflow: hidden;
   border: 1px solid var(--line);
