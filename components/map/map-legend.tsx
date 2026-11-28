@@ -52,8 +52,9 @@ export function MapLegend({
             <PopoverDescription className="site-about-text">
               Ônibus e BRT pelo GPS da SMTR{time ? `, lido às ${time}` : ""}. Metrô com posição
               estimada pela grade horária, não é GPS. Trajetos: trajeto planejado das linhas.
-              Endereços digitados na busca são consultados no localizador de endereços da Prefeitura
-              (SIURB) e, se ele falhar, no OpenStreetMap (Nominatim), pelo nosso servidor.
+              Endereços digitados na busca são consultados, pelo nosso servidor, no Photon
+              (OpenStreetMap) e no localizador de endereços da Prefeitura (SIURB); no Nominatim
+              (OpenStreetMap) só ao apertar Enter, se os dois não acharem nada.
             </PopoverDescription>
             <p className="site-about-text">
               Cor do veículo é a velocidade: até {SLOW_KMH} km/h, de {SLOW_KMH} a {FREE_KMH} km/h,

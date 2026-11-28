@@ -23,10 +23,11 @@ import type { Lugar } from "@/lib/cidadao/lugares";
 import type { SearchIndex, SearchResult } from "@/lib/search";
 import {
   ADDRESS_NONE,
-  ADDRESS_SEARCH,
   AddressCredit,
   AddressRows,
+  addressValue,
   isAddressValue,
+  splitRoom,
   useAddressSearch,
 } from "./address-search";
 import { BarPresence, EASE_OUT, FadePresence } from "./presence";
@@ -121,12 +122,14 @@ export function CitizenSearch({
   const routing = Boolean(route);
   // What is shown is not a query: no address search for the picked result's own title.
   const address = useAddressSearch(shownLabel !== null && query === shownLabel ? "" : query);
-  const room = Math.max(1, limit - (address.offered ? 1 : 0));
   // In route mode both bars look for places only: a line is not somewhere to go.
-  const results = useMemo(
-    () => (routing ? placeResults(index, query, room) : index.search(query, room)),
-    [index, query, room, routing],
+  const found = useMemo(
+    () => (routing ? placeResults(index, query, limit) : index.search(query, limit)),
+    [index, query, limit, routing],
   );
+  // Index results and addresses share the cap, so the list never scrolls.
+  const split = splitRoom(limit, found.length, address.rows.length);
+  const results = found.slice(0, split.index);
 
   function pick(result: SearchResult) {
     setQuery(result.title);
@@ -169,12 +172,18 @@ export function CitizenSearch({
     input.current?.focus();
   }, [routing]);
 
-  function chooseAddress(value: string) {
-    if (value === ADDRESS_SEARCH) {
-      address.run();
+  /** Enter with no row highlighted: the first row, or one more try when the list is empty. */
+  function enter() {
+    if (results[0]) return pick(results[0]);
+    const first = address.rows[0];
+    if (first) return chooseAddress(addressValue(first));
+    if (address.offered) {
+      address.confirm();
       setOpen(true);
-      return;
     }
+  }
+
+  function chooseAddress(value: string) {
     setOpen(false);
     if (value === ADDRESS_NONE) return onPickOnMap();
     const lugar = address.byValue(value);
@@ -235,15 +244,13 @@ export function CitizenSearch({
             if (value && isAddressValue(value)) return chooseAddress(value);
             const chosen = value ? index.byId(value) : null;
             if (chosen) return pick(chosen);
-            address.cancel();
             setQuery(next);
           }}
           open={open}
           onOpenChange={setOpen}
           onSubmit={(_, details) => {
             details.event?.preventDefault();
-            if (results[0]) pick(results[0]);
-            else if (address.offered) chooseAddress(ADDRESS_SEARCH);
+            enter();
           }}
           onHighlight={(value, details) => {
             keyboardHighlight.current =
@@ -295,16 +302,10 @@ export function CitizenSearch({
                   event.preventDefault();
                   return chooseAddress(id);
                 }
-                const target = (id ? index.byId(id) : null) ?? results[0];
-                if (target) {
-                  event.preventDefault();
-                  return pick(target);
-                }
-                // Nothing the app knows matches: Enter confirms an address search instead.
-                if (address.offered) {
-                  event.preventDefault();
-                  chooseAddress(ADDRESS_SEARCH);
-                }
+                const target = id ? index.byId(id) : null;
+                event.preventDefault();
+                if (target) pick(target);
+                else enter();
               }}
             />
             {showsPick ? (
@@ -370,7 +371,7 @@ export function CitizenSearch({
                   </AutocompleteItem>
                 );
               })}
-              <AddressRows search={address} />
+              <AddressRows search={address} max={split.address} />
             </AutocompleteList>
             <AddressCredit search={address} />
           </AutocompleteContent>

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { iso, ts } from "../core.ts";
 import type { Evento, Relatorio } from "../types.ts";
 import { carregarDia, carregarGrafo, instante, mediana, travessiasRecentes } from "./segments.ts";
-import type { Instante, TempoAresta } from "./segments.ts";
+import type { Dia, Instante, TempoAresta } from "./segments.ts";
 
 export interface OpAgente {
   /** índice (ao vivo / típico) a partir do qual o trecho é lento */ limiar: number;
@@ -83,6 +83,45 @@ export function corredoresLentos(ins: Instante, op: OpAgente = OP_AGENTE): { cor
   return { corredores, medidos, lentos: lento.size };
 }
 
+const memoCorredores = new WeakMap<Dia, Map<string, CorredorLento[]>>();
+/** corredoresLentos de um tick, memorizado por dia: no replay cada tick anterior é calculado uma vez só. */
+function corredoresEm(ins: Instante, op: OpAgente): CorredorLento[] {
+  let m = memoCorredores.get(ins.d);
+  if (!m) memoCorredores.set(ins.d, (m = new Map()));
+  const k = ins.T + "|" + JSON.stringify([op, ins.op]);
+  let c = m.get(k);
+  if (!c) m.set(k, (c = corredoresLentos(ins, op).corredores));
+  return c;
+}
+
+/**
+ * Identidade estável de cada corredor lento de ins.T. O par de pontos das pontas muda a cada tick, conforme o corredor cresce ou
+ * encolhe, então o id vem da primeira detecção: volta de minuto em minuto enquanto houver, no tick anterior, um corredor com
+ * pelo menos um trecho lento em comum, e fica com o id e o instante do primeiro tick dessa sequência. Só olha ticks anteriores a ins.T.
+ * Corredor que se partiu em dois: o que tem o trecho de menor índice mantém o id, os outros ganham sufixo ~2, ~3.
+ */
+export function origemDosCorredores(ins: Instante, atuais: CorredorLento[], op: OpAgente = OP_AGENTE): Map<string, { desde: number; id: string }> {
+  const { g, d, T } = ins;
+  const st = atuais.map((c) => ({ atual: c.id, desde: T, id: c.id, es: new Set(c.lentos.map((v) => v.e)), menor: Math.min(...c.lentos.map((v) => v.e)) }));
+  for (let Tk = T - 60; Tk >= d.t0 + ins.op.janela; Tk -= 60) {
+    const vivos = st.filter((s) => s.desde === Tk + 60);
+    if (!vivos.length) break;
+    const prev = corredoresEm(instante(g, d, Tk, ins.op), op);
+    for (const s of vivos) {
+      let m: CorredorLento | undefined;
+      for (const p of prev) if (p.lentos.some((v) => s.es.has(v.e)) && (!m || p.atraso_s > m.atraso_s)) m = p;
+      if (m) { s.desde = Tk; s.id = m.id; s.es = new Set(m.lentos.map((v) => v.e)); }
+    }
+  }
+  const vezes = new Map<string, number>(), out = new Map<string, { desde: number; id: string }>();
+  for (const s of [...st].sort((a, b) => a.menor - b.menor)) {
+    const k = s.desde + "|" + s.id, n = (vezes.get(k) ?? 0) + 1;
+    vezes.set(k, n);
+    out.set(s.atual, { desde: s.desde, id: n > 1 ? s.id + "~" + n : s.id });
+  }
+  return out;
+}
+
 const br = (x: number) => x.toFixed(1).replace(".", ",");
 
 /** Relatórios do nível Rota em ins.T: um por corredor degradado e um resumo da rede ("rota:rede"). */
@@ -90,6 +129,7 @@ export function relatoriosRota(ins: Instante, op: OpAgente = OP_AGENTE): { rede:
   const { g, T } = ins;
   const tick = iso(T);
   const { corredores, medidos, lentos } = corredoresLentos(ins, op);
+  const origem = origemDosCorredores(ins, corredores, op);
   const nome = (id: string) => g.gtfs.stops.get(id)?.name ?? id;
   const rel: Relatorio[] = [];
   for (const c of corredores) {
@@ -100,16 +140,17 @@ export function relatoriosRota(ins: Instante, op: OpAgente = OP_AGENTE): { rede:
     const estado = pede && c.atraso_s >= 300 ? "critico" : "atencao";
     const conf = Math.min(0.9, 0.4 + 0.1 * Math.min(3, c.lentos.length - 1) + 0.05 * Math.min(4, c.linhasObs.length - 1) + (c.passagens >= 10 ? 0.1 : 0));
     const evid = c.lentos.map((v) => nome(g.arestas[v.e].a) + " -> " + nome(g.arestas[v.e].b) + ": " + br(v.indice) + "x (" + Math.round(v.vivo) + " s agora, típico " + Math.round(v.tipico) + " s, " + v.n + " travessias de " + v.linhasObs.join("/") + ")").join("; ");
+    const o = origem.get(c.id) ?? { desde: T, id: c.id };
     const ev: Evento = {
-      id_evento: "rota-" + tick.replace(/[-:]/g, "") + "-" + c.id.replace(">", "_"), detectado_em: tick, tipo: "atraso", servico: c.linhasObs.join(","), id_veiculo: "", stop_id: ap.a,
+      id_evento: "rota-" + iso(o.desde).replace(/[-:]/g, "") + "-" + o.id.replace(">", "_"), detectado_em: iso(o.desde), tipo: "atraso", servico: c.linhasObs.join(","), id_veiculo: "", stop_id: ap.a,
       descricao: "Trânsito lento no corredor " + c.nome + ": cerca de " + Math.round(c.atraso_s / 60 * 10) / 10 + " min a mais que o típico em " + c.lentos.length + " trecho(s), " + c.linhasObs.length + " linha(s) observada(s)",
       evidencia: "Janela " + iso(T - ins.op.janela) + " a " + tick + ", só registros disponíveis antes do tick. " + evid + ". Típico = mediana de " + g.diasTipico.length + " sábados (" + g.diasTipico.join(", ") + ").",
       confianca: Math.round(conf * 100) / 100, modelo_detector: DETECTOR,
     };
     rel.push({
-      agente: "rota:" + c.id, nivel: "rota", tick, estado,
+      agente: "rota:" + o.id, nivel: "rota", tick, estado,
       resumo: "Corredor " + c.nome + ": " + c.lentos.length + " trecho(s) " + br(mediana(c.lentos.map((v) => v.indice))) + "x mais lento(s) que o típico, +" + Math.round(c.atraso_s / 60 * 10) / 10 + " min; " + c.linhasObs.length + " linha(s) passando agora (" + c.linhasObs.slice(0, 8).join(", ") + (c.linhasObs.length > 8 ? "..." : "") + ")",
-      metricas: { nome: c.nome, n_trechos: c.trechos.length, trechos_lentos: c.lentos.length, n_linhas: c.linhasObs.length, n_linhas_gtfs: c.linhasGtfs.length, r_mediano: mediana(c.lentos.map((v) => v.indice)), r_pior: pior.indice, passagens_20min: c.passagens, atraso_estimado_s: c.atraso_s, extensao_m: c.extensao_m, pior_trecho: pior.id, linhas: c.linhasObs.join(","), trechos: c.trechos.map((v) => v.id).join(" ") },
+      metricas: { nome: c.nome, pontas_agora: c.id, lento_desde: iso(o.desde), lento_ha_min: Math.round((T - o.desde) / 60), n_trechos: c.trechos.length, trechos_lentos: c.lentos.length, n_linhas: c.linhasObs.length, n_linhas_gtfs: c.linhasGtfs.length, r_mediano: mediana(c.lentos.map((v) => v.indice)), r_pior: pior.indice, passagens_20min: c.passagens, atraso_estimado_s: c.atraso_s, extensao_m: c.extensao_m, pior_trecho: pior.id, linhas: c.linhasObs.join(","), trechos: c.trechos.map((v) => v.id).join(" ") },
       eventos: [ev],
       pedidos: pede ? [{ para: "pai", acao: "avisar_publico nas " + c.linhasObs.length + " linhas do corredor (" + c.linhasObs.join(", ") + ") e tratar como um único evento", motivo: "lentidão comum a " + c.linhasObs.length + " linhas no mesmo trecho de rua (+" + Math.round(c.atraso_s / 60 * 10) / 10 + " min): é trânsito no corredor, não problema de uma linha" }] : [],
       filhos: c.shapesObs.map((s) => "linha:" + s),
