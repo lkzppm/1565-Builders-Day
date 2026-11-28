@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import { makeShape, toLat, toLon, ts, type Gtfs, type Run, type TrackPt } from "../core.ts";
 import { classificarParada, estadoDoVeiculo, idEvento, LIMIARES, primeiraDeteccao, relatorioOnibus } from "./agent.ts";
-import { estadoEm, predict, type Ctx } from "./predict.ts";
+import { estadoEm, predict, predictAll, type Ctx } from "./predict.ts";
+import { condAt, newDayObs } from "./segments.ts";
 
 // Serviço 100: "ida" e "ida-b" (0 a 6 km pelo eixo x, mesmo desenho com dois shape_id) e "parcial", que começa no km 3 da ida.
 const pontos = (de: number, ate: number): [number, string, number][] => {
@@ -137,7 +138,20 @@ test("predict recusa T anterior ao estado, que traria registros do futuro", () =
   const T = ts("2026-01-03T13:10:00Z");
   const est = estadoEm(veiculoQuePara(1500, 45 * 60), T);
   if (!est) throw new Error("sem estado");
-  expect(() => predict(est, "P1750", T - 60, ctx)).toThrow(/anterior ao estado/);
-  expect(predict(est, "P1750", T, ctx).chegada).toBeGreaterThan(T);
-  expect(predict(est, "P1750", T + 30, ctx).feita_em).toBe(T + 30);
+  const comCond: Ctx = { ...ctx, cond: condAt(newDayObs(), T, ctx.seg, gtfs) };
+  expect(() => predict(est, "P1750", T - 60, comCond)).toThrow(/anterior ao estado/);
+  expect(predict(est, "P1750", T, comCond).chegada).toBeGreaterThan(T);
+  expect(predict(est, "P1750", T + 30, comCond).feita_em).toBe(T + 30);
+});
+
+test("predict e predictAll exigem a condição do dia, e ela não pode ser posterior ao estado", () => {
+  const T = ts("2026-01-03T13:10:00Z");
+  const est = estadoEm(veiculoQuePara(1500, 45 * 60), T);
+  if (!est) throw new Error("sem estado");
+  expect(() => predict(est, "P1750", T, ctx)).toThrow(/condição do dia/);
+  expect(() => predictAll(est, ctx)).toThrow(/condição do dia/);
+  expect(() => predictAll(est, { ...ctx, cond: condAt(newDayObs(), T + 60, ctx.seg, gtfs) })).toThrow(/posterior ao estado/);
+  expect(predictAll(est, { ...ctx, cond: condAt(newDayObs(), T, ctx.seg, gtfs) }).map((e) => e.metodo)).toContain("trechos");
+  // o relatório continua saindo sem a condição do dia, com a falta marcada na fonte do ETA
+  expect(rel(veiculoQuePara(1500, 45 * 60), "13:10").metricas.fonte_eta).toBe("trechos-sem-cond");
 });

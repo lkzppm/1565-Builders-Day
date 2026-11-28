@@ -223,11 +223,29 @@ function etaDe(est: Estado, l: Linha, ctx: Ctx): Eta {
   const y = tempoPrevisto(l, ctx);
   let lo = l.p25 - l.baseHist, hi = l.p75 - l.baseHist;
   if (ctx.calib) for (const c of ctx.calib) if (y <= c[0]) { lo = c[1]; hi = c[2]; break; }
-  return { id_veiculo: est.v, stop_id: l.stop, feita_em: est.T, chegada: est.T + y, p10: est.T + Math.max(0, y + lo), p90: est.T + y + hi, metodo: ctx.gbm ? "trechos+gbm" : "trechos" };
+  return { id_veiculo: est.v, stop_id: l.stop, feita_em: est.T, chegada: est.T + y, p10: est.T + Math.max(0, y + lo), p90: est.T + y + hi, metodo: (ctx.gbm ? "trechos+gbm" : "trechos") + (ctx.cond ? "" : "-sem-cond") };
 }
 
-/** ETAs dos próximos k pontos do veículo (vazio se não há traçado/posição). */
-export function predictAll(est: Estado, ctx: Ctx = defaultCtx(), k = 15): Eta[] {
+/**
+ * Sem a condição do dia a previsão sai só do histórico e acerta menos, sem que quem chamou perceba: predict e predictAll
+ * recusam. Condição de um instante posterior ao estado também é recusada, porque traz observações que ainda não existiam.
+ */
+function exigirCond(est: Estado, ctx: Ctx): void {
+  if (!ctx.cond) throw new Error("ETA sem a condição do dia: monte ctx.cond com condAt(dia, T, seg, gtfs) antes de prever");
+  if (ctx.cond.T > est.T) throw new Error(`condição do dia de ${ctx.cond.T} é posterior ao estado do veículo ${est.v} (${est.T})`);
+}
+
+/** ETAs dos próximos k pontos do veículo (vazio se não há traçado/posição). Exige ctx.cond. */
+export function predictAll(est: Estado, ctx: Ctx, k = 15): Eta[] {
+  exigirCond(est, ctx);
+  return etasDe(est, ctx, k);
+}
+
+/**
+ * O mesmo, sem exigir a condição do dia. Só para o relatório do veículo, que tem de existir mesmo sem ela:
+ * nesse caso o método de cada ETA sai marcado com "-sem-cond".
+ */
+export function etasDe(est: Estado, ctx: Ctx, k = 15): Eta[] {
   const v = calcVeiculo(est, ctx, k);
   if (!v) return [];
   const out: Eta[] = [];
@@ -245,8 +263,8 @@ export function predictAll(est: Estado, ctx: Ctx = defaultCtx(), k = 15): Eta[] 
   return out;
 }
 
-/** ETA do veículo a um ponto. Reutilizável por Rota e Linha. Ponto fora dos próximos 40 do traçado: regra de bolso. */
-export function predict(est: Estado, stop_id: string, T: number = est.T, ctx: Ctx = defaultCtx()): Eta {
+/** ETA do veículo a um ponto. Reutilizável por Rota e Linha. Exige ctx.cond. Ponto fora dos próximos 40 do traçado: regra de bolso. */
+export function predict(est: Estado, stop_id: string, T: number, ctx: Ctx): Eta {
   // o estado traz registros de até est.T: prever para antes disso usaria dado que ainda não existia em T
   if (T < est.T) throw new Error(`predict: T (${T}) é anterior ao estado do veículo ${est.v} (${est.T}); monte o estado em T com estadoEm(runs, T)`);
   const e = T === est.T ? est : { ...est, T, idade: T - est.last.t };
@@ -256,7 +274,7 @@ export function predict(est: Estado, stop_id: string, T: number = est.T, ctx: Ct
 }
 
 let _ctx: Ctx | null = null;
-/** Carrega GTFS, segmentos.json e modelo.json do cache (uma vez por processo). cond fica nulo: passe a condição do dia se tiver. */
+/** Carrega GTFS, segmentos.json e modelo.json do cache (uma vez por processo). cond fica nulo: predict e predictAll só aceitam o contexto com a condição do dia. */
 export function loadCtx(cacheDir = CACHE): Ctx {
   const gtfs = loadGtfs(join(cacheDir, "gtfs.json"));
   const sp = join(cacheDir, "onibus/segmentos.json"), mp = join(cacheDir, "onibus/modelo.json");

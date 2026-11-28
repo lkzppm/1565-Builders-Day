@@ -3,7 +3,7 @@
 // CLI: node engine/onibus/agent.ts <trilha, ex.: principal-a> <T ISO> [id_veiculo]
 import { iso, toX, toY, ts, type Gtfs, type Run, type Shape } from "../core.ts";
 import type { Estado as EstadoRel, Eta, Evento, Relatorio } from "../types.ts";
-import { CACHE, calcVeiculo, defaultCtx, estadoAntes, estadoEm, predictAll, vehiclesOf, type Ctx, type Estado, type Veic } from "./predict.ts";
+import { CACHE, calcVeiculo, defaultCtx, estadoAntes, estadoEm, etasDe, vehiclesOf, type Ctx, type Estado, type Veic } from "./predict.ts";
 import { condAt, newDayObs, observeRun, type Cond, type DayObs } from "./segments.ts";
 
 export const DETECTOR = "regras-onibus-v1";
@@ -109,7 +109,7 @@ export function relatorioDeEstado(est: Estado, ctx: Ctx = defaultCtx(), antes: (
   const T = est.T, tick = iso(T), L = LIMIARES;
   const shp = est.shape ? ctx.gtfs.shapes.get(est.shape) : undefined;
   const veic = shp && est.pos >= 0 ? calcVeiculo(est, ctx) : null;
-  const etas = est.elegivel ? predictAll(est, ctx) : [];
+  const etas = est.elegivel ? etasDe(est, ctx) : [];
   const prox = veic && veic.i0 < veic.shp.stops.length ? veic.shp.stops[veic.i0] : null;
   const eventos: Evento[] = [];
   const anomalias: string[] = [];
