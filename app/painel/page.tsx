@@ -3,7 +3,7 @@ import { Dashboard } from "@/components/painel/dashboard";
 import { Page } from "@/components/ui/page";
 
 export const metadata: Metadata = {
-  title: "Painel da Prefeitura",
+  title: "Prefeitura",
   description:
     "Trânsito do Rio em 3D e um agente que indica onde alocar ônibus reserva e agentes de trânsito.",
 };

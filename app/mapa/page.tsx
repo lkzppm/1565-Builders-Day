@@ -3,8 +3,9 @@ import { CitizenView } from "@/components/cidadao/citizen-view";
 import { Page } from "@/components/ui/page";
 
 export const metadata: Metadata = {
-  title: "Meu ônibus",
-  description: "Veja em 3D, em tempo real, onde estão os ônibus e BRTs da sua linha no Rio.",
+  title: "Civil",
+  description:
+    "Busque uma linha e veja em 3D, em tempo real, onde estão os ônibus, os BRTs e o metrô do Rio.",
 };
 
 export default function CitizenPage() {
