@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { loadGtfs, project, readTracks, toX, toY, type Gtfs, type Run, type Shape, type TrackPt } from "../core.ts";
 import type { Eta } from "../types.ts";
 import { predictGbm, type Gbm } from "./gbm.ts";
-import { arrivalsEx, segObsOf, segTime, speedOf, type Cond, type SegModel } from "./segments.ts";
+import { ORIGEM_M, arrivalsEx, median, segObsOf, segTime, speedOf, type Cond, type SegModel } from "./segments.ts";
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 export const CACHE = join(ROOT, "data/cache");
@@ -122,7 +122,9 @@ export function estadoEm(runs: Run[], T: number, preferirTracado = false): Estad
 
 export const FEATS = ["k", "dist", "baseHist", "baseP25", "baseP75", "baseRecent", "cov", "minN", "baseOwn", "etaKin", "firstSegT", "j", "stopsAfter",
   "idade", "pos", "rest", "frac", "v60", "v180", "v600", "parado", "paradoTudo", "runAge", "vel", "off", "ownRatio", "nOwn", "dNext", "fracSeg", "prevRuns",
-  "i0", "sinceLast", "headway", "shapeRatio", "netRatio", "winAge", "nStops", "segLen0", "vHist", "baseShape", "sinceLast1", "moveu", "ownRatio15", "inSeg", "inSegExc", "ownRatioLap"];
+  "i0", "sinceLast", "headway", "shapeRatio", "netRatio", "winAge", "nStops", "segLen0", "vHist", "baseShape", "sinceLast1", "moveu", "ownRatio15", "inSeg", "inSegExc", "ownRatioLap",
+  "naOrigem", "nFila", "frente", "sinceDep", "headDep", "dwellHist", "dwellRest", "esperaFila",
+  "dRec", "dOwn", "dOwn15", "dShape", "dNet", "dKin", "faixa"];
 export const NF = FEATS.length;
 
 export interface Linha { j: number; k: number; stop: string; x: Float32Array; baseHist: number; baseRecent: number; p25: number; p75: number }
@@ -184,6 +186,29 @@ export function calcVeiculo(est: Estado, ctx: Ctx, k = 15): Veic | null {
   const since = (q: number) => { const t = cond?.lastArr.get(shp.id + "|" + q); return t === undefined ? -1 : Math.min(6000, T - t); };
   const head = headwayOf(shp, T);
   const dNext = i0 < st.length ? st[i0].dist - pos : -1;
+  // Parado na origem, o que decide a chegada é a hora da saída. O que dá para saber dela em T: há quanto tempo o veículo está lá,
+  // quantos do mesmo traçado chegaram antes e ainda não saíram, o ritmo das saídas de hoje e a permanência típica de outros dias.
+  let naOrigem = -1, nFila = -1, frente = -1, sinceDep = -1, headDep = -1, dwellHist = -1, dwellRest = -9999, esperaFila = -9999;
+  if (pos <= ORIGEM_M) {
+    let desde = last.t;
+    for (let i = on.length - 1; i >= 0 && on[i].dist <= ORIGEM_M; i--) desde = on[i].t;
+    naOrigem = Math.min(6000, T - desde);
+    if (cond) {
+      nFila = 1; frente = 0;
+      for (const [v, t] of cond.fila.get(shp.id) ?? []) if (v !== est.v) { nFila++; if (t < desde) frente++; }
+      const sd = cond.saidas.get(shp.id);
+      if (sd?.length) {
+        sinceDep = Math.min(6000, T - sd[sd.length - 1]);
+        const iv: number[] = [];
+        for (let i = Math.max(1, sd.length - 3); i < sd.length; i++) iv.push(sd[i] - sd[i - 1]);
+        if (iv.length) headDep = median(iv);
+      }
+    }
+    const dh = seg.dwell?.[shp.id];
+    if (dh) { dwellHist = dh[0]; dwellRest = dh[0] - naOrigem; }
+    const H = headDep > 0 ? headDep : head;
+    if (H > 0 && sinceDep >= 0 && frente >= 0) esperaFila = Math.max(-3000, Math.min(6000, (frente + 1) * H - sinceDep));
+  }
   let segLen0 = -1, fracSeg = -1;
   if (i0 >= 1 && i0 < st.length) { segLen0 = st[i0].dist - st[i0 - 1].dist; fracSeg = Math.max(0, Math.min(1, dNext / segLen0)); }
   const linhas: Linha[] = [];
@@ -204,10 +229,17 @@ export function calcVeiculo(est: Estado, ctx: Ctx, k = 15): Veic | null {
     cH += h; c25 += p25; c75 += p75; cR += r; cS += h * (shapeRatio > 0 ? shapeRatio : 1);
     if (nh < minN) minN = nh;
     const dist = st[j].dist - pos;
+    // O modelo aprende a correção sobre a base histórica (cH). Cada sinal entra também já na forma dessa correção, em segundos:
+    // a árvore não subtrai nem multiplica colunas, e sem isso gasta cortes para refazer a conta.
+    const dRec = cR - cH, dShape = cS - cH, dNet = cH * ((cond?.netRatio ?? 1) - 1);
+    const dOwn = ownRatio > 0 ? cH * (ownRatio - 1) : 0, dOwn15 = ownRatio15 > 0 ? cH * (ownRatio15 - 1) : 0;
+    const dKin = v180 > 0.5 ? Math.max(-3000, Math.min(3000, dist / v180 - cH)) : 0;
     const x = new Float32Array(NF);
     x.set([idx + 1, dist, cH, c25, c75, cR, nRec / (idx + 1), minN, cH * (ownRatio > 0 ? ownRatio : 1), Math.min(3000, dist / Math.max(1, v180)), first, j, st.length - 1 - j,
       est.idade, pos, len - pos, pos / len, v60, v180, v600, parado, paradoTudo, last.t - est.pts[0].t, last.vel == null ? -1 : Math.min(120, last.vel), last.off, ownRatio, own.length, dNext, fracSeg, est.prevRuns,
-      i0, since(i0), head, shapeRatio, cond?.netRatio ?? 1, T - est.t0, st.length, segLen0, dist / Math.max(1, cH), cS, since(Math.min(st.length - 1, i0 + 1)), moveu, ownRatio15, inSeg, inSegExc, ownRatioLap]);
+      i0, since(i0), head, shapeRatio, cond?.netRatio ?? 1, T - est.t0, st.length, segLen0, dist / Math.max(1, cH), cS, since(Math.min(st.length - 1, i0 + 1)), moveu, ownRatio15, inSeg, inSegExc, ownRatioLap,
+      naOrigem, nFila, frente, sinceDep, headDep, dwellHist, dwellRest, esperaFila,
+      dRec, dOwn, dOwn15, dShape, dNet, dKin, c75 - c25]);
     linhas.push({ j, k: idx + 1, stop: st[j].id, x, baseHist: cH, baseRecent: cR, p25: c25, p75: c75 });
   }
   return { shp, i0, v180, parado, ownRatio, linhas };
