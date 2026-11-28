@@ -159,3 +159,14 @@
     }
   }
 }
+
+/* The hero: the same opening as the landing, over a vgpu backdrop (dot grid without WebGPU). */
+@layer components {
+  .agent-hero {
+    position: relative;
+    display: grid;
+    align-content: center;
+    min-height: min(34rem, 72svh);
+    overflow: clip;
+  }
+}
