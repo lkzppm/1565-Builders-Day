@@ -41,3 +41,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 /public/maplibre
+
+# dataset do desafio e cache do engine (público, grande; ver docs/SPEC.md seção 0)
+/data

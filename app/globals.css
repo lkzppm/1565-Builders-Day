@@ -5,6 +5,14 @@
 @import "../styles/tokens.css";
 @import "../styles/motion.css";
 @import "../styles/site.css";
+@import "../styles/landing.css";
+@import "../styles/hero.css";
 @import "../styles/buttons.css";
 @import "../styles/ui.css";
 @import "../styles/map.css";
+
+/* A route shown again after Next.js kept it hidden comes back as it was left: its entrance does
+ * not replay (components/ui/page-main.tsx sets data-revisit). */
+main[data-revisit] .enter {
+  animation: none;
+}

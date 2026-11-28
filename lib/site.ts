@@ -2,7 +2,7 @@
 export const site = {
   name: "RioWay",
   description:
-    "Painel 3D do trânsito do Rio com um agente de IA que indica onde alocar ônibus reserva e agentes de trânsito, e uma visão para o passageiro achar o seu ônibus.",
+    "Um enxame de agentes autônomos que cruza o GPS dos ônibus do Rio com o plano da SMTR para prever a chegada no ponto, apontar o que saiu do planejado e decidir o que avisar ao passageiro.",
   track: "Trilha Prefeitura do Rio · Builders Day 1565 × Taicor",
   disclaimer: "RioWay é um protótipo de hackathon e não é um serviço oficial da Prefeitura do Rio.",
 };

@@ -40,6 +40,19 @@ What the event requires of the product:
 - **Shaders** live in `components/gpu/shaders/*.wgsl` and share `common.wgsl` (pure module: no bindings). Validate with `pnpm shaders`.
 - **Checks.** `pnpm check` = lint + typecheck + test + shaders; `pnpm build` before shipping, and early in the day, not only at the end.
 
+## Git workflow
+
+`feat/<slug>` or `fix/<slug>` → `dev` → `main`.
+
+- **Branch from `dev`**: `git switch -c feat/eta-por-trecho origin/dev`. One branch per piece of work: `feat/` for new behavior, `fix/` for corrections, `docs/` and `chore/` for the rest.
+- **Pull requests go to `dev`**: `gh pr create --base dev` (GitHub defaults to `main`, so pass the base). `pnpm check` and `pnpm build` pass before merging. Small pull requests, merged often.
+- **`main` only receives `dev`**, by pull request, when `dev` builds and the main flow works. `main` is what the judges read and what the deploy serves.
+- **Never commit or push to `main` or `dev` directly.**
+- **Merge commits, never squash or rebase-merge**: the judges review the commit history, so every commit keeps its author and its real time.
+- Commit messages: `type(scope): what changed`, lowercase, imperative.
+
+**CI and deploy.** GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request into `dev` or `main` and on pushes to both: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm shaders` (on a software Vulkan driver) and `pnpm build`, on Node 26. A red run blocks the merge. Production deploys only from `main`, through Vercel's Git integration (project `rioway`, https://rioway.vercel.app); `vercel.json` and the project's Ignored Build Step turn off deployments for every other branch and pull request, so `dev` is never deployed. Biome does not check formatting in `engine/` and `docs/`, and in `engine/` it also skips `noAssignInExpressions`, `useIterableCallbackReturn` and import sorting; every other lint rule still runs there.
+
 ## Where things are
 
 | Path                                | What                                                                                |
