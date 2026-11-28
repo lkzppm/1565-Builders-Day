@@ -2,7 +2,9 @@
 
 Escrito em 28/11/2026, 13h20, na branch `feat/mobile-gps`. **Atualizado às 13h40:** entra o "Ir" (origem e destino, com os melhores caminhos, como num aplicativo de transporte), e dos recursos do aparelho a primeira versão usa **só a localização**.
 
-**Estado: proposta. Nada disto está construído.** O que está marcado como _medido_ foi conferido neste repositório ou no feed ao vivo naquele horário; o resto é desenho a validar. Onde este arquivo divergir de `spec/problem.md` ou de `docs/SPEC.md`, valem eles.
+**Estado em 28/11, 14h50.** Construídos: a localização, o "Perto de você", o "Ir" (direto, com uma troca e com metrô), a busca de endereço e, abaixo de 60rem, a folha inferior de três alturas com as barras no topo (`components/cidadao/citizen-sheet.tsx`). Ainda não construídos: a contagem regressiva com a chegada conferida ("Chegou"), o relato de um toque e a ferramenta do analista. Duas diferenças do desenho abaixo: a tela abre no modo rota, com as barras "De" e "Para" (a busca de linha fica atrás de "Fechar rota"), e a folha recolhida tem 8rem, para caberem os minutos em 2rem. O que é real e o que é estimado está no `README.md`; onde este arquivo e o código divergirem, vale o código.
+
+O que está marcado como _medido_ foi conferido neste repositório ou no feed ao vivo naquele horário. Onde este arquivo divergir de `spec/problem.md` ou de `docs/SPEC.md`, valem eles.
 
 ## Resumo
 
