@@ -7,7 +7,7 @@ export const VerdictSchema = z.object({
   justificativa: z
     .string()
     .describe(
-      "Uma ou duas frases para o operador: o que você conferiu e o que encontrou, com os números.",
+      "Duas ou três frases, até uns 350 caracteres, para um cartão pequeno: se os números conferem e a ressalva que mais pesa, com o número que a sustenta.",
     ),
 });
 

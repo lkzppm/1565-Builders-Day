@@ -17,6 +17,12 @@ export type Vehicle = {
   lng: number;
   lat: number;
   speedKmh: number;
+  /**
+   * Where speedKmh comes from: "track" is distance over time between this fix and an earlier one
+   * (lib/traffic/track-speed.ts); "instant" is what the GPS reported at the fix, which is 0 at
+   * every stop and red light. Absent on estimates.
+   */
+  speedFrom?: "track" | "instant";
   /** Degrees clockwise from north, when the source reports it. */
   bearing: number | null;
   /** Unix seconds of the GPS fix. */

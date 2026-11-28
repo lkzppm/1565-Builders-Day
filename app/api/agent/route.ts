@@ -34,13 +34,27 @@ export async function POST(request: Request) {
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       let open = true;
+      let sent = 0;
       const emit = (event: AgentEvent) => {
-        if (open) controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+        if (!open) return;
+        sent += 1;
+        controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       };
       try {
-        if (mock) await runMock({ emit, read: pinSnapshot(), signal: request.signal });
-        else await runAgent(body.data.messages, emit, request.signal);
+        const read = pinSnapshot(new URL("/api/traffic", request.url).toString());
+        const run = () => runAgent(body.data.messages, emit, read, request.signal);
+        if (mock) await runMock({ emit, read, signal: request.signal });
+        else {
+          // The API can drop a stream right after accepting it (overload, a reset connection).
+          // While nothing has reached the page, the run starts over once instead of ending there.
+          await run().catch((error) => {
+            if (sent > 0 || request.signal.aborted || !isTransient(error)) throw error;
+            return run();
+          });
+        }
       } catch (error) {
+        // The page gets a short message; the cause stays in the server log.
+        if (!request.signal.aborted) console.error("agent run failed", error);
         emit({ type: "error", message: describe(error) });
       }
       emit({ type: "done" });
@@ -58,10 +72,10 @@ export async function POST(request: Request) {
 async function runAgent(
   messages: z.infer<typeof Body>["messages"],
   emit: (event: AgentEvent) => void,
+  read: ReturnType<typeof pinSnapshot>,
   signal: AbortSignal,
 ) {
   const client = new Anthropic();
-  const read = pinSnapshot();
   await runRole({
     client,
     role: "analista",
@@ -75,10 +89,22 @@ async function runAgent(
   });
 }
 
+/** An API failure worth one more try: no HTTP status (the stream broke), overload or rate limit. */
+function isTransient(error: unknown) {
+  return (
+    error instanceof Anthropic.APIError &&
+    (error.status === undefined || error.status === 429 || error.status >= 500)
+  );
+}
+
 function describe(error: unknown) {
   if (error instanceof Anthropic.AuthenticationError) return "Chave da API inválida.";
   if (error instanceof Anthropic.RateLimitError)
     return "Limite de uso da API atingido; tente em instantes.";
-  if (error instanceof Anthropic.APIError) return `Erro da API (${error.status}).`;
+  if (error instanceof Anthropic.APIError) {
+    return error.status
+      ? `Erro da API (${error.status}).`
+      : "A API interrompeu a resposta. Tente de novo em instantes.";
+  }
   return error instanceof Error ? error.message : "Erro desconhecido.";
 }

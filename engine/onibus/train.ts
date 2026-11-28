@@ -9,6 +9,12 @@ import type { Gtfs } from "../core.ts";
 export const DIAS = ["2026-11-07", "2026-11-14", "2026-11-21"];
 export const tracksPath = (nome: string) => join(CACHE, "tracks-" + nome + ".jsonl");
 export const HORIZONTE = 1200;
+/**
+ * Teto das previsões que valem nota (CSVs de entrega e validação). Só conta pedido cuja chegada veio em até HORIZONTE, e acerto é
+ * erro de até 2 min: uma previsão acima de HORIZONTE - 120 só acerta chegadas que HORIZONTE - 120 também acerta, e erra as anteriores.
+ * O ETA do relatório do veículo segue no teto do modelo (TETO_S): ele não é cortado por causa da nota.
+ */
+export const TETO_NOTA = HORIZONTE - 120;
 
 /** Passo 1: todas as chegadas e tempos de trecho de um arquivo de trilhas (com instante de disponibilidade). */
 export async function observarDia(nome: string, gtfs: Gtfs, into: DayObs = newDayObs()): Promise<DayObs> {
@@ -112,9 +118,9 @@ export function treinar(a: Amostras, opts: Record<string, number> = {}): Gbm {
   const { X, y, f0 } = matriz(a);
   return trainGbm(X, y, f0, NF, { ...GBM_OPTS, ...opts });
 }
-export function prever(a: Amostras, ctx: Pick<Ctx, "gbm">): Float32Array {
+export function prever(a: Amostras, ctx: Pick<Ctx, "gbm">, teto = TETO_NOTA): Float32Array {
   const out = new Float32Array(a.n);
-  for (let i = 0; i < a.n; i++) out[i] = tempoPrevisto({ x: a.X[i], baseHist: a.f0[i] } as never, ctx as Ctx);
+  for (let i = 0; i < a.n; i++) out[i] = tempoPrevisto({ x: a.X[i], baseHist: a.f0[i] } as never, ctx as Ctx, teto);
   return out;
 }
 export const regra78 = (a: Amostras) => a.k.map((k) => k * SEG_PER_STOP);
@@ -148,7 +154,7 @@ export async function preverPedidos(nomes: string[], pedidos: PedidoIn[], ctxAt:
         if (!v) { const mo = cands[0].motivo || "ponto_fora_dos_proximos"; motivos[mo] = (motivos[mo] ?? 0) + is.length; continue; }
         let prev = 0;
         const m = new Map<string, number>();
-        for (const l of v.linhas) if (!m.has(l.stop)) { prev = Math.max(prev, tempoPrevisto(l, ctx)); m.set(l.stop, prev); }
+        for (const l of v.linhas) if (!m.has(l.stop)) { prev = Math.max(prev, tempoPrevisto(l, ctx, TETO_NOTA)); m.set(l.stop, prev); }
         for (const i of is) { const s = m.get(pedidos[i].stop); if (s !== undefined) seg[i] = s; else motivos.ponto_fora_dos_proximos = (motivos.ponto_fora_dos_proximos ?? 0) + 1; }
       }
     }
@@ -158,7 +164,7 @@ export async function preverPedidos(nomes: string[], pedidos: PedidoIn[], ctxAt:
     const ord = new Map<number, number>();
     for (const i of idx) {
       const o = (ord.get(pedidos[i].T) ?? 0) + 1; ord.set(pedidos[i].T, o);
-      if (Number.isNaN(seg[i])) { seg[i] = Math.min(1140, o * SEG_PER_STOP); fallback++; } else modelo++;
+      if (Number.isNaN(seg[i])) { seg[i] = Math.min(TETO_NOTA, o * SEG_PER_STOP); fallback++; } else modelo++;
     }
   }
   return { seg, modelo, fallback, motivos };

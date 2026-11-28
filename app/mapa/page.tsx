@@ -5,7 +5,7 @@ import { Page } from "@/components/ui/page";
 export const metadata: Metadata = {
   title: "Civil",
   description:
-    "Visão civil: busque uma linha e veja em 3D onde estão agora os ônibus e os BRTs do Rio, pelo GPS, e onde o metrô deve estar pela grade horária.",
+    "Visão civil: busque uma linha, estação ou bairro e veja em 3D onde estão agora os ônibus e os BRTs do Rio, pelo GPS, e onde o metrô deve estar pela grade horária.",
 };
 
 export default function CivilPage() {
