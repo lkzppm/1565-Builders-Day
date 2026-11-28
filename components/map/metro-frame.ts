@@ -40,14 +40,16 @@ export class MetroFrame {
 
   /**
    * `scale` stretches cars and the gaps between them alike, so a train stays readable at city
-   * zoom. `only` keeps one line ("L1"); null keeps all; any other string keeps none.
+   * zoom. `only` keeps one line ("L1") or a set of them; null keeps all; any other string keeps none.
    */
-  update(timeMs: number, scale: number, only: string | null) {
+  update(timeMs: number, scale: number, only: string | ReadonlySet<string> | null) {
     const trains: TrainNow[] = [];
     const cars: CarNow[] = [];
     this.byId.clear();
     forEachTrain(timeMs, (line, direction, trip, meters, kmh) => {
-      if (only !== null && line.id !== only) return;
+      if (only !== null && (typeof only === "string" ? line.id !== only : !only.has(line.id))) {
+        return;
+      }
       const train = this.trainPool[trains.length] ?? this.newTrain(line);
       this.trainPool[trains.length] = train;
       train.id = trainId(line.id, direction, trip);

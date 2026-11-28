@@ -15,7 +15,8 @@
       "!build",
       "!.claude",
       "!spec/problem.md",
-      "!public/data"
+      "!public/data",
+      "!lib/traffic/regions.json"
     ]
   },
   "formatter": {

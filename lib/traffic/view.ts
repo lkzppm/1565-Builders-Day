@@ -1,0 +1,22 @@
+// What a screen can ask of the map: which layers to draw and where to point the camera. Kept in
+// lib so the search index (lib/search) and the map (components/map) share one vocabulary.
+
+/** The layers a person can switch on and off over the map. */
+export const MAP_LAYERS = [
+  "onibus",
+  "brt",
+  "metro",
+  "trajetos",
+  "lentidao",
+  "regioes",
+  "agentes",
+] as const;
+export type MapLayerId = (typeof MAP_LAYERS)[number];
+
+/**
+ * Where the camera should go. The map flies there when it is handed a new object, and stays put
+ * when handed the same object again.
+ */
+export type MapFocus =
+  | { kind: "bounds"; west: number; south: number; east: number; north: number }
+  | { kind: "point"; lng: number; lat: number; zoom?: number };

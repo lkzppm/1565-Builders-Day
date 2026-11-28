@@ -10,7 +10,7 @@ import Link from "next/link";
 import { PREFEITURA_LOGO } from "@/components/landing/images";
 import { NAV, site } from "@/lib/site";
 import { buttonClass } from "./button";
-import { LogoMark } from "./icons";
+import { InfoIcon, LogoMark } from "./icons";
 import { Wordmark } from "./site-header";
 
 /** What each nav link opens, said once more in words under its label. */
@@ -139,7 +139,7 @@ export function SiteAbout() {
       <PopoverTrigger
         className={buttonClass({ variant: "quiet", size: "sm" }, "site-about-trigger")}
       >
-        <InfoIcon />
+        <InfoIcon className="size-4" />
         Sobre
       </PopoverTrigger>
       <PopoverContent side="top" align="start" sideOffset={8} className="site-about">
@@ -158,17 +158,17 @@ export function SiteAbout() {
   );
 }
 
-function InfoIcon() {
+// What "Sobre" says, for a popover that already explains the data (the map legend).
+export function SiteAboutBody() {
   return (
-    <svg
-      viewBox="0 0 16 16"
-      aria-hidden="true"
-      className="size-4"
-      fill="none"
-      stroke="currentColor"
-    >
-      <circle cx="8" cy="8" r="6.25" strokeWidth="1.5" />
-      <path d="M8 7.25v3.5M8 5.25h.01" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
+    <>
+      <p className="site-about-text">
+        <span className="block font-medium text-fg">{site.track}</span>
+        {site.disclaimer}
+      </p>
+      <a href="/CREDITS.md" className="footer-link site-about-link">
+        Créditos e licenças
+      </a>
+    </>
   );
 }

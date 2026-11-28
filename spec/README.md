@@ -11,6 +11,7 @@ Everything known about the event and the challenge. `problem.md` (the official b
 | `04-problem-intake.md`     | Template to fill in when the problem arrives, plus the day's timebox and submission checklist                                  | At kickoff                                                             |
 | `05-traffic-3d.md`         | 3D traffic map: prior art, the live SMTR feeds, what is wired in `lib/traffic` and `components/map`, the agent proposal        | Before touching the map or the traffic data                            |
 | `06-desafio-mobilidade.md` | Working reference for the Mobilidade challenge: deliverables, CSV formats, how predictions are scored, every dataset, pitfalls | Before writing any code that reads the dataset or writes a deliverable |
+| `07-celular.md`            | The phone screen of `/mapa`, in Portuguese: location, origin and destination with the best ways there, passenger reports       | Before touching `components/cidadao` or anything that reads location   |
 | `problem.md`               | The official brief, verbatim in Portuguese: schedule, rules, mandatory README sections, rubric, and the Mobilidade challenge   | Before deciding anything; it outranks the rest of `spec/`              |
 
 ## When the problem arrives
