@@ -1068,8 +1068,13 @@
       background: color-mix(in oklab, var(--fg) 5%, transparent);
     }
 
-    .city-pulse:hover {
+    .city-pulse:has(button:enabled:hover) {
       border-color: var(--line-strong);
+    }
+
+    .cp-reports:hover,
+    .cp-problems:enabled:hover {
+      background: color-mix(in oklab, var(--fg) 5%, transparent);
     }
   }
 
@@ -1139,20 +1144,45 @@
     border: 1px solid var(--line);
     border-radius: var(--radius);
     color: var(--fg);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
     pointer-events: auto;
-    -webkit-tap-highlight-color: transparent;
     box-shadow:
       inset 0 1px 0 color-mix(in oklab, var(--fg) 5%, transparent),
       var(--shadow-pop);
     transition: opacity 200ms var(--ease-out);
   }
 
-  .city-pulse:focus-visible {
+  /* Two bare buttons inside the surface: the numbers for the reports, and "Críticos" for the tour. */
+  .cp-reports,
+  .cp-problems {
+    display: flex;
+    align-items: stretch;
+    padding: 0;
+    border: 0;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      transform 160ms var(--ease-out),
+      background-color 160ms var(--ease-out);
+  }
+
+  .cp-reports:active,
+  .cp-problems:enabled:active {
+    transform: scale(0.97);
+  }
+
+  .cp-reports:focus-visible,
+  .cp-problems:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+  }
+
+  .cp-problems:disabled {
+    cursor: default;
   }
 
   .cp-stats {
@@ -1169,7 +1199,8 @@
     padding: 0.0625rem 0.5625rem;
   }
 
-  .cp-stat + .cp-stat {
+  .cp-stat + .cp-stat,
+  .cp-problems .cp-stat {
     border-left: 1px solid var(--line);
   }
 
@@ -1237,7 +1268,7 @@
   /* The sections bar sits centered at the top: the strip keeps clear of it by dropping its last
      numbers as the map narrows, and steps out when a side panel takes the room. */
   @media (max-width: 65rem) {
-    .cp-stat[data-rank="4"] {
+    .cp-problems {
       display: none;
     }
   }
@@ -1255,7 +1286,7 @@
   }
 
   @media (min-width: 60rem) and (max-width: 93rem) {
-    .dashboard[data-panel]:not([data-panel-full]) .cp-stat[data-rank="4"] {
+    .dashboard[data-panel]:not([data-panel-full]) .cp-problems {
       display: none;
     }
   }
@@ -1307,8 +1338,15 @@
     }
 
     .rp-region:active,
-    .rp-msg:active {
+    .rp-msg:active,
+    .cp-reports:active,
+    .cp-problems:active {
       transform: none;
+    }
+
+    .cp-reports,
+    .cp-problems {
+      transition: none;
     }
 
     .rp-skeleton,

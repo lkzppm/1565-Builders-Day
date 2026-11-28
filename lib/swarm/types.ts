@@ -13,6 +13,54 @@ export type SwarmLevel = (typeof SWARM_LEVELS)[number];
 /** The engine's `Estado`. */
 export type SwarmState = "ok" | "atencao" | "critico";
 
+/**
+ * What a rule measured to reach an agent's state: the evidence behind its `summary`, kept as
+ * numbers and places so a screen can explain it in plain words and point at it on the map. A
+ * finding is a candidate read from the GPS, not a fact confirmed by the SMTR.
+ */
+export type SwarmFinding =
+  | {
+      /** Vehicles of one line and direction running together (build-swarm.ts: BUNCH_M). */
+      kind: "comboio";
+      /** The neighborhood it is near, as the summary names it. */
+      place: string;
+      /** A real position inside the bunch: the member nearest to its middle. */
+      lng: number;
+      lat: number;
+      /** The `Vehicle.id` of each member. */
+      vehicles: string[];
+    }
+  | {
+      /** A line whose measured vehicles have a median speed under SLOW_KMH. */
+      kind: "linha_lenta";
+      medianKmh: number;
+      /** How many measured vehicles the median was taken over. */
+      vehicles: number;
+    }
+  | {
+      /** A corridor where the slow vehicles belong to two lines or more: the slowness is the road's. */
+      kind: "corredor_lento";
+      /** Share of the corridor's vehicles under SLOW_KMH, 0 to 1. */
+      share: number;
+      slow: number;
+      vehicles: number;
+      /** Distinct lines crossing the corridor in this reading. */
+      lines: number;
+      /** The lines with a slow vehicle there, sorted. */
+      slowLines: string[];
+      /** What the corridor's vehicles cover: west, south, east, north. */
+      bounds: [west: number, south: number, east: number, north: number];
+    }
+  | {
+      /** A region counted by its corridors. */
+      kind: "regiao";
+      corridors: number;
+      critical: number;
+      attention: number;
+      /** Lines of the region with a finding of their own. */
+      alertLines: number;
+    };
+
 export type SwarmAgent = {
   /** Engine-style: "onibus:B27231", "metro:L1-3", "linha:474", "rota:madureira", "regional:zona-norte". */
   id: string;
@@ -39,6 +87,8 @@ export type SwarmAgent = {
   vehicleId: string | null;
   /** How many direct subordinates it has. */
   children: number;
+  /** The evidence behind `state` and `summary`. Absent or empty: nothing was found. */
+  findings?: SwarmFinding[];
 };
 
 export type SwarmMessage = {

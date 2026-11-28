@@ -1,15 +1,19 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { MapLegend } from "@/components/map/map-legend";
 import { useSwarm } from "@/components/map/swarm/use-swarm";
 import { TrafficMap } from "@/components/map/traffic-map";
 import { useTraffic } from "@/components/map/use-traffic";
 import type { MapHighlight } from "@/lib/agent/events";
+import { cityProblems, type Problem } from "@/lib/painel/problems";
 import { indexSwarm } from "@/lib/swarm/tree";
+import type { MapSpotlight } from "@/lib/traffic/view";
 import { PanelDock } from "./dock/panel-dock";
 import { Inspector } from "./inspector/inspector";
 import { CityPulse } from "./reports/city-pulse";
+import { ProblemTour } from "./ronda/problem-tour";
+import { useTour } from "./ronda/use-tour";
 import {
   DOCK_CLOSED,
   type DockState,
@@ -29,7 +33,8 @@ const subscribeWide = (listener: () => void) => {
 
 /**
  * The Prefeitura screen: the live map edge to edge with floating controls, like the Civil screen.
- * Picking an agent or a vehicle opens the inspector at the left; the swarm's reports and the
+ * Picking an agent or a vehicle opens the inspector at the left, and the strip's "Críticos" opens
+ * the tour of critical problems in the same place (one at a time); the swarm's reports and the
  * analyst's chat wait behind two bubble buttons and open as side panels at the right, beside the
  * map or full screen. This component only holds what the pieces share and places them.
  */
@@ -40,13 +45,22 @@ export function Dashboard() {
   const agent = useAgent(setHighlights);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [dock, setDock] = useState<DockState>(DOCK_CLOSED);
+  const [touring, setTouring] = useState(false);
+  const problems = useMemo(() => cityProblems(swarm, snapshot), [swarm, snapshot]);
+  const tour = useTour(problems, touring);
+  const problemsButton = useRef<HTMLButtonElement>(null);
   const wide = useSyncExternalStore(
     subscribeWide,
     () => matchMedia(WIDE_QUERY).matches,
     () => true,
   );
   const demo = useDemo(agent.play);
-  useDeepLink(setSelection, setDock);
+  // One thing at the left at a time: picking a vehicle or an agent closes the tour.
+  const select = (next: Selection | null) => {
+    setSelection(next);
+    if (next) setTouring(false);
+  };
+  useDeepLink(select, setDock, setTouring);
 
   const index = swarm ? indexSwarm(swarm) : null;
 
@@ -69,12 +83,47 @@ export function Dashboard() {
 
   const beside = wide && dock.open !== null && !dock.full;
 
+  const shown = touring ? tour.current : null;
+  const spotlight = useMemo<MapSpotlight | null>(
+    () =>
+      shown
+        ? {
+            id: shown.id,
+            agent: shown.id,
+            pins: shown.places.map(({ lng, lat, label }) => ({ lng, lat, label })),
+            frame: shown.frame,
+          }
+        : null,
+    [shown],
+  );
+
+  const openTour = () => {
+    setSelection(null);
+    setTouring(true);
+  };
+  const closeTour = () => {
+    const active = document.activeElement;
+    if (!active || active === document.body || active.closest(".ronda")) {
+      problemsButton.current?.focus({ preventScroll: true });
+    }
+    setTouring(false);
+  };
+  const inspect = (problem: Problem) => {
+    // Focus leaves the closing card, so the inspector takes it as it opens.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    select({ kind: "agent", id: problem.id });
+  };
+  const ask = (problem: Problem) => {
+    setDock({ open: "analista", full: false });
+    if (!agent.running) agent.ask(problem.question);
+  };
+
   return (
     <div
       className="dashboard"
       data-panel={dock.open ?? undefined}
       data-panel-full={dock.open && dock.full ? "" : undefined}
-      data-inspecting={picked ? "" : undefined}
+      data-inspecting={picked || touring ? "" : undefined}
     >
       <TrafficMap
         chrome="floating"
@@ -83,19 +132,33 @@ export function Dashboard() {
         initialSection="cidade"
         swarm={swarm}
         selected={picked?.kind === "vehicle" ? picked.id : null}
-        onSelect={(id) => setSelection(id ? { kind: "vehicle", id } : null)}
+        onSelect={(id) => select(id ? { kind: "vehicle", id } : null)}
         selectedAgent={lit}
-        onSelectAgent={(id) => setSelection({ kind: "agent", id })}
+        onSelectAgent={(id) => select({ kind: "agent", id })}
         insetRight={beside ? PANEL_REM : 0}
+        spotlight={spotlight}
       >
         <CityPulse
           swarm={swarm}
           snapshot={snapshot}
           status={status}
           onOpenReports={() => setDock({ open: "relatorios", full: false })}
+          onOpenProblems={openTour}
+          problemsRef={problemsButton}
         />
         <MapLegend snapshot={snapshot} status={status} />
-        <Inspector selection={picked} swarm={swarm} snapshot={snapshot} onSelect={setSelection} />
+        <Inspector selection={picked} swarm={swarm} snapshot={snapshot} onSelect={select} />
+        <ProblemTour
+          open={touring}
+          slides={tour.slides}
+          page={tour.page}
+          onPageChange={tour.setPage}
+          lost={tour.lost}
+          tick={swarm?.tick ?? snapshot?.fetchedAt ?? null}
+          onClose={closeTour}
+          onInspect={inspect}
+          onAsk={ask}
+        />
       </TrafficMap>
       <PanelDock
         state={dock}
@@ -111,7 +174,7 @@ export function Dashboard() {
         }}
         onSelect={(next) => {
           reveal();
-          setSelection(next);
+          select(next);
         }}
       />
     </div>
@@ -121,11 +184,13 @@ export function Dashboard() {
 /**
  * Opens the screen in a given state from the address, read once on the first mount:
  * ?painel=relatorios|analista (with ?cheio=1 for full screen), ?agente=<agent id> and
- * ?veiculo=<vehicle id>. A link into a view, for the demo and for checking each state.
+ * ?veiculo=<vehicle id>, or ?ronda=1 for the tour of critical problems ("Agora no Rio"). A link
+ * into a view, for the demo and for checking each state.
  */
 function useDeepLink(
   setSelection: (next: Selection | null) => void,
   setDock: (next: DockState) => void,
+  setTouring: (next: boolean) => void,
 ) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: read once, on the first mount.
   useEffect(() => {
@@ -138,6 +203,7 @@ function useDeepLink(
     const vehicleId = query.get("veiculo");
     if (agentId) setSelection({ kind: "agent", id: agentId });
     else if (vehicleId) setSelection({ kind: "vehicle", id: vehicleId });
+    else if (query.get("ronda") === "1") setTouring(true);
   }, []);
 }
 
