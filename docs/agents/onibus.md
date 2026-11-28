@@ -15,7 +15,7 @@ Segue `docs/agents/TEMPLATE.md`. Algoritmos e limiares: `docs/SPEC.md` seção 4
 | **Pergunta que responde** | Onde este veículo está no traçado, quando chega aos próximos 15 pontos e, quando a Linha pergunta, o que está acontecendo com ele |
 | **Entradas** | Registros de GPS disponíveis em T (`t < T` e `m < T`); `gtfs.json`; tempos por trecho (`data/cache/onibus/segmentos.json`); condição do dia; estações de metrô (`data/metro/estacoes-metro.geojson`) para a estação mais próxima |
 | **Código (não exposto ao modelo)** | `estadoEm`, `calcVeiculo`, `predictAll`, `relatorioOnibus` (`engine/onibus/`), que calculam posição, ETA e anomalias |
-| **Ferramentas do LLM** | `ver_trilha(minutos)` e `testar_outros_tracados()` (abaixo). Sem `consultar_filho` nem `propor_diretiva`: não tem filhos |
+| **Ferramentas do LLM** | 3 com dado real (`ver_trilha`, `testar_outros_tracados`, `comparar_com_tipico`) e 2 com dado simulado (`ver_ocorrencias_proximas`, `ver_lotacao`), abaixo. Sem `consultar_filho` nem `propor_diretiva`: não tem filhos |
 | **Decisões próprias** | O diagnóstico do veículo, dentro da lista fixa abaixo. Não escreve horário nem corrige ETA |
 | **Acorda quando** | **Só quando a Linha Ônibus pergunta** sobre este veículo. Sem pergunta, vale o relatório de regra. *A combinar com Tiago: hoje `consultarFilho` recebe só o id e lê o relatório de regra, sem acordar o filho* |
 | **Saídas** | Relatório (abaixo); lista de `Eta`; `entregas/previsoes-caso-*.csv` (gerados por `engine/onibus/entrega.ts`) |
@@ -40,18 +40,27 @@ Regras comuns: só leem; o código fixa `id_veiculo` e T; só usam registros com
 - `dado_ate`: horário do registro mais recente usado;
 - `situacao`: `ok` ou `sem_dado` (com motivo). Sem dado nunca vira zero.
 
-| Ferramenta | Pergunta | Devolve |
-| --- | --- | --- |
-| `ver_trilha(minutos: 5 \| 10 \| 20)` | O que ele fez nos últimos minutos, e o sinal é confiável? | Períodos andando, parado, fora do traçado e sem sinal; lacunas, saltos impossíveis, atraso de recebimento (`m − t`), trocas de `shape_id` |
-| `testar_outros_tracados()` | É desvio ou o ônibus informa o traçado errado? | Para cada outro traçado da mesma linha (incluindo o sentido oposto): distância dos últimos registros e se ele avança nele |
+| Ferramenta | Dado | Pergunta | Devolve |
+| --- | --- | --- | --- |
+| `ver_trilha(minutos: 5 \| 10 \| 20)` | Real | O que ele fez, o sinal é confiável, trocou de linha? | Períodos `andando`, `parado`, `fora`, `sem_sinal`, `sem_tracado` (até 12); qualidade: registros, intervalo mediano, lacunas, saltos impossíveis, atraso de recebimento (`m − t`), trocas de `shape_id` e **trocas de `servico`** com horário |
+| `testar_outros_tracados()` | Real | Trocou de sentido sem atualizar o traçado? | Últimos registros (5 min, mínimo 4) projetados no traçado atual e nos outros **da mesma linha**: `off_mediano_m`, `frac_ate_60m`, `avanca`; até 6, do que mais combina ao que menos |
+| `comparar_com_tipico(minutos: 10 \| 20 \| 30)` | Real | Está atrasado, e onde perdeu tempo? | Por trecho percorrido: tempo real x mediana histórica (`segmentos.json`); excesso total, os 3 piores trechos e quanto do excesso foi parado |
+| `ver_ocorrencias_proximas()` | **Simulado** | Há acidente, obra ou bloqueio perto dele? | Ocorrências do gerador a até 500 m, com tipo e início |
+| `ver_lotacao()` | **Simulado** | Quantos passageiros estão a bordo? | Estimativa do gerador, com faixa |
 
-Cortadas por ora: `ver_paradas_historicas` (exige preparar histórico novo), `ver_contexto_local` e `ver_qualidade_sinal` (viraram mensagem inicial e parte de `ver_trilha`). A escolha de correção de ETA pelo modelo saiu: o ETA de Pedro já usa o estado do veículo e é medido.
+Limites em constantes nomeadas: `LACUNA_S = 90` (mesmo do cálculo oficial de chegadas), `FORA_M = 60` (regra oficial dos dados; os 150 m da Linha decidem evento, não descrição), `PARADO_MS = 0.5`, `SALTO_MS = 33`. Registro com relógio errado já sai em `core.ts` e não é contado.
+
+`testar_outros_tracados` olha só a própria linha: em corredor várias linhas dividem a rua e "combinar" com outra não prova nada. Sem `servico`, devolve `sem_dado` (`sem_servico`). Ônibus que roda outra linha sem informar fica fora (difícil demais para hoje).
+
+Dado simulado: rotulado em toda resposta (`fonte: "simulado"`), gerado com semente fixa e calibrado só por médias públicas (SPEC seção 11).
+
+Cortadas: `ver_paradas_historicas` (exige histórico novo), `ver_contexto_local` e `ver_qualidade_sinal` (viraram mensagem inicial e parte de `ver_trilha`), `ver_telemetria` e `ver_clima`. A escolha de correção de ETA pelo modelo saiu: o ETA de Pedro já usa o estado do veículo e é medido.
 
 ## Resposta do modelo
 
 | Campo | Valor |
 | --- | --- |
-| `diagnostico` | `normal`, `terminal`, `parado_na_rua`, `desvio`, `sinal_ruim`, `tracado_errado`, `inconclusivo` (lista travada pelo schema) |
+| `diagnostico` | `normal`, `terminal`, `parado_na_rua`, `atrasado`, `desvio`, `sinal_ruim`, `tracado_errado`, `mudou_de_linha`, `inconclusivo` (lista travada pelo schema) |
 | `confianca` | `baixa`, `media` ou `alta`: opinião do modelo, não probabilidade medida. Não substitui `Evento.confianca` (número 0 a 1 vindo da regra) |
 | `evidencias` | Lista de `evidencia_id` emitidos naquela chamada; o verificador reprova id que não foi emitido |
 | `explicacao` | Frase curta sem números; números são preenchidos pelo código |
@@ -70,6 +79,8 @@ Placar com 20 a 30 casos do histórico, comparando regra e LLM pelo que o veícu
 | `desvio` | Volta ao traçado mais à frente, andando? |
 | `sinal_ruim` | A posição "fora" some sem deslocamento real? |
 | `parado_na_rua` | Volta a andar em poucos minutos? |
+| `atrasado` | O excesso de tempo continua nos trechos seguintes? |
+| `mudou_de_linha` | Os registros seguintes seguem informando a nova linha? |
 
 Mostra o que aconteceu, não a causa. Se a IA empatar ou perder, isso é dito.
 

@@ -371,3 +371,26 @@ O mapa já simula trens (`lib/traffic/metro.ts`, Lucas) a partir de horário e i
 - **Uso do metrô na demo: passageiro planejando viagem de A a B** (`/ir`). A Rota monta opções com ônibus e metrô (no máximo 1 baldeação, caminhada até 250 m entre ponto e estação), consulta a Linha Metrô antes de recomendar um trecho de metrô e rotula esse trecho como **simulado**. O uso pelo operador (reforço de ônibus quando o metrô para) ficou fora.
 - Fichas: `onibus.md`, `metro.md`, `linha-metro.md`. Mudanças na Rota dependem do dono dela e estão em `docs/agents/status-onibus-metro.md`.
 - Mudar a hierarquia para aceitar filhos de modos diferentes exige acordo do time, e mudar `engine/types.ts`, dos 4 donos.
+
+### Dados por aba do dashboard (decisão de 28/11)
+
+| Aba | Dados | Mostra |
+| --- | --- | --- |
+| **Prefeitura** | Replay real dos sábados do evento, com relógio simulado e análise no tempo | Agentes com ferramentas reais (Ônibus: `ver_trilha`, `testar_outros_tracados`, `comparar_com_tipico`); ocorrências e lotação simuladas, rotuladas |
+| **Civil** | **Tudo simulado, calibrado pelos dados reais** | Viagem de A a B com ônibus e metrô, previsão de chegada, lotação, ocorrências |
+
+Hoje a aba Prefeitura da `dev` mostra o mapa ao vivo; passar para o replay depende do Lucas. A aba Civil diz em tela que os dados são simulados.
+
+Base de cada dado simulado: ônibus nos traçados e pontos reais do GTFS, com tempo por trecho pela mediana dos 3 sábados e variação pela faixa p25 a p75; metrô pelo gerador do mapa (`lib/traffic/metro.ts`); lotação pelos indicadores de passageiros por viagem (ônibus) e fluxo por linha (metrô) do DATA.RIO; ocorrências e chuva pelo perfil médio de sábado do COR e do Alerta Rio.
+
+### Regra das datas do caso (não descobrir a data real)
+
+Os sábados do caso são reais com data trocada; buscar a data real desclassifica. Para não quebrar a regra:
+
+1. Calibrar só com **agregados** (média por tipo, hora e sábado típico de um período longo). O projeto guarda um arquivo de parâmetros, nunca registros com data.
+2. Nunca cruzar dado real do dia a dia (ocorrências, chuva, trânsito) com o GPS do caso para "ver se bate".
+3. Eventos simulados são sorteados com o perfil calibrado e semente fixa; nenhum é registro real com data trocada.
+4. A API ao vivo serve só para a demo do momento, nunca para baixar a janela dos sábados do caso.
+5. Script de calibração separado do gerador, fonte citada em cada parâmetro, e uma frase no README: as datas reais não foram buscadas; ocorrências e chuva são simuladas a partir de médias públicas.
+
+Liberado: o histórico de 07, 14 e 21/11 fornecido pelo evento e dados públicos que não dependem da data do caso (estações, traçados, médias anuais).

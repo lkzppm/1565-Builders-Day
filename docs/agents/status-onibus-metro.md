@@ -22,6 +22,11 @@ Nada disso foi para o GitHub: `data/` está no `.gitignore` e nada foi commitado
 4. **Metrô:** buscar dado público; sem dado de operação, simular o mais próximo da realidade, sempre rotulado como simulado, reprodutível e sem nota de precisão.
 5. **Hierarquia:** um agente de veículo e um de linha por modo; Linha Ônibus e Linha Metrô respondem à Rota.
 6. **Uso do metrô na demo:** passageiro planejando viagem de A a B com ônibus e metrô. Agente Metrô quase só regra.
+7. **Ferramentas do Ônibus:** 3 reais (`ver_trilha` com trocas de linha, `testar_outros_tracados` só na própria linha, `comparar_com_tipico` para atraso) e 2 simuladas (`ver_ocorrencias_proximas`, `ver_lotacao`). "Mudou de linha" cobre só troca de sentido e troca de linha informada; rodar outra linha sem avisar fica fora.
+8. **Ferramentas do Metrô:** `ver_percurso`, `ver_estacao` (real), `ver_ocorrencias` e `ver_lotacao_trem` (simuladas).
+9. **Superlotação:** não há dado de passageiros por ônibus; lotação entra como dado simulado e rotulado, calibrado por médias públicas.
+10. **Abas:** Prefeitura com replay real e análise no tempo; Civil com dados simulados calibrados pelos reais.
+11. **Regra das datas:** calibração só por agregados, sem cruzar dado do dia com o caso (SPEC seção 11).
 
 ## 3. Pendências por dono
 
@@ -30,7 +35,8 @@ Nada disso foi para o GitHub: `data/` está no `.gitignore` e nada foi commitado
 | Tiago (revisor de Linha) | `consultarFilho` aceitar uma pergunta e acordar o agente Ônibus; incluir o diagnóstico (ex.: `metricas.diagnostico`) em `leituraDoOnibus` | Hoje recebe só o id e lê o relatório de regra; sem isso o LLM do Ônibus nunca roda |
 | Tiago e Pedro (Linha) | Alinhar limiares (fora do traçado 60 x 150 m; parado 300 s/300 m x 480 s/500 m) e quem conta `desvio`/`atraso` | Os dois níveis detectam o mesmo fato com números diferentes |
 | Pedro e Tiago (Rota) | Trechos de metrô no planejador de A a B; ligação estação ↔ pontos de ônibus a até 250 m; consulta à Linha Metrô; rótulo "simulado" | Decisão 6 |
-| Lucas | Usar os parâmetros de `lib/traffic/metro.ts` no gerador dos agentes; escolher uma fonte de traçado (OpenStreetMap do mapa ou DATA.RIO) | O mapa deixou os trens de fora dos agentes de propósito; duas fontes de traçado podem divergir |
+| Lucas | Usar `lib/traffic/metro.ts` como gerador único do metrô (mapa e agentes); escolher uma fonte de traçado (OpenStreetMap do mapa ou DATA.RIO); aba Prefeitura em modo replay com relógio; aba Civil com aviso de dado simulado; camadas novas no mapa (trilha, traçado candidato, trechos lentos, ocorrências, lotação) | O mapa deixou os trens de fora dos agentes de propósito; hoje a Prefeitura mostra só o ao vivo |
+| Quem fizer os geradores | Baixar e agregar COR, Alerta Rio e indicadores de passageiros (licença a conferir) num arquivo de parâmetros | Calibração dos dados simulados |
 | Líder | `engine/agentes/` (runtime), ainda não existe; dono do gerador do metrô, da Linha Metrô e do Agente Metrô | Tudo de LLM depende do runtime |
 | 4 donos | `autor`, `ferramentas`, `verificacao` e `Consulta` em `engine/types.ts` | Hoje vão no envelope de `engine/linha/conexao.ts` |
 | Pedro e Lucas (Linha e Regional) | Linha envia `frota_ativa`, `frota_planejada`, `cv_headway`, `tempo_ciclo_s`; Regional lê `n_ativa`, `n_plan`, `cv`, `ciclo_s` | Os valores se perdem sem erro |

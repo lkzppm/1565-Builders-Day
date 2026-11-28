@@ -15,7 +15,7 @@ Segue `docs/agents/TEMPLATE.md`. Modos de transporte, fontes e regras do dado si
 | **Pergunta que responde** | Onde está este trem e quando chega às próximas estações? |
 | **Entradas** | Posição do trem no tick, vinda do gerador simulado; estações e traçados reais (`data/metro/`, DATA.RIO; ou `lib/traffic/metro-lines.json`, OpenStreetMap, ver SPEC seção 11) |
 | **Posição** | Por **trecho entre estações** ("entre Estácio e Central, a 60%"), como os circuitos de via do metrô real; no subsolo não há GPS. Não projeta em traçado |
-| **Ferramentas do LLM** | `ver_percurso(minutos)` e `ver_estacao(estacao)` (abaixo) |
+| **Ferramentas do LLM** | `ver_percurso(minutos)`, `ver_estacao(estacao)`, `ver_ocorrencias()` e `ver_lotacao_trem()` (abaixo) |
 | **Decisões próprias** | Diagnóstico do trem, dentro da lista fixa abaixo |
 | **Acorda quando** | Só quando a Linha Metrô pergunta sobre um trem parado sem explicação. Nos outros casos, relatório de regra |
 | **Saídas** | Relatório com posição e ETA às próximas estações, sempre com `fonte: "simulado"` |
@@ -30,7 +30,11 @@ Mesmas regras do Ônibus: só leem, T fixo, `evidencia_id`, `dado_ate`, `situaca
 | Ferramenta | Pergunta | Devolve |
 | --- | --- | --- |
 | `ver_percurso(minutos: 5 \| 10 \| 20)` | Está mais lento que o normal, e onde? | Estações e trechos percorridos, com tempo observado contra o típico simulado |
-| `ver_estacao(estacao)` | A parada longa tem explicação na estação? | Integrações (trem, ônibus, BRT, VLT), se é estação de transferência entre linhas, demanda relativa (só se a licença das planilhas for confirmada). Só aceita estações da linha do trem |
+| `ver_estacao(estacao)` | A parada longa tem explicação na estação? | Integrações (trem, ônibus, BRT, VLT), se é estação de transferência entre linhas, demanda relativa (só se a licença das planilhas for confirmada). Dado real (DATA.RIO). Só aceita estações da linha do trem |
+| `ver_ocorrencias()` | Há falha que explica o atraso? | Ocorrências do gerador na linha: falha de sinal, porta, pessoa na via, com trecho e início |
+| `ver_lotacao_trem()` | O trem está cheio? | Lotação por carro, calibrada pelo fluxo médio por dia útil de cada linha (DATA.RIO) |
+
+Operação simulada pelo **mesmo gerador do mapa** (`lib/traffic/metro.ts`, Lucas), para o trem do mapa e o do agente não divergirem (a combinar com ele).
 
 ## Resposta do modelo
 
