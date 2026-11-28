@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { BrtIcon, BusIcon, MetroIcon } from "@/components/ui/icons";
 import { nearestPlace } from "@/lib/traffic/places";
@@ -26,6 +26,8 @@ export type VehiclePanelProps = {
   onClose: () => void;
   /** "Ver a linha": the screen shows that whole line. Without it the action is not offered. */
   onShowLine?: (line: string) => void;
+  /** Extra content a screen adds at the end of the panel (the Prefeitura's agents above it). */
+  children?: ReactNode;
 };
 
 const MODE_ICON = { onibus: BusIcon, brt: BrtIcon, metro: MetroIcon } as const;
@@ -41,7 +43,13 @@ function subscribePhone(onChange: () => void) {
 const isPhone = () => window.matchMedia(PHONE).matches;
 
 /** What is known about one vehicle, in a bar at the left of the map (a sheet on phones). */
-export function VehiclePanel({ vehicleId, snapshot, onClose, onShowLine }: VehiclePanelProps) {
+export function VehiclePanel({
+  vehicleId,
+  snapshot,
+  onClose,
+  onShowLine,
+  children,
+}: VehiclePanelProps) {
   const live = vehicleId ? (snapshot?.vehicles.find((v) => v.id === vehicleId) ?? null) : null;
   // The last fix seen, so a vehicle that drops out of a reading keeps its facts on screen.
   const [last, setLast] = useState<Vehicle | null>(null);
@@ -87,7 +95,9 @@ export function VehiclePanel({ vehicleId, snapshot, onClose, onShowLine }: Vehic
             samples={history.id === vehicle.id ? history.samples : []}
             onClose={onClose}
             onShowLine={onShowLine}
-          />
+          >
+            {children}
+          </PanelBody>
         </motion.aside>
       ) : null}
     </AnimatePresence>
@@ -102,6 +112,7 @@ function PanelBody({
   samples,
   onClose,
   onShowLine,
+  children,
 }: {
   headingId: string;
   vehicle: Vehicle;
@@ -110,6 +121,7 @@ function PanelBody({
   samples: SpeedSample[];
   onClose: () => void;
   onShowLine?: (line: string) => void;
+  children?: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -219,6 +231,7 @@ function PanelBody({
           Ver a linha {estimated ? vehicle.line.replace(/^L/, "") : vehicle.line}
         </Button>
       ) : null}
+      {children}
     </div>
   );
 }

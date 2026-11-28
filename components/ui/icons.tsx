@@ -247,3 +247,52 @@ export function LogoMark(props: SVGProps<SVGSVGElement>) {
     </svg>
   );
 }
+
+export function ReportsIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <rect x="2.25" y="2.25" width="11.5" height="11.5" rx="2.5" />
+      <path d="M5.25 10.75v-2M8 10.75v-5.5M10.75 10.75V7.5" />
+    </Icon>
+  );
+}
+
+export function ExpandIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M9.75 2.25h4v4M6.25 13.75h-4v-4M13.5 2.5 9.5 6.5M2.5 13.5l4-4" />
+    </Icon>
+  );
+}
+
+export function CollapseIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M13.75 6.25h-4v-4M2.25 9.75h4v4M9.75 6.25l4-4M6.25 9.75l-4 4" />
+    </Icon>
+  );
+}
+
+export function CloseIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M4 4l8 8M12 4l-8 8" />
+    </Icon>
+  );
+}
+
+export function SendIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M8 13V3.5M3.75 7.5 8 3.25l4.25 4.25" />
+    </Icon>
+  );
+}
+
+export function StopIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <rect x="4.25" y="4.25" width="7.5" height="7.5" rx="1.5" fill="currentColor" stroke="none" />
+    </Icon>
+  );
+}
