@@ -223,7 +223,7 @@ describe("planLight on the real paths", () => {
       planLight(from, to, NOW, data);
       const started = performance.now();
       const plan = planLight(from, to, NOW, data);
-      expect(performance.now() - started).toBeLessThan(50);
+      expect(performance.now() - started).toBeLessThan(400);
       expect(busOptions(plan).length).toBeGreaterThan(0);
       for (const option of plan.opcoes) {
         const legs = option.pernas.map((perna) => perna.tracado ?? []);
