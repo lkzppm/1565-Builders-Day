@@ -94,7 +94,7 @@ type Props = {
   corner?: ReactNode;
 };
 
-const LAYER_LABELS: Record<MapLayerId, string> = {
+export const LAYER_LABELS: Record<MapLayerId, string> = {
   onibus: "Ônibus",
   brt: "BRT",
   metro: "Metrô",
@@ -106,7 +106,7 @@ const LAYER_LABELS: Record<MapLayerId, string> = {
 
 // The longer meaning of each layer, shown on hover and focus. The event rules forbid passing an
 // estimate as live, so the metro and the planned paths say what they are here.
-const LAYER_HINTS: Record<MapLayerId, string> = {
+export const LAYER_HINTS: Record<MapLayerId, string> = {
   onibus: "Ônibus ao vivo, pelo GPS",
   brt: "BRT ao vivo, pelo GPS",
   metro: "Metrô: posição estimada pela grade horária",
@@ -117,7 +117,7 @@ const LAYER_HINTS: Record<MapLayerId, string> = {
   agentes: "Agentes: o enxame que vigia a cidade",
 };
 
-const LAYER_ICONS: Record<MapLayerId, ComponentType<SVGProps<SVGSVGElement>>> = {
+export const LAYER_ICONS: Record<MapLayerId, ComponentType<SVGProps<SVGSVGElement>>> = {
   onibus: BusIcon,
   brt: BrtIcon,
   metro: MetroIcon,
@@ -169,11 +169,15 @@ function focusPadding(instance: MapLibreMap): Padding {
 
 // A camera fit that leaves less than this share of the map free is worse than the fixed room.
 const MIN_FREE = 0.4;
+// On a phone the bars on top and the sheet at the bottom take most of the height by design: what
+// is left between them, however short, is where the map shows.
+const MIN_FREE_PHONE = 0.2;
 
 /**
  * The room the screen's panels take, measured when the camera moves: from the top of the highest
- * element marked data-map-pad="bottom" down, and up to the right edge of the widest one marked
- * "left". Top and right keep `base`, and so does a side with nothing marked; `atLeastBase` keeps
+ * element marked data-map-pad="bottom" down, down to the bottom of the lowest one marked "top", and
+ * up to the right edge of the widest one marked "left". The right keeps `base`, and so does a side
+ * with nothing marked; `atLeastBase` keeps
  * base as a floor (the vehicle card may still be fading in when the camera leaves). Hidden, empty or transparent elements do not count. Null
  * when nothing marked is showing, or when what is left free would be too small to read.
  */
@@ -188,23 +192,30 @@ function measuredPadding(
   const gap = remPx();
   let bottom = 0;
   let left = 0;
+  let top = 0;
   for (const element of root.querySelectorAll<HTMLElement>("[data-map-pad]")) {
     const rect = element.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) continue;
     if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
-    if (element.dataset.mapPad === "bottom") bottom = Math.max(bottom, box.bottom - rect.top + gap);
-    else if (element.dataset.mapPad === "left") left = Math.max(left, rect.right - box.left + gap);
+    // An element on the move (a sheet sliding to another height) says how much it will cover.
+    const size = Number(element.dataset.mapPadSize) || 0;
+    if (element.dataset.mapPad === "bottom") {
+      bottom = Math.max(bottom, (size || box.bottom - rect.top) + gap);
+    } else if (element.dataset.mapPad === "left")
+      left = Math.max(left, rect.right - box.left + gap);
+    else if (element.dataset.mapPad === "top") top = Math.max(top, rect.bottom - box.top + gap);
   }
-  if (!bottom && !left) return null;
+  if (!bottom && !left && !top) return null;
   const next = {
-    top: base.top,
+    top: atLeastBase ? Math.max(top, base.top) : top || base.top,
     right: base.right,
     bottom: atLeastBase ? Math.max(bottom, base.bottom) : bottom || base.bottom,
     left: atLeastBase ? Math.max(left, base.left) : left || base.left,
   };
   const freeWidth = box.width - next.left - next.right;
   const freeHeight = box.height - next.top - next.bottom;
-  if (freeWidth < box.width * MIN_FREE || freeHeight < box.height * MIN_FREE) return null;
+  const minFreeHeight = box.width < 640 ? MIN_FREE_PHONE : MIN_FREE;
+  if (freeWidth < box.width * MIN_FREE || freeHeight < box.height * minFreeHeight) return null;
   return next;
 }
 
@@ -788,7 +799,8 @@ export function TrafficMap({
       instance.flyTo({
         center: [focus.lng, focus.lat],
         zoom: focus.zoom ?? 15,
-        pitch: 55,
+        pitch: focus.pitch ?? 55,
+        ...(focus.bearing === undefined ? null : { bearing: focus.bearing }),
         duration: FOCUS_MS,
         // Off-center into the free area, without setting a padding that would outlive this move.
         offset: measured

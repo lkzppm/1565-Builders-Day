@@ -16,6 +16,9 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  // The page draws under the notch and the home indicator; env(safe-area-inset-*) keeps the
+  // sheet and the controls of the map screens clear of them.
+  viewportFit: "cover",
   themeColor: [
     // The page ground of each theme (styles/tokens.css: --ink and --paper).
     { media: "(prefers-color-scheme: dark)", color: "#06111d" },

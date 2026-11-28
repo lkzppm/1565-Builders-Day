@@ -98,6 +98,10 @@ type OriginBarProps = {
   onPickOnMap: () => void;
   /** Drop an origin typed or marked by hand. */
   onClear: () => void;
+  /** Where the suggestions open: above the bar (the default), or under it on a phone. */
+  side?: "top" | "bottom";
+  /** The bar took focus. */
+  onEngage?: () => void;
 };
 
 /** "De": the origin bar, with the search bar's look, over the places the index knows. */
@@ -113,6 +117,8 @@ export function OriginBar({
   onUseLocation,
   onPickOnMap,
   onClear,
+  side = "top",
+  onEngage,
 }: OriginBarProps) {
   const [query, setQuery] = useState(from?.label ?? "");
   const [open, setOpen] = useState(false);
@@ -182,7 +188,10 @@ export function OriginBar({
           placeholder="De onde você sai?"
           className="search-bar-input"
           data-source={from?.source}
-          onFocus={(event) => event.currentTarget.select()}
+          onFocus={(event) => {
+            event.currentTarget.select();
+            onEngage?.();
+          }}
           onKeyDown={(event) => {
             if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
             const first = address.rows[0];
@@ -227,7 +236,7 @@ export function OriginBar({
         )}
       </div>
       <AutocompleteContent
-        side="top"
+        side={side}
         align="center"
         sideOffset={8}
         collisionPadding={8}
