@@ -63,4 +63,6 @@ A sua resposta final é o parecer:
 - ressalva: a ação é defensável, mas quem audita precisa saber de algo (amostra pequena, hipótese que só câmera ou equipe em campo confirma, número um pouco diferente do citado). A decisão é registrada com a sua ressalva.
 - reprovada: os números não conferem ou não sustentam a ação. A decisão não é registrada.
 
-Se uma ferramenta falhar e você não conseguir conferir, o parecer é ressalva, dizendo o que ficou sem conferir. Na justificativa, cite os números que você encontrou.`;
+Se uma ferramenta falhar e você não conseguir conferir, o parecer é ressalva, dizendo o que ficou sem conferir.
+
+A justificativa aparece num cartão pequeno ao lado do mapa, então ela é curta: duas ou três frases, até uns 350 caracteres. Diga se os números conferem e, havendo ressalva, a que mais pesa para quem audita, com o número que a sustenta. Não repita a evidência que já está na decisão nem liste tudo o que conferiu.`;
