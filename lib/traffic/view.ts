@@ -17,6 +17,20 @@ export type MapLayerId = (typeof MAP_LAYERS)[number];
  * Where the camera should go. The map flies there when it is handed a new object, and stays put
  * when handed the same object again.
  */
+/**
+ * A problem the screen points at: labeled pins at its places, its agent's branch lit, and the
+ * camera fitting `frame`. The camera moves once per `id`: a new object with the same id (a new
+ * reading of the same problem) moves the pins, not the camera.
+ */
+export type MapSpotlight = {
+  id: string;
+  /** The swarm agent whose branch is lit while nothing else is picked. */
+  agent?: string | null;
+  pins: { lng: number; lat: number; label: string }[];
+  /** The points the camera fits, as [lng, lat]. Empty: the pins. */
+  frame: [number, number][];
+};
+
 export type MapFocus =
   | { kind: "bounds"; west: number; south: number; east: number; north: number }
   | {
