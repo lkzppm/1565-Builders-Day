@@ -4,7 +4,7 @@
  * - primary, secondary, danger: a flat face that lifts off its offset shadow on hover and presses
  *   into it on pointer-down (the cartoon hand of IDEM and ARKS).
  * - ghost: a fill that fades in on hover. quiet: text and an arrow. glow: a gradient face with a
- *   soft glow and a shine that sweeps across on hover. Those three scale on press.
+ *   shine that sweeps across on hover and no shadow layer. Those three scale on press.
  * Hover only for fine pointers; movement only without prefers-reduced-motion.
  */
 @layer components {
@@ -116,6 +116,7 @@
   }
 
   .btn-ghost::after,
+  .btn-glow::after,
   .btn-quiet::before,
   .btn-quiet::after {
     content: none;
@@ -134,14 +135,6 @@
   .btn-glow::before {
     border: 0;
     background: linear-gradient(120deg, var(--primary), var(--accent-2));
-  }
-
-  .btn-glow::after {
-    inset: 12% 10% -6%;
-    background: linear-gradient(120deg, var(--primary), var(--accent-2));
-    filter: blur(14px);
-    opacity: 0.45;
-    transform: translateY(4px) scale(0.92);
   }
 
   .btn-shine {
@@ -244,10 +237,6 @@
     .btn-quiet:not(:disabled, [data-disabled]):hover {
       --btn-ink: var(--fg);
     }
-
-    .btn-glow:not(:disabled, [data-disabled]):hover::after {
-      opacity: 0.8;
-    }
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -269,10 +258,6 @@
 
       .btn-glow:not(:disabled, [data-disabled]):hover {
         transform: translateY(-1px);
-      }
-
-      .btn-glow:not(:disabled, [data-disabled]):hover::after {
-        transform: translateY(7px) scale(1);
       }
 
       .btn-glow:not(:disabled, [data-disabled]):hover .btn-shine::before {

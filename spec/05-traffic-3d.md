@@ -19,7 +19,7 @@ Nobody found shows Rio in 3D with live traffic, and none puts an agent on it. A 
 
 - Buses: `https://dados.mobilidade.rio/gtfs/realtime/onibus/vehicle-positions`
 - BRT: `https://dados.mobilidade.rio/gtfs/realtime/brt/vehicle-positions`
-- GTFS-Realtime protobuf, no key, CC BY 4.0, tagged beta. About 1,500 buses and 180 BRT vehicles at 10:00 on a Saturday. `position.speed` is **m/s**. Fixes are 30 s to a few minutes old. Rate limit per the catalog: 5 req/s, 60 req/min. No CORS.
+- GTFS-Realtime protobuf, no key, tagged beta. A third-party issue quotes the catalog as CC BY 4.0 (_unverified_); the organizers' brief says the API description has no license term and asks to cite "SMTR, Prefeitura do Rio de Janeiro", which is what the app does. About 1,500 buses and 180 BRT vehicles at 10:00 on a Saturday. `position.speed` is **m/s**. Fixes are 30 s to a few minutes old. Rate limit per the catalog: 5 req/s, 60 req/min. No CORS.
 - Route ids are internal keys (`O0849AAA0A`); the public line number needs `routes.txt` from the static GTFS at `https://dados.mobilidade.rio/gtfs/schedule` (_unverified_, from a third-party README).
 - The older JSON endpoints (`/gps/sppo`, `/gps/brt`) are being switched off by 2026-11-30. Don't use them.
 - Bus GPS is a **probe** of traffic, not traffic itself: a slow bus may be at a stop. Say so in the pitch.

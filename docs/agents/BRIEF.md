@@ -85,11 +85,11 @@ Número não medido não entra.
 
 ### regional
 
-- **ESCOPO:** uma área da cidade. Onde colocar a frota e o que avisar ao público. É onde entra a decisão humana.
+- **ESCOPO:** uma área da cidade. Onde colocar a frota e o que avisar ao público. Decide sozinho: o sistema é autônomo, sem aprovação humana.
 - **ENTREGAS:**
   1. `engine/regional/regions.ts`: 5 regiões por caixa geográfica e a região de cada linha.
-  2. `engine/regional/allocate.ts`: guloso que minimiza a espera ponderada `Σ w·C/(2n)·(1+CV²)`, com proxy de demanda declarado, restrições e ganho estimado. Seção 4.4 da spec. Saída: `Diretiva[]` com `aprovado_por: "pendente"`. Mostrar as 10 melhores realocações e a espera antes/depois nos dois sábados.
+  2. `engine/regional/allocate.ts`: guloso que minimiza a espera ponderada `Σ w·C/(2n)·(1+CV²)`, com proxy de demanda declarado, restrições e ganho estimado. Seção 4.4 da spec. Saída: `Diretiva[]` com `aprovado_por: "auto"`. Mostrar as 10 melhores realocações e a espera antes/depois nos dois sábados.
   3. `engine/regional/triage.ts`: triagem de `Evento[]` por LLM (modelo diferente do detector), JSON validado, erro e timeout tratados. Sem chave de API, devolve `regra-fallback-v1` e diz isso.
-  4. `engine/regional/decisions.ts`: registro append-only das decisões humanas no formato de `referencias/modelo-decisoes.csv` e medida de concordância IA × operador. Não fabricar decisão humana.
-  5. `engine/regional/agent.ts`: `Relatorio` por região com linhas críticas, diretivas propostas e alertas aguardando humano.
-- **INTERFACES:** recebe `Relatorio` de Linha e Rota e `entregas/eventos.csv`. Entrega `Diretiva` às linhas e a fila de decisão ao operador.
+  4. `engine/regional/decisions.ts`: registro append-only das decisões do agente (triagem, aviso, diretiva). As colunas de decisão humana de `referencias/modelo-decisoes.csv` só são preenchidas se o time fizer a auditoria da SPEC seção 10, nº 1. Não fabricar decisão humana.
+  5. `engine/regional/agent.ts`: `Relatorio` por região com linhas críticas, diretivas emitidas e avisos decididos.
+- **INTERFACES:** recebe `Relatorio` de Linha e Rota e `entregas/eventos.csv`. Entrega `Diretiva` às linhas e o log de decisões ao painel.
