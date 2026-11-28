@@ -6,7 +6,8 @@ import { toast } from "@ui-sdk/react/toast";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { BotIcon } from "@/components/ui/icons";
-import { type MapHighlight, PROPOSAL_TYPES, TOOL_LABELS } from "@/lib/agent/events";
+import { type MapHighlight, PROPOSAL_TYPES, TOOL_LABELS, VERDICTS } from "@/lib/agent/events";
+import { ROLES } from "@/lib/agent/roles";
 import { type Decision, useAgent } from "./use-agent";
 
 const FULL_ANALYSIS =
@@ -47,7 +48,9 @@ export function AgentPanel({
         <BotIcon aria-hidden="true" className="size-5 text-accent" />
         <div>
           <h2>Analista de mobilidade</h2>
-          <p>Lê o GPS da frota, investiga e propõe. Você decide.</p>
+          <p>
+            O analista investiga e propõe, o revisor confere cada proposta nos dados. Você decide.
+          </p>
         </div>
       </header>
 
@@ -55,8 +58,10 @@ export function AgentPanel({
         {turns.length === 0 ? (
           <div className="agent-empty">
             <p>
-              O agente consulta as posições de ônibus e BRT em tempo real, encontra onde a operação
-              está travando e sugere onde colocar ônibus reserva e agentes de trânsito.
+              O analista consulta as posições de ônibus e BRT em tempo real, encontra onde a
+              operação está travando e sugere onde colocar ônibus reserva e agentes de trânsito. Um
+              segundo agente, o revisor, refaz as consultas de cada proposta antes de ela chegar a
+              você.
             </p>
             <Button variant="glow" arrow onClick={() => submit(FULL_ANALYSIS)}>
               Analisar a cidade agora
@@ -67,17 +72,34 @@ export function AgentPanel({
           // biome-ignore lint/suspicious/noArrayIndexKey: turns are append-only.
           <article key={index} className="agent-turn">
             <p className="agent-question">{turn.question}</p>
+            {turn.simulated ? (
+              <p className="agent-simulated">
+                Simulação: roteiro fixo sobre os dados ao vivo, sem chamadas ao modelo.
+              </p>
+            ) : null}
             <ol className="agent-steps">
               {turn.steps.map((step) => (
                 <li
                   key={step.id}
                   data-kind={step.kind}
+                  data-agent={step.kind === "tool" ? step.agent : undefined}
+                  data-verdict={step.kind === "review" ? step.revisao.parecer : undefined}
                   data-done={step.kind !== "tool" || !!step.summary}
                 >
                   {step.kind === "tool" ? (
                     <>
-                      <span className="agent-tool">{TOOL_LABELS[step.name] ?? step.name}</span>
+                      <span className="agent-tool">
+                        {step.agent === "revisor" ? `${ROLES.revisor.label}: ` : ""}
+                        {TOOL_LABELS[step.name] ?? step.name}
+                      </span>
                       {step.summary ? <span className="agent-result">{step.summary}</span> : null}
+                    </>
+                  ) : step.kind === "review" ? (
+                    <>
+                      <span className="agent-tool">
+                        {VERDICTS[step.revisao.parecer]}: {step.titulo}
+                      </span>
+                      <span className="agent-result">{step.revisao.justificativa}</span>
                     </>
                   ) : (
                     step.text
@@ -96,7 +118,7 @@ export function AgentPanel({
       </div>
 
       {proposals.length > 0 ? (
-        <section className="agent-proposals" aria-label="Propostas do agente">
+        <section className="agent-proposals" aria-label="Propostas revisadas">
           <h3>
             Propostas ({proposals.filter((item) => item.decision === "pendente").length} pendentes)
           </h3>
@@ -114,6 +136,10 @@ export function AgentPanel({
                 </p>
                 <p>{proposal.acao}</p>
                 <p className="proposal-evidence">{proposal.evidencia}</p>
+                <p className="proposal-review" data-verdict={proposal.revisao.parecer}>
+                  <strong>{VERDICTS[proposal.revisao.parecer]}.</strong>{" "}
+                  {proposal.revisao.justificativa}
+                </p>
                 <div className="proposal-actions">
                   {proposal.decision === "pendente" ? (
                     <>
