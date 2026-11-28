@@ -1,5 +1,6 @@
 // Registro append-only das decisões humanas de triagem, no formato de data/mobilidade/referencias/modelo-decisoes.csv.
-// Este módulo NUNCA cria decisão por conta própria: appendDecision exige operador e é chamado pelo app quando uma pessoa decide.
+// Este módulo NUNCA cria decisão por conta própria: appendDecision exige operador e só é chamado pelo auditor de linha de comando
+// (engine/regional/auditar.ts), quando uma pessoa responde. O sistema é autônomo: a decisão humana vem depois e só mede a concordância.
 // Nada é editado ou apagado; correção é uma nova linha, e vale a última linha de cada id_evento.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -29,6 +30,7 @@ export function appendDecision(triagem: Triagem, humano: { decisao_humana: Decis
   if (!humano.operador || !humano.operador.trim()) throw new Error("decisão sem operador: só uma pessoa identificada pode decidir");
   if (!["aceitou", "rejeitou", "ajustou"].includes(humano.decisao_humana)) throw new Error("decisao_humana inválida: " + humano.decisao_humana);
   if (!Number.isFinite(Date.parse(humano.decidido_em))) throw new Error("decidido_em inválido");
+  if (Date.parse(humano.decidido_em) < Date.parse(triagem.avaliado_em)) throw new Error("decidido_em anterior a avaliado_em: ninguém decide antes de a triagem existir");
   if (humano.decisao_humana === "ajustou" && !humano.texto_final?.trim()) throw new Error("ajustou exige texto_final");
   const texto_final = humano.texto_final?.trim() ?? (humano.decisao_humana === "aceitou" && triagem.recomendacao === "avisar" ? triagem.texto_sugerido : "");
   const d: Decisao = { id_evento: triagem.id_evento, avaliado_em: triagem.avaliado_em, modelo_triagem: triagem.modelo_triagem, confianca_triagem: triagem.confianca_triagem, recomendacao: triagem.recomendacao,
