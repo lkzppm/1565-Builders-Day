@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { agentBranch, agentName, branchIds, indexSwarm, vehicleAgentId } from "./tree";
+import { agentBranch, agentName, authorName, branchIds, indexSwarm, vehicleAgentId } from "./tree";
 import type { Swarm, SwarmAgent } from "./types";
 
 const agent = (
@@ -109,4 +109,10 @@ test("names read as people say them", () => {
   expect(agentName(byId.get("linha:474") as SwarmAgent)).toBe("Linha 474");
   expect(agentName(byId.get("onibus:B1") as SwarmAgent)).toBe("Ônibus B1");
   expect(agentName(byId.get("rota:madureira") as SwarmAgent)).toBe("madureira");
+});
+
+test("authorName says who wrote a report, and never passes a simulation for a model", () => {
+  expect(authorName("regra")).toBe("regra (sem modelo)");
+  expect(authorName("simulacao")).toBe("simulação (sem modelo)");
+  expect(authorName("llm:claude-opus-5-5")).toBe("claude-opus-5-5");
 });

@@ -832,9 +832,15 @@ const KIND_NAME: Record<SwarmMessage["kind"], string> = {
   diretiva: "Diretiva",
 };
 
-/** "regra" or "llm:<model>", in words. */
+/** "regra", "simulacao" or "llm:<model>", in words. */
 export const authorName = (author: string) =>
-  author === "regra" ? "regra (sem modelo)" : author.startsWith("llm:") ? author.slice(4) : author;
+  author === "regra"
+    ? "regra (sem modelo)"
+    : author === "simulacao"
+      ? "simulação (sem modelo)"
+      : author.startsWith("llm:")
+        ? author.slice(4)
+        : author;
 
 const STATE_TINT: Record<SwarmState, string> = {
   ok: "var(--success)",

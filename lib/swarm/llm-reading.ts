@@ -1,4 +1,4 @@
-import type { SwarmMessage, SwarmState } from "./types";
+import type { Swarm, SwarmMessage, SwarmState } from "./types";
 
 // A model reading of the swarm: what POST /api/swarm/llm returns and the panel lays over the rule
 // tree. Only the agents the model read are in it (lines and regionals; the vehicle level stays
@@ -49,3 +49,41 @@ export type LlmReadingResponse = {
   /** Short pt-BR message for the operator, set on any failure (with or without a kept reading). */
   error?: string;
 };
+
+/**
+ * The rule tree with a model reading laid over it, by agent id: each read agent present in the
+ * tree takes the reading's state, summary and author (everything else, awake included, stays the
+ * rule's); ids the tree no longer has are skipped. The reading's messages join the tree's when both
+ * ends are in it, once per id. Pure; returns `swarm` itself when there is nothing to change, so a
+ * memo or an index keyed on the object stays valid.
+ */
+export function applyLlmReading(swarm: Swarm, reading: LlmReading | null): Swarm {
+  if (!reading) return swarm;
+  const reads = new Map(reading.agents.map((read) => [read.id, read]));
+  let changed = false;
+  const agents = swarm.agents.map((agent) => {
+    const read = reads.get(agent.id);
+    if (
+      !read ||
+      (read.state === agent.state && read.summary === agent.summary && read.author === agent.author)
+    ) {
+      return agent;
+    }
+    changed = true;
+    return { ...agent, state: read.state, summary: read.summary, author: read.author };
+  });
+  const ids = new Set(swarm.agents.map((agent) => agent.id));
+  const seen = new Set(swarm.messages.map((message) => message.id));
+  const added: SwarmMessage[] = [];
+  for (const message of reading.messages) {
+    if (seen.has(message.id) || !ids.has(message.from) || !ids.has(message.to)) continue;
+    seen.add(message.id);
+    added.push(message);
+  }
+  if (!changed && !added.length) return swarm;
+  return {
+    ...swarm,
+    agents: changed ? agents : swarm.agents,
+    messages: added.length ? [...swarm.messages, ...added] : swarm.messages,
+  };
+}
