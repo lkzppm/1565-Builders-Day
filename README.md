@@ -5,7 +5,7 @@ Monitor inteligente da mobilidade do Rio de Janeiro: um painel 3D da frota de ô
 Feito no **Builders Day · 1565 × Taicor** (Rio, 28/11/2026).
 
 - **Nome do time:** _a preencher_
-- **Integrantes:** Lucas Pacheco, _a completar_
+- **Integrantes:** Kaio Alves, Lucas Pacheco, Pedro Brasil, Tiago Gitirana
 - **Trilha:** Prefeitura do Rio (Monitor Inteligente da Mobilidade)
 
 ## Problema
