@@ -1,10 +1,17 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/brand/rioway-logo-dark.svg">
+    <img src="public/brand/rioway-logo.svg" alt="RioWay" width="280">
+  </picture>
+</p>
+
 # RioWay
 
 Monitor inteligente da mobilidade do Rio de Janeiro: um painel 3D da frota de ônibus e BRT em tempo real, com um agente de IA que investiga a operação e propõe à Prefeitura onde alocar recursos, e uma tela para o passageiro achar o seu ônibus e o caminho até o destino.
 
 Feito no **Builders Day · 1565 × Taicor** (Rio, 28/11/2026).
 
-- **Nome do time:** _a preencher_
+- **Nome do time:** RioWay
 - **Integrantes:** Kaio Alves, Lucas Pacheco, Pedro Brasil, Tiago Gitirana
 - **Trilha:** Prefeitura do Rio (Monitor Inteligente da Mobilidade)
 
