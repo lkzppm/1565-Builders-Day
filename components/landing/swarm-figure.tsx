@@ -16,12 +16,16 @@ import { Stage } from "./stage";
 // docs/agents on the team's branch: Regional, Rota, Linha, Ônibus. The main tree is the focal
 // point; two other regions sit faint at its sides.
 //
-// Entrance: the regional agent pops first, then each level grows out of the one above it (edges
-// grow from the parent, nodes pop, the vehicles rise onto the road), then the rest settles in.
+// Entrance: the regional agent lands first, then each level grows out of the one above it (edges
+// grow from the parent, nodes drop onto their row and squash, the vehicles drop onto the road),
+// then the rest settles in and the forbidden shortcut is stamped.
 // Loop (one period, P): a problem seen by one bus is relayed up, one level at a time, to the
 // region; the region answers with a directive that comes back down the same branch, to the bus
-// behind it. Each agent bumps as a message reaches it. Faint reports keep rising on other edges,
-// each on its own period. Still frame: a report half-way up, a directive half-way down.
+// behind it. The bus that sees the problem hops as it sends the report; each message stretches
+// along its edge as it flies and squashes into the agent it reaches, which wobbles like jelly;
+// the bus that gets the answer gives under it. Faint reports keep rising on other edges, each on
+// its own period, and shrink into the agent above. Still frame: a report half-way up, a
+// directive half-way down.
 
 type Level = "regional" | "rota" | "linha" | "onibus";
 type Node = {
@@ -115,6 +119,12 @@ const BUMPS: Record<string, number[]> = {
   r0: [1.0 + HOP, 3.1 + HOP],
   g: [1.7 + HOP],
 };
+// The two buses of the story: one hops as it sends the report (its apex as the report leaves),
+// the other gives under the directive as it lands.
+const BUS_BEATS: Record<string, { name: string; at: number }> = {
+  b010: { name: "lp-bus-hop", at: 0.3 - 0.38 },
+  b011: { name: "lp-bus-take", at: 4.5 + HOP },
+};
 
 // A message rides from `from` to `to`. It is drawn at fraction `at` (its still frame) and its
 // keyframes carry it from one end to the other, relative to that point.
@@ -183,13 +193,23 @@ function Nodes({ labels }: { labels: boolean }) {
       {TREE.map((v) => {
         if (v.level === "onibus") {
           const k = busIndex++;
+          const beat = BUS_BEATS[v.id];
+          const bus = <Vehicle x={v.x} y={v.y} w={BUS_W} kind="bus" />;
           return (
             <g
               key={v.id}
-              className="en en-rise"
-              style={enter(LEVEL_AT.onibus + [0, 0.05, 0.02, 0.08, 0.04, 0.1, 0.06, 0.11][k])}
+              className="en en-pop"
+              style={enter(LEVEL_AT.onibus + [0, 0.05, 0.02, 0.08, 0.04, 0.1, 0.06, 0.11][k], {
+                "--en-drop": "-14px",
+              })}
             >
-              <Vehicle x={v.x} y={v.y} w={BUS_W} kind="bus" />
+              {beat ? (
+                <g className={`lp ${beat.name}`} style={loop(P, B + beat.at)}>
+                  {bus}
+                </g>
+              ) : (
+                bus
+              )}
             </g>
           );
         }
@@ -249,6 +269,9 @@ function Messages() {
       </g>
       {HOPS.map((h) => {
         const m = ride(h.from, h.to, h.still ?? 0);
+        // The squash group is turned to the edge, so its x axis is the direction of travel; the
+        // glyph inside is turned back, so at rest it is drawn upright.
+        const turn = n((Math.atan2(h.to[1] - h.from[1], h.to[0] - h.from[0]) * 180) / Math.PI);
         return (
           <g key={`${h.kind}-${h.at}`} transform={`translate(${n(m.x)} ${n(m.y)})`}>
             <g
@@ -256,7 +279,13 @@ function Messages() {
               style={loop(P, B + h.at, m.vars)}
               opacity={h.still === undefined ? 0 : 1}
             >
-              {h.kind === "up" ? <ReportDot r={7} /> : <DirectiveDiamond s={7} />}
+              <g transform={`rotate(${turn})`}>
+                <g className="lp lp-hop-squash">
+                  <g transform={`rotate(${-turn})`}>
+                    {h.kind === "up" ? <ReportDot r={7} /> : <DirectiveDiamond s={7} />}
+                  </g>
+                </g>
+              </g>
             </g>
           </g>
         );
@@ -307,7 +336,9 @@ function Rule() {
         strokeLinecap="round"
         opacity={0.7}
       />
-      <Forbidden x={752} y={236} r={10} />
+      <g className="en en-stamp" style={enter(1.62)}>
+        <Forbidden x={752} y={236} r={10} />
+      </g>
     </g>
   );
 }
