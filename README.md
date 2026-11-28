@@ -62,6 +62,7 @@ https://rioway.vercel.app
 
 - Posições e velocidades: feeds da SMTR (`dados.mobilidade.rio`), sem chave, lidos a cada 15 a 20 segundos. A descrição da API não traz termo de licença; a fonte é citada como a organização pede: "SMTR, Prefeitura do Rio de Janeiro".
 - Nomes e trajetos das linhas: GTFS estático da SMTR. O trajeto é o planejado, não o percorrido.
+- A busca de endereço: o texto vai ao Nominatim, do OpenStreetMap, pela rota do próprio app (`/api/lugares`), só quando o passageiro confirma o que escreveu, nunca a cada letra. O navegador não chama o Nominatim; o servidor guarda as respostas em cache e faz no máximo uma consulta por segundo.
 - A posição do passageiro, quando ele a concede: lida pelo navegador e usada só no aparelho, para as chegadas perto dele e para o caminho.
 - Os agentes: chamadas reais ao modelo, ferramentas reais sobre os dados ao vivo. O revisor é uma segunda execução do modelo, com prompt e ferramentas próprios, não uma regra fixa.
 
@@ -71,7 +72,7 @@ https://rioway.vercel.app
 - **O metrô é estimativa, não GPS.** Não encontramos feed aberto em tempo real do MetrôRio. Os trens das linhas 1, 2 e 4 são posicionados pela grade horária e pelos intervalos publicados, sobre o traçado do OpenStreetMap, e aparecem rotulados como "posição estimada pela grade horária" no mapa, na legenda e na busca. Eles não entram nos dados que o analista lê.
 - **O enxame no mapa é escrito por regras.** Os relatórios, consultas e diretivas dos personagens vêm de regras em código sobre o GPS ao vivo, e o painel diz isso. Os agentes LLM de cada nível estão no motor do time (`engine/`), que roda sobre o acervo do desafio e ainda não alimenta o mapa. Uma diretiva aparece como "sugerida por regra, não enviada à operação".
 - **O GPS dos ônibus é uma sonda do trânsito, não o trânsito.** Um ônibus parado pode estar num ponto. O agente trabalha com padrões e diz quando algo é hipótese.
-- **O caminho de A a B é uma estimativa.** O app conhece o trajeto planejado das linhas, não os pontos de ônibus: o embarque e o desembarque são o lugar mais próximo do trajeto, a caminhada é em linha reta com um fator de desvio, e os tempos vêm da velocidade dos veículos naquele momento (método `tracado-velocidade-v0`, ainda não conferido contra chegadas reais). A tela diz "estimativa" onde mostra esses números. O metrô ainda não entra nos caminhos.
+- **O caminho de A a B é uma estimativa.** O app conhece o trajeto planejado das linhas, não os pontos de ônibus: o embarque e o desembarque são o lugar mais próximo do trajeto, a caminhada é em linha reta com um fator de desvio, e os tempos vêm da velocidade dos veículos naquele momento (método `tracado-velocidade-v0`, ainda não conferido contra chegadas reais). A tela diz "estimativa" onde mostra esses números. O metrô entra nos caminhos pela grade horária (tempo de viagem e espera estimados), nunca por GPS.
 - **As regiões do mapa são a divisão operacional do RioWay:** cinco recortes retos usados pelos agentes regionais, não os limites oficiais da cidade.
 - **Bairros são aproximados:** "perto de" usa o centro de bairro mais próximo numa lista de 45.
 - **Trem e VLT não aparecem:** não encontramos feed aberto em tempo real para eles.
@@ -90,6 +91,8 @@ pnpm dev                     # http://localhost:3000
 | `pnpm dev`   | Servidor de desenvolvimento               |
 | `pnpm check` | Biome, TypeScript, Vitest, validação WGSL |
 | `pnpm build` | Build de produção                         |
+
+No deploy, defina `GEOCODER_USER_AGENT` com um nome que identifique o app: a política de uso do Nominatim pede isso na busca de endereço.
 
 Para mexer no painel sem gastar créditos da API, rode com `AGENT_MOCK=1` em `.env.local`: a rota do agente passa a repetir um roteiro fixo (passos, raciocínio e pareceres prontos) sobre os dados reais da frota, sem chamar o modelo. O painel marca a rodada como "Simulação", e a variável é ignorada no deploy de produção.
 
