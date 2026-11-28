@@ -1,0 +1,1209 @@
+/*
+ * The landing's explainer (components/landing/explainer.tsx and its figures). Tokens only.
+ *
+ * Figures are server-rendered SVG whose markup is the still frame, drawn to be the informative
+ * one. Motion is CSS, of transform and opacity only, in two kinds:
+ * - entrances, class "en" plus "en-<name>", with their delay in --d: they play once, when the
+ *   figure's Stage (components/landing/stage.tsx) gets data-run, and only if it was armed (below
+ *   the fold at mount), so nothing visible ever blinks out;
+ * - loops, class "lp" plus "lp-<name>", with --lp-period and --lp-delay: they attach on data-run
+ *   and play only while data-live (on screen, tab visible). Every loop ends where it starts.
+ * Under reduced motion none of it applies: the still frame stays.
+ */
+@layer components {
+  .landing-section {
+    padding-top: clamp(5rem, 11vw, 8.5rem);
+  }
+
+  .section-head {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.875rem;
+    max-width: 36rem;
+  }
+
+  .section-head.center {
+    align-items: center;
+    margin-inline: auto;
+    text-align: center;
+  }
+
+  .section-head .lede {
+    max-width: 32rem;
+  }
+
+  .section-stack {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(2.5rem, 5vw, 3.5rem);
+  }
+
+  /* Text and figure side by side from lg up; the figure gets the larger share. */
+  .split {
+    display: grid;
+    gap: clamp(2.5rem, 5vw, 3rem);
+    align-items: center;
+  }
+
+  @media (min-width: 64rem) {
+    .split {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: 4.5rem;
+    }
+
+    .split.reverse {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    }
+
+    .split.reverse > :first-child {
+      order: 2;
+    }
+  }
+
+  /* A target the brief published, quoted and attributed. */
+  .meta-note {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.375rem;
+    padding: 0.3rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--fg-muted);
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    text-wrap: pretty;
+  }
+
+  .meta-note::before {
+    content: "";
+    flex-shrink: 0;
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 999px;
+    background: var(--accent-2);
+  }
+
+  .honest-note {
+    color: var(--fg-muted);
+    font-size: 0.8125rem;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  /* Vehicle parts: the hero's livery (hero-scene/palette.ts), mixed from the tokens. */
+  .v-glass {
+    fill: light-dark(
+      color-mix(in oklab, var(--fg) 80%, var(--accent)),
+      color-mix(in oklab, var(--bg) 62%, var(--accent))
+    );
+  }
+  .v-livery {
+    fill: var(--primary-fg);
+    opacity: 0.85;
+  }
+  .v-roof,
+  .v-joint {
+    fill: color-mix(in oklab, var(--fg) 14%, var(--bg-raised));
+  }
+  .v-lamp {
+    fill: var(--warning);
+  }
+  .v-tire {
+    fill: light-dark(color-mix(in oklab, var(--fg) 90%, var(--bg)), var(--bg-sunken));
+  }
+  .v-hub {
+    fill: color-mix(in oklab, var(--fg-muted) 60%, var(--bg-raised));
+  }
+  .v-road {
+    stroke: light-dark(
+      color-mix(in oklab, var(--fg) 22%, var(--bg-raised)),
+      color-mix(in oklab, var(--fg) 20%, var(--bg-raised))
+    );
+  }
+  .v-pole {
+    fill: color-mix(in oklab, var(--fg) 45%, var(--bg));
+  }
+  .chip-fill {
+    fill: color-mix(in oklab, var(--accent-2) 16%, var(--bg-raised));
+  }
+
+  /* Figure type. SVG font sizes are in viewBox units; narrow screens get larger ones. */
+  .node-label {
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .region-label {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    letter-spacing: 0.14em;
+  }
+  .region-label.region-main {
+    font-size: 14px;
+  }
+  .fig-label {
+    font-size: 14px;
+  }
+  .lane-label {
+    font-size: 12px;
+  }
+  .board-caption {
+    font-size: 14px;
+    opacity: 0.8;
+  }
+  .board-reading {
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .station-label {
+    font-size: 17px;
+    font-weight: 600;
+  }
+  .card-title {
+    font-size: 18px;
+    font-weight: 650;
+  }
+  .card-mono {
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+  .card-small {
+    font-size: 12.5px;
+  }
+
+  /* The swarm: a full-width centrepiece; a closer crop of the main tree on narrow screens. */
+  .swarm-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .swarm-legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem 1.75rem;
+  }
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--fg-muted);
+    font-size: 0.9375rem;
+  }
+  .legend-glyph {
+    flex-shrink: 0;
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+
+  .triage-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-width: 62rem;
+    margin-inline: auto;
+  }
+
+  .swarm-narrow,
+  .triage-narrow {
+    display: none;
+  }
+
+  @media (max-width: 40rem) {
+    .swarm-wide,
+    .triage-wide {
+      display: none;
+    }
+    .swarm-narrow,
+    .triage-narrow {
+      display: block;
+    }
+    .swarm-narrow .node-label {
+      font-size: 21px;
+    }
+    .swarm-narrow .region-label.region-main {
+      font-size: 18px;
+    }
+    .swarm-narrow .fig-label {
+      font-size: 20px;
+    }
+    .eta-svg .fig-label {
+      font-size: 22px;
+    }
+    .eta-svg .board-caption {
+      font-size: 19px;
+    }
+    .eta-svg .board-reading {
+      font-size: 36px;
+    }
+    .lane-label {
+      font-size: 15px;
+    }
+  }
+
+  /* The five event lanes. */
+  .events-lanes {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .event-lane {
+    display: grid;
+    grid-template-columns: 9.5rem minmax(0, 1fr);
+    align-items: center;
+    gap: 1rem;
+    padding: 0.5rem 1rem 0.5rem 1.125rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg-raised);
+  }
+  .event-name {
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+  }
+  .event-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  @media (max-width: 40rem) {
+    .event-lane {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.25rem;
+      padding: 0.75rem 0.875rem 0.5rem;
+    }
+  }
+
+  /* The arrival-time figure sits on a quiet ground of its own, like the door scenes. */
+  .eta-stage {
+    overflow: hidden;
+    border-radius: calc(var(--radius) * 1.25);
+    background: var(--bg-sunken);
+    padding: clamp(0.75rem, 2.5vw, 1.75rem) clamp(0.5rem, 2vw, 1.5rem);
+  }
+
+  /* The road and the bus run on into the panel's padding, which clips them at its edge. */
+  .eta-svg {
+    overflow: visible;
+  }
+
+  .door-scene {
+    border-radius: calc(var(--radius) * 0.75);
+    background: var(--bg-sunken);
+    padding: 0.75rem;
+    overflow: hidden;
+  }
+
+  /* Motion ------------------------------------------------------------------------------- */
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* Pieces that scale or turn do it about their own box. */
+    .fig-stage
+      :is(
+        .en-pop,
+        .en-grow,
+        .en-grow-x,
+        .en-grow-y,
+        .en-drop,
+        .lp-bump,
+        .lp-halo,
+        .lp-flag,
+        .lp-tr-chip,
+        .lp-tr-done,
+        .lp-tr-bar,
+        .lp-tr-cursor,
+        .lp-detour-tilt,
+        .lp-clock
+      ) {
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    .fig-stage :is(.en-grow-x, .lp-tr-bar) {
+      transform-origin: left center;
+    }
+    .fig-stage .en-grow-y {
+      transform-origin: center bottom;
+    }
+    .fig-stage .lp-clock {
+      transform-origin: center bottom;
+    }
+    .fig-stage .lp-tr-cursor {
+      transform-origin: left top;
+    }
+
+    .fig-stage[data-armed]:not([data-run]) :is(.en, .lp) {
+      opacity: 0;
+    }
+    .fig-stage[data-armed][data-run] .en {
+      animation-duration: var(--en-dur, 0.6s);
+      animation-delay: var(--d, 0s);
+      animation-timing-function: var(--ease-out);
+      animation-fill-mode: both;
+    }
+    .fig-stage[data-armed][data-run] .en-fade {
+      animation-name: en-fade;
+    }
+    .fig-stage[data-armed][data-run] .en-rise {
+      animation-name: en-rise;
+    }
+    .fig-stage[data-armed][data-run] .en-pop {
+      animation-name: en-pop;
+      animation-duration: var(--en-dur, 0.55s);
+      animation-timing-function: var(--ease-back);
+    }
+    .fig-stage[data-armed][data-run] .en-grow {
+      animation-name: en-grow;
+    }
+    .fig-stage[data-armed][data-run] .en-grow-x {
+      animation-name: en-grow-x;
+    }
+    .fig-stage[data-armed][data-run] .en-grow-y {
+      animation-name: en-grow-y;
+    }
+    .fig-stage[data-armed][data-run] .en-drop {
+      animation-name: en-drop;
+      animation-timing-function: var(--ease-back);
+    }
+
+    .fig-stage[data-run] .lp {
+      animation-duration: var(--lp-period);
+      animation-delay: var(--lp-delay);
+      animation-iteration-count: infinite;
+      animation-timing-function: var(--ease-in-out);
+      animation-fill-mode: both;
+      animation-play-state: paused;
+    }
+    .fig-stage[data-run][data-live] .lp {
+      animation-play-state: running;
+    }
+
+    .fig-stage[data-run] .lp-travel {
+      animation-name: lp-travel;
+    }
+    .fig-stage[data-run] .lp-hop {
+      animation-name: lp-hop;
+    }
+    .fig-stage[data-run] .lp-bump {
+      animation-name: lp-bump;
+    }
+    .fig-stage[data-run] .lp-halo {
+      animation-name: lp-halo;
+      animation-timing-function: var(--ease-out);
+    }
+    .fig-stage[data-run] .lp-fix {
+      animation-name: lp-fix;
+    }
+    .fig-stage[data-run] .lp-snap {
+      animation-name: lp-snap;
+    }
+    .fig-stage[data-run] .lp-eta-bus {
+      animation-name: lp-eta-bus;
+    }
+    .fig-stage[data-run] .lp-eta-t0 {
+      animation-name: lp-eta-t0;
+    }
+    .fig-stage[data-run] .lp-eta-t1 {
+      animation-name: lp-eta-t1;
+    }
+    .fig-stage[data-run] .lp-eta-t2 {
+      animation-name: lp-eta-t2;
+    }
+    .fig-stage[data-run] .lp-eta-t3 {
+      animation-name: lp-eta-t3;
+    }
+    .fig-stage[data-run] .lp-eta-t4 {
+      animation-name: lp-eta-t4;
+    }
+    .fig-stage[data-run] .lp-flag {
+      animation-name: lp-flag;
+    }
+    .fig-stage[data-run] .lp-mark {
+      animation-name: lp-mark;
+    }
+    .fig-stage[data-run] .lp-lag-plan {
+      animation-name: lp-lag-plan;
+    }
+    .fig-stage[data-run] .lp-lag-real {
+      animation-name: lp-lag-real;
+    }
+    .fig-stage[data-run] .lp-blink {
+      animation-name: lp-blink;
+    }
+    .fig-stage[data-run] .lp-clock {
+      animation-name: lp-clock;
+      animation-timing-function: steps(12, end);
+    }
+    .fig-stage[data-run] .lp-detour-x {
+      animation-name: lp-detour-x;
+    }
+    .fig-stage[data-run] .lp-detour-y {
+      animation-name: lp-detour-y;
+    }
+    .fig-stage[data-run] .lp-detour-tilt {
+      animation-name: lp-detour-tilt;
+    }
+    .fig-stage[data-run] .lp-convoy {
+      animation-name: lp-convoy;
+    }
+    .fig-stage[data-run] .lp-gap {
+      animation-name: lp-gap;
+    }
+    .fig-stage[data-run] .lp-tr-station {
+      animation-name: lp-tr-station;
+    }
+    .fig-stage[data-run] .lp-tr-move {
+      animation-name: lp-tr-move;
+    }
+    .fig-stage[data-run] .lp-tr-bar {
+      animation-name: lp-tr-bar;
+    }
+    .fig-stage[data-run] .lp-tr-chip {
+      animation-name: lp-tr-chip;
+    }
+    .fig-stage[data-run] .lp-tr-btns {
+      animation-name: lp-tr-btns;
+    }
+    .fig-stage[data-run] .lp-tr-press {
+      animation-name: lp-tr-press;
+    }
+    .fig-stage[data-run] .lp-tr-cursor {
+      animation-name: lp-tr-cursor;
+    }
+    .fig-stage[data-run] .lp-tr-tag {
+      animation-name: lp-tr-tag;
+    }
+    .fig-stage[data-run] .lp-tr-done {
+      animation-name: lp-tr-done;
+    }
+    .fig-stage[data-run] .lp-alert {
+      animation-name: lp-alert;
+    }
+    .fig-stage[data-run] .lp-arrive {
+      animation-name: lp-arrive;
+    }
+  }
+}
+
+/* Entrances -------------------------------------------------------------------------------- */
+
+@keyframes en-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes en-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--en-y, 16px));
+  }
+}
+
+@keyframes en-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  35% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes en-grow {
+  from {
+    transform: scale(0);
+  }
+}
+
+@keyframes en-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes en-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes en-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.94);
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Swarm ------------------------------------------------------------------------------------ */
+
+/* A faint report riding an edge: it appears at the child, rises, and fades at the parent. */
+@keyframes lp-travel {
+  0% {
+    opacity: 0;
+    transform: translate(var(--lp-x0), var(--lp-y0));
+  }
+  12% {
+    opacity: 1;
+  }
+  58% {
+    opacity: 1;
+    transform: translate(var(--lp-x1), var(--lp-y1));
+  }
+  68%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--lp-x1), var(--lp-y1));
+  }
+}
+
+/* One hop of the relay (period 9 s): 0.6 s along one edge, then gone until the next round. */
+@keyframes lp-hop {
+  0% {
+    opacity: 0;
+    transform: translate(var(--lp-x0), var(--lp-y0));
+  }
+  1.2% {
+    opacity: 1;
+  }
+  6.7% {
+    opacity: 1;
+    transform: translate(var(--lp-x1), var(--lp-y1));
+  }
+  8.5%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--lp-x1), var(--lp-y1));
+  }
+}
+
+/* An agent receiving a message. */
+@keyframes lp-bump {
+  0% {
+    transform: scale(1);
+    animation-timing-function: var(--ease-out);
+  }
+  2.2% {
+    transform: scale(1.09);
+    animation-timing-function: var(--ease-in-out);
+  }
+  9%,
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* A ring that opens and fades around whoever just acted. */
+@keyframes lp-halo {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  3% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  13%,
+  100% {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+}
+
+/* ETA -------------------------------------------------------------------------------------- */
+
+/* A GPS fix: the noisy ring shows, then fades. */
+@keyframes lp-fix {
+  0% {
+    opacity: 0;
+  }
+  3%,
+  20% {
+    opacity: 1;
+  }
+  30%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The same fix dropping from where the GPS put it onto the route shape. */
+@keyframes lp-snap {
+  0% {
+    opacity: 0;
+    transform: translateY(var(--lp-dy));
+  }
+  3% {
+    opacity: 1;
+    transform: translateY(var(--lp-dy));
+  }
+  9% {
+    transform: translateY(0);
+  }
+  26% {
+    opacity: 1;
+  }
+  36%,
+  100% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+}
+
+/* The bus, drawn at x 430: in from beyond the panel's edge, dwelling at the stops at 220 and 370, arriving at
+ * the next stop (520) at 74% and leaving off-screen. Legs match LEGS in eta-figure.tsx. */
+@keyframes lp-eta-bus {
+  0% {
+    transform: translateX(-560px);
+  }
+  18%,
+  26% {
+    transform: translateX(-230px);
+  }
+  42%,
+  50% {
+    transform: translateX(-80px);
+  }
+  74%,
+  88% {
+    transform: translateX(70px);
+  }
+  100% {
+    transform: translateX(330px);
+  }
+}
+
+/* The board's countdown: each reading rises in, holds, and leaves upward. */
+@keyframes lp-eta-t0 {
+  0%,
+  17% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  19%,
+  94% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  95% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  98%,
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes lp-eta-t1 {
+  0%,
+  17% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  19%,
+  41% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  43%,
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+@keyframes lp-eta-t2 {
+  0%,
+  41% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  43%,
+  61% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  63%,
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+@keyframes lp-eta-t3 {
+  0%,
+  61% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  63%,
+  73% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  75%,
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+@keyframes lp-eta-t4 {
+  0%,
+  73% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  75%,
+  93% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  95%,
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+/* Events ----------------------------------------------------------------------------------- */
+
+/* The detector's flag: pops once the situation has formed, holds, and goes. */
+@keyframes lp-flag {
+  0%,
+  60% {
+    opacity: 0;
+    transform: scale(0.4);
+    animation-timing-function: var(--ease-back);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  88% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  93%,
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+/* What the detector measured (a bracket, a missing bus): drawn just before the flag. */
+@keyframes lp-mark {
+  0%,
+  54% {
+    opacity: 0;
+  }
+  59%,
+  88% {
+    opacity: 1;
+  }
+  93%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes lp-lag-plan {
+  0% {
+    opacity: 0;
+    transform: translateX(-250px);
+  }
+  4% {
+    opacity: 1;
+  }
+  58%,
+  90% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  96%,
+  100% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+}
+
+@keyframes lp-lag-real {
+  0% {
+    opacity: 0;
+    transform: translateX(-150px);
+  }
+  4% {
+    opacity: 1;
+  }
+  58%,
+  90% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  96%,
+  100% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+}
+
+/* The empty departure slot, flickering on as the departure comes due, then staying dim. */
+@keyframes lp-blink {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  18% {
+    opacity: 1;
+  }
+  34% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+  66% {
+    opacity: 0.3;
+  }
+}
+
+@keyframes lp-clock {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* The detour, as three motions on nested groups (along, off the route, tilt) so the path is
+ * smooth: the bus is drawn on top of the detour at x 220. The off-route legs sit where the
+ * along-motion crosses x 108 to 188 and 252 to 332 (computed for the ease-in-out curve). */
+@keyframes lp-detour-x {
+  0% {
+    opacity: 0;
+    transform: translateX(-160px);
+  }
+  4% {
+    opacity: 1;
+    transform: translateX(-160px);
+  }
+  86% {
+    opacity: 1;
+    transform: translateX(160px);
+  }
+  92%,
+  100% {
+    opacity: 0;
+    transform: translateX(160px);
+  }
+}
+
+@keyframes lp-detour-y {
+  0%,
+  33.6% {
+    transform: translateY(32px);
+  }
+  41.6%,
+  45.1% {
+    transform: translateY(0);
+  }
+  53.9%,
+  100% {
+    transform: translateY(32px);
+  }
+}
+
+@keyframes lp-detour-tilt {
+  0%,
+  33.6% {
+    transform: rotate(0);
+  }
+  37.6% {
+    transform: rotate(-14deg);
+  }
+  41.6%,
+  45.1% {
+    transform: rotate(0);
+  }
+  49.5% {
+    transform: rotate(14deg);
+  }
+  53.9%,
+  100% {
+    transform: rotate(0);
+  }
+}
+
+@keyframes lp-convoy {
+  0% {
+    opacity: 0;
+    transform: translateX(-150px);
+  }
+  5% {
+    opacity: 1;
+  }
+  60% {
+    transform: translateX(0);
+  }
+  88% {
+    opacity: 1;
+    transform: translateX(24px);
+  }
+  95%,
+  100% {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes lp-gap {
+  0% {
+    opacity: 0;
+    transform: translateX(-36px);
+  }
+  6% {
+    opacity: 1;
+  }
+  58% {
+    transform: translateX(0);
+  }
+  90% {
+    opacity: 1;
+    transform: translateX(16px);
+  }
+  96%,
+  100% {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+/* Triage (period 12 s, four windows of 25%) ----------------------------------------------- */
+
+@keyframes lp-tr-station {
+  0% {
+    opacity: 0;
+  }
+  3%,
+  23% {
+    opacity: 1;
+  }
+  27%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes lp-tr-move {
+  0% {
+    opacity: 0;
+    transform: translateX(calc(var(--step) * -2));
+  }
+  3% {
+    opacity: 1;
+  }
+  19% {
+    transform: translateX(calc(var(--step) * -2));
+  }
+  25%,
+  44% {
+    transform: translateX(calc(var(--step) * -1));
+  }
+  50%,
+  69% {
+    transform: translateX(0);
+  }
+  75% {
+    transform: translateX(var(--step));
+  }
+  92% {
+    opacity: 1;
+    transform: translateX(var(--step));
+  }
+  97% {
+    opacity: 0;
+    transform: translateX(var(--step));
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(calc(var(--step) * -2));
+  }
+}
+
+@keyframes lp-tr-bar {
+  0%,
+  27% {
+    transform: scaleX(0);
+  }
+  34%,
+  97% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes lp-tr-chip {
+  0%,
+  34% {
+    opacity: 0;
+    transform: scale(0.85);
+    animation-timing-function: var(--ease-back);
+  }
+  38%,
+  97% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes lp-tr-btns {
+  0%,
+  50% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  54%,
+  97% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes lp-tr-press {
+  0%,
+  63.5% {
+    opacity: 0;
+  }
+  64.5%,
+  97% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The operator's cursor comes in, presses "Aceitar", and leaves the card to move on. */
+@keyframes lp-tr-cursor {
+  0%,
+  53% {
+    opacity: 0;
+    transform: translate(70px, 34px);
+  }
+  56% {
+    opacity: 1;
+  }
+  61% {
+    transform: translate(0, 0) scale(1);
+  }
+  63% {
+    transform: translate(0, 0) scale(0.86);
+  }
+  66% {
+    transform: translate(0, 0) scale(1);
+  }
+  72% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  76%,
+  100% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+}
+
+@keyframes lp-tr-tag {
+  0%,
+  76% {
+    opacity: 1;
+  }
+  79%,
+  97% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes lp-tr-done {
+  0%,
+  77% {
+    opacity: 0;
+    transform: scale(0.4);
+    animation-timing-function: var(--ease-back);
+  }
+  81%,
+  97% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Doors ------------------------------------------------------------------------------------ */
+
+@keyframes lp-alert {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  8%,
+  80% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  90%,
+  100% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+}
+
+@keyframes lp-arrive {
+  0% {
+    opacity: 0;
+    transform: translateX(-140px);
+    animation-timing-function: var(--ease-out);
+  }
+  8% {
+    opacity: 1;
+  }
+  40%,
+  74% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  90% {
+    opacity: 1;
+    transform: translateX(160px);
+  }
+  96%,
+  100% {
+    opacity: 0;
+    transform: translateX(160px);
+  }
+}
