@@ -80,7 +80,11 @@ A conversão está em `engine/linha/mapa.ts` (`paraMapa`), que usa os tipos de `
 - Faltam o registro de cada chamada, a nova tentativa e o corte por tempo, que dependem do runtime.
 - O vínculo entre pedido e evento usa o texto copiado pela regra; um id no pedido seria mais seguro.
 
-## O que o runtime precisa fazer
+## O que o motor faz
+
+Implementado em `engine/agentes/linha.ts` (`revisarLinha` e `revisarTick`), testado com modelo simulado. Os limites de 8 chamadas e 20 s valem **por candidato**. Evento sem parecer (sem chave, falha, sem gatilho) mantém o que a regra relatou. Falta uma rota do app que o chame.
+
+Passos:
 
 1. Montar o contexto só com `contextoDoCandidato` e `leituraDoOnibus`.
 2. Expor `consultar_filho(id, pergunta)` e `ver_intervalos(onde)` com `strict: true` (já vêm em `requisicao`); o modelo não informa `T`, linha nem ponto. Criar as ferramentas por candidato: `criarFerramentas(rel, filhos, Date.now, acordar, leitorDeIntervalos(dadosDaLinha, ctx, rel, candidato))`.

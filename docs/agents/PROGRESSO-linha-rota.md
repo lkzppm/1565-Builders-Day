@@ -1,10 +1,25 @@
 # Progresso: agentes de Linha e Rota (Tiago)
 
-Atualizado em **28/11, 13h45**. Entrega: 17h30.
+Atualizado em **28/11, 13h55**. Entrega: 17h30.
+
+## Painel (leia só isto para saber onde estamos)
+
+| Item | Pronto? |
+| --- | --- |
+| Persona da Linha de **ônibus** | sim, versão mínima |
+| Persona da Rota | **não** |
+| Persona da Linha de **metrô** | **não** |
+| Motor dos agentes (`engine/agentes/linha.ts`) | sim, para a Linha de ônibus; testado com modelo simulado |
+| IA real chamada | **não** (sem `ANTHROPIC_API_KEY`) |
+| Encaixe com os dados de Pedro | sim, em cópia de teste; as branches dele ainda não estão na `dev` |
+| Tela de Lucas | formato compatível; **nenhuma tela chama o agente** |
+| Código de Caio | **não chegou** (só documentos e dados) |
+
+**Próximo:** rodar um caso com IA real.
 
 ## Minha função
 
-Receber o que o Ônibus (e o Metrô) medem, julgar o que é problema real na Linha e na Rota, e entregar ao Regional e à tela. **Faço os agentes; o motor que chama o modelo é de Pedro.**
+Receber o que o Ônibus (e o Metrô) medem, julgar o que é problema real na Linha e na Rota, e entregar ao Regional e à tela. **Faço os agentes e o motor deles; Pedro faz os motores de dados.**
 
 ## Ordem do trabalho
 
@@ -19,7 +34,7 @@ Testada numa cópia que juntou esta branch com `dev`, `fix/linha-detectores` (`7
 
 | Com | Situação |
 | --- | --- |
-| **Chamada ao modelo** | `engine/agentes/` não está no GitHub. Pronto para plugar: `DEFINICAO` em `engine/linha/agente.ts` ([como](spec-revisores/conexao.md)) |
+| **Motor dos agentes** (meu) | `engine/agentes/linha.ts`: gatilho, ferramentas, prazo, uma nova tentativa, relatório de regra e registro. Teste local: `node --env-file-if-exists=.env.local engine/agentes/rodar.ts` |
 | **Ônibus** (código de Pedro) | 2.302 de 2.330 ônibus filhos encaixados (98,8%); 28 recusados por informarem outra linha |
 | **Ônibus com IA (Caio)** | ficha nova às 13h40, ainda sem código; diagnósticos novos já aceitos. Dois pontos a combinar ([detalhe](spec-revisores/interface-onibus.md)) |
 | **Regional (Pedro)** | `n_plan`, `cv`, `ciclo_s` chegam; `n_ativa` a combinar |
@@ -47,13 +62,14 @@ Testada numa cópia que juntou esta branch com `dev`, `fix/linha-detectores` (`7
 
 ## Junção com os motores de dados de Pedro
 
-Testado numa cópia com `dev`, `fix/linha-detectores`, `fix/onibus-agente-eta`, `fix/regional-rota` e `feat/previsao-replay`: **219 testes** e checagem de tipos passando.
+Última conferência (13h55), cópia com `dev`, `fix/linha-detectores`, `fix/onibus-agente-eta`, `fix/regional-rota`, `feat/previsao-replay` e `feat/civil-rota`: **287 testes** e checagem de tipos passando; build não rodado nessa cópia.
 
 **Há um conflito**, em `engine/rota/agent.ts`, com `fix/regional-rota`, em 2 linhas. A solução testada fica com as duas mudanças: o id e o `detectado_em` estáveis de Pedro, com `servico` e `descricao` usando as linhas lentas e as métricas `n_linhas_lentas` e `linhas_lentas`. Quando a branch chegar à `dev`, eu resolvo na minha.
 
 ## Bloqueios (não são rápidos)
 
-- **Chamada ao modelo (`engine/agentes/`):** os motores de **dados** de Pedro estão nas branches; falta a peça que chama a IA. Sem ela, nenhum agente roda com modelo.
+- **Chave da API:** o motor da Linha existe (`engine/agentes/linha.ts`); sem chave ele devolve relatório de regra.
+- **Rota que o usa:** falta uma rota do app que chame `revisarLinha` e entregue o resultado à tela.
 - **Deploy:** `data/` não vai para o Git; faltam arquivos compactos versionados.
 - **Modelos:** Linha e triagem precisam ser diferentes.
 
