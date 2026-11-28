@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TrafficSnapshot, Vehicle } from "@/lib/traffic/types";
-import { buildSwarm, regionOf } from "./build-swarm";
+import { BUNCH_M, buildSwarm, regionOf } from "./build-swarm";
 
 // About 100 m of latitude.
 const STEP = 0.0009;
@@ -238,6 +238,87 @@ describe("buildSwarm", () => {
     for (let i = 0; i < 5; i++) buildSwarm(snapshot(vehicles), previous);
     // About 4 ms on a laptop; the margin is for a loaded CI runner.
     expect((performance.now() - start) / 5).toBeLessThan(50);
+  });
+
+  it("attaches the evidence to the line: one finding per bunch, then its slowness", () => {
+    const swarm = buildSwarm(snapshot(corridor()));
+    const line = swarm.agents.find((agent) => agent.id === "linha:474");
+    expect(BUNCH_M).toBe(400);
+    expect(line?.findings).toEqual([
+      {
+        kind: "comboio",
+        place: "Madureira",
+        lng: expect.any(Number),
+        lat: expect.any(Number),
+        vehicles: ["A1", "A2"],
+      },
+    ]);
+    // Vehicles and quiet lines carry no key at all.
+    expect(swarm.agents.find((agent) => agent.id === "onibus:A1")).not.toHaveProperty("findings");
+    expect(swarm.agents.find((agent) => agent.id === "linha:383")).not.toHaveProperty("findings");
+
+    const { lng, lat } = MADUREIRA;
+    const slow = buildSwarm(
+      snapshot(
+        [0, 1, 2].map((i) =>
+          vehicle(`S${i}`, "777", lng + i * 0.01, lat, { speedKmh: 4 + i, direction: i }),
+        ),
+      ),
+    );
+    expect(slow.agents.find((agent) => agent.id === "linha:777")?.findings).toEqual([
+      { kind: "linha_lenta", medianKmh: 5, vehicles: 3 },
+    ]);
+  });
+
+  it("orders a line's bunches biggest first", () => {
+    const { lng, lat } = MADUREIRA;
+    const swarm = buildSwarm(
+      snapshot([
+        vehicle("P1", "500", lng, lat),
+        vehicle("P2", "500", lng, lat + STEP),
+        vehicle("Q1", "500", lng + 0.05, lat),
+        vehicle("Q2", "500", lng + 0.05, lat + STEP),
+        vehicle("Q3", "500", lng + 0.05, lat + STEP * 2),
+      ]),
+    );
+    const findings = swarm.agents.find((agent) => agent.id === "linha:500")?.findings ?? [];
+    expect(findings.map((finding) => finding.kind === "comboio" && finding.vehicles)).toEqual([
+      ["Q1", "Q2", "Q3"],
+      ["P1", "P2"],
+    ]);
+  });
+
+  it("attaches a slow corridor's numbers, lines and bounds", () => {
+    const vehicles = corridor().map((item) => (item.id === "B1" ? { ...item, speedKmh: 5 } : item));
+    const swarm = buildSwarm(snapshot(vehicles));
+    const stretch = swarm.agents.find((agent) => agent.label === "Corredor Madureira");
+    const inside = vehicles.filter((item) => ["A1", "A2", "B1", "C1"].includes(item.id));
+    expect(stretch?.state).toBe("atencao");
+    expect(stretch?.findings).toEqual([
+      {
+        kind: "corredor_lento",
+        share: 0.5,
+        slow: 2,
+        vehicles: 4,
+        lines: 3,
+        slowLines: ["383", "621"],
+        bounds: [
+          Math.min(...inside.map((item) => item.lng)),
+          Math.min(...inside.map((item) => item.lat)),
+          Math.max(...inside.map((item) => item.lng)),
+          Math.max(...inside.map((item) => item.lat)),
+        ],
+      },
+    ]);
+    // Its region counts it.
+    expect(swarm.agents.find((agent) => agent.id === "regional:zona-norte")?.findings).toEqual([
+      { kind: "regiao", corridors: 1, critical: 0, attention: 1, alertLines: 1 },
+    ]);
+    // A flowing corridor has no finding.
+    const calm = buildSwarm(snapshot(corridor()));
+    expect(calm.agents.find((agent) => agent.label === "Corredor Madureira")).not.toHaveProperty(
+      "findings",
+    );
   });
 
   it("mirrors the engine's region rules", () => {

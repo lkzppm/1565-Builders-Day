@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { sessionHistory } from "@/lib/painel/history";
@@ -225,6 +225,7 @@ test("the city strip opens the reports and records the reading once", async () =
       snapshot={snapshot}
       status={{ state: "live" }}
       onOpenReports={onOpen}
+      onOpenProblems={vi.fn()}
     />,
   );
   const strip = screen.getByRole("button", { name: "Abrir os relatórios" });
@@ -240,6 +241,7 @@ test("the city strip opens the reports and records the reading once", async () =
       snapshot={{ ...snapshot }}
       status={{ state: "live" }}
       onOpenReports={onOpen}
+      onOpenProblems={vi.fn()}
     />,
   );
   expect(sessionHistory.getSnapshot()).toHaveLength(1);
@@ -252,9 +254,53 @@ test("the city strip says when the SMTR has no data", () => {
       snapshot={null}
       status={{ state: "error", message: "HTTP 502" }}
       onOpenReports={() => {}}
+      onOpenProblems={() => {}}
     />,
   );
   expect(screen.getByRole("button", { name: "Abrir os relatórios" })).toHaveAccessibleDescription(
     "Sem dados da SMTR agora.",
   );
+});
+
+function renderStrip(props: Partial<Parameters<typeof CityPulse>[0]> = {}) {
+  const onOpenReports = vi.fn();
+  const onOpenProblems = vi.fn();
+  render(
+    <CityPulse
+      swarm={swarm}
+      snapshot={snapshot}
+      status={{ state: "live" }}
+      onOpenReports={onOpenReports}
+      onOpenProblems={onOpenProblems}
+      {...props}
+    />,
+  );
+  return { onOpenReports, onOpenProblems };
+}
+
+test("the city strip opens the critical problems from its own button", async () => {
+  const { onOpenReports, onOpenProblems } = renderStrip();
+  const button = screen.getByRole("button", { name: "Ver os 2 problemas críticos, um a um" });
+  expect(button).toBeEnabled();
+  await userEvent.click(button);
+  expect(onOpenProblems).toHaveBeenCalledOnce();
+  expect(onOpenReports).not.toHaveBeenCalled();
+});
+
+test("the critical problems button uses the singular and the empty form", () => {
+  const one = { ...swarm, agents: swarm.agents.filter((a) => a.id !== "rota:madureira") };
+  renderStrip({ swarm: one });
+  expect(screen.getByRole("button", { name: "Ver o 1 problema crítico" })).toBeEnabled();
+  cleanup();
+  const none = { ...swarm, agents: swarm.agents.filter((a) => a.state !== "critico") };
+  renderStrip({ swarm: none });
+  expect(screen.getByRole("button", { name: "Nenhum problema crítico agora" })).toBeEnabled();
+});
+
+test("the critical problems button waits for a swarm and hides on error", () => {
+  renderStrip({ swarm: null });
+  expect(screen.getByRole("button", { name: "Problemas críticos: carregando" })).toBeDisabled();
+  cleanup();
+  renderStrip({ swarm: null, snapshot: null, status: { state: "error", message: "HTTP 502" } });
+  expect(screen.queryByRole("button", { name: /crític/ })).toBeNull();
 });

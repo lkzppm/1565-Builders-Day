@@ -10,9 +10,11 @@
     background: var(--bg-sunken);
   }
 
+  /* Its own stacking context: a pin raised over deck.gl's canvas stays under the screen's panels. */
   .traffic-map-canvas {
     position: absolute;
     inset: 0;
+    isolation: isolate;
   }
 
   /* MapLibre makes its container position: relative, so the container fills a positioned parent. */
@@ -642,6 +644,13 @@
     margin-top: 0.375rem;
     color: var(--fg-muted);
     font-size: 0.75rem;
+  }
+
+  /* A problem's pin stays readable over the agents' names, which deck.gl draws above the markers. */
+  .map-pin[data-tone="critico"] {
+    z-index: 3;
+    border-color: var(--danger);
+    box-shadow: 0 0 1.25rem color-mix(in oklab, var(--danger) 45%, transparent);
   }
 
   .map-pin[data-tone="quiet"] {
