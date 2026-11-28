@@ -13,6 +13,30 @@ export function predictGbm(g: Gbm, x: ArrayLike<number>): number {
   return s * g.lr;
 }
 
+/**
+ * Cortes de um atributo (amostra ordenada), no máximo B - 1. Um valor que sozinho ocupa mais de uma faixa (o -1 de "não se aplica",
+ * o 0 de "não está parado") vira um corte só e as faixas restantes são repartidas entre os outros valores: sem isso, um atributo
+ * que só vale para poucos veículos fica com dois ou três cortes e a árvore não consegue usá-lo.
+ */
+export function cortes(s: ArrayLike<number>, B: number): number[] {
+  const n = s.length;
+  if (!n) return [];
+  const pesados: number[] = [];
+  const resto: number[] = [];
+  for (let i = 0; i < n; ) {
+    let j = i;
+    while (j < n && s[j] === s[i]) j++;
+    if (j - i > n / B) pesados.push(s[i]); else for (let k = i; k < j; k++) resto.push(s[k]);
+    i = j;
+  }
+  const set = new Set<number>(pesados);
+  const nb = B - 1 - pesados.length;
+  for (let b = 1; b <= nb && resto.length; b++) set.add(resto[Math.floor((b * resto.length) / (nb + 1))]);
+  const c = [...set].sort((a, b) => a - b);
+  if (c.length && c[c.length - 1] >= s[n - 1]) c.pop();
+  return c;
+}
+
 /** X em linha (n x nf). Ajusta y ~ f0 + gbm(x). */
 export function trainGbm(X: Float32Array, y: Float32Array, f0: Float32Array, nf: number, o: GbmOpts = {}): Gbm {
   const n = y.length;
@@ -26,10 +50,7 @@ export function trainGbm(X: Float32Array, y: Float32Array, f0: Float32Array, nf:
     const s: number[] = [];
     for (let i = 0; i < n; i += step) s.push(X[i * nf + f]);
     s.sort((a, b) => a - b);
-    const c: number[] = [];
-    for (let b = 1; b < B; b++) { const v = s[Math.floor((b * s.length) / B)]; if (!c.length || v > c[c.length - 1]) c.push(v); }
-    if (c.length && c[c.length - 1] >= s[s.length - 1]) c.pop();
-    cuts.push(Float32Array.from(c));
+    cuts.push(Float32Array.from(cortes(s, B)));
   }
   const Xb = new Uint8Array(n * nf);
   for (let f = 0; f < nf; f++) {
