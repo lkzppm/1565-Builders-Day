@@ -68,3 +68,4 @@ Um candidato real do replay percorre detector, revisor de Linha, verificador e r
 - Evento `inconclusivo` entra em `eventos.csv` com a confiança da regra, ou fica fora?
 - Quem escreve `engine/agentes/`?
 - Qual código de Ônibus vale: o que Caio está fazendo ou o da branch `agentes-hierarquia` (commit de Pedro)?
+- Tiago quer também agentes de Linha e de Rota para metrô. Com qual fonte de dados? O dataset do desafio não tem metrô.

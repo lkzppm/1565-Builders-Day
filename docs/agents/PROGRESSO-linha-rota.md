@@ -1,32 +1,31 @@
-# Progresso: revisores de Linha e Rota (Tiago)
+# Progresso: agentes de Linha e Rota (Tiago)
 
-Para o time. Atualizado em **28/11, 12h53**. Entrega: 17h30.
+Atualizado em **28/11, 12h57**. Entrega: 17h30.
 
-## Em uma frase
+## Meus agentes
 
-A ligação Ônibus → Linha e as travas em código estão prontas e testadas; **nenhum modelo de IA é chamado ainda**.
+| Agente          | Situação                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------- |
+| Linha de ônibus | base pronta: regras, ligação com o Ônibus e travas com testes. **A IA ainda não é chamada** |
+| Rota de ônibus  | base por regras; sem a parte de IA                                                          |
+| Linha de metrô  | não começou                                                                                 |
+| Rota de metrô   | não começou                                                                                 |
 
-| Etapa                             | Situação                                                                                                |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Especificação e pesquisa rápida   | feito: [spec](spec-revisores/SPEC.md), [método](spec-revisores/metodo.md)                               |
-| Ônibus → Linha                    | testado com saída real: 15 de 15 ônibus encontrados na linha 371 ([conexão](spec-revisores/conexao.md)) |
-| Travas em código                  | feito, com testes (`engine/linha/gates.ts`)                                                             |
-| Linha → mapa                      | só a tabela de conversão; falta decidir ao vivo ou replay                                               |
-| Agente com IA (`engine/agentes/`) | não começou                                                                                             |
-| Rota                              | fora da primeira versão da conexão (proposta)                                                           |
+**Metrô:** o dataset do desafio não traz GPS nem horários de metrô. Sem outra fonte, esses dois agentes não têm o que medir, e não podem apresentar estimativa como dado real.
 
-## O que preciso do time
+## Agora
 
-| Para quem                  | Pedido                                                                                                                                                                                                       |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Caio**                   | Ler [o que o Ônibus entrega](spec-revisores/interface-onibus.md) e dizer o que muda na sua versão                                                                                                            |
-| **Caio e Pedro**           | Dizer qual código de Ônibus vale e alinhar os limites de "parado" e "fora do traçado"                                                                                                                        |
-| **Lucas e Pedro**          | Dizer quem está fazendo `engine/agentes/`                                                                                                                                                                    |
-| **Quem cuida do Regional** | O código de triagem usa `claude-haiku-5-5` por padrão (`engine/regional/triage.ts:11`), o mesmo modelo previsto para o revisor de Linha. O enunciado exige modelos diferentes; a SPEC prevê Opus no Regional |
-| **Todos**                  | `pnpm check` falha no lint, com erros em `engine/` e `docs/`; `typecheck`, testes, shaders e `build` passaram na minha branch                                                                                |
+Esperando **Caio enviar o contexto** para o GitHub. Com ele, comparo com [o que o Ônibus entrega](spec-revisores/interface-onibus.md) e construo os agentes.
 
-## Achados que valem para o time
+## Feito
 
-- **Rota:** o pedido de aviso de corredor conta todas as linhas que passam no trecho, não só as lentas ([detalhe](spec-revisores/variaveis.md)).
-- **Rota:** o tempo ao vivo reduziu o erro médio por trecho em só 5,45% no teste.
-- **Engine:** precisa de Node com suporte a TypeScript; como rodar está no [guia](revisores-guia.md).
+- [Especificação](spec-revisores/SPEC.md), [método com fontes](spec-revisores/metodo.md) e [variáveis](spec-revisores/variaveis.md).
+- [Ligação com o Ônibus](spec-revisores/conexao.md): na linha 371, num instante, 15 de 15 ônibus encontrados (código de `agentes-hierarquia`).
+- Travas em `engine/linha/gates.ts`, com testes.
+
+## Avisos para quem integra
+
+- O mapa ao vivo e o dataset não compartilham os ids dos veículos ([detalhe](spec-revisores/conexao.md)).
+- `data/` não vai para o Git: o deploy precisa de arquivos compactos versionados.
+- Linha e triagem precisam de modelos diferentes; o código de triagem usa por padrão o modelo previsto para Linha.
+- Como rodar o engine: [guia](revisores-guia.md).
