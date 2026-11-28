@@ -46,22 +46,26 @@ export async function readEventos(path: string): Promise<{ eventos: Evento[]; re
   return { eventos, rejeitadas };
 }
 
-/** Contexto de cada evento: linha, região, planejado e eventos próximos (mesma linha ou mesmo ponto/até 1 km, em até janelaMin). */
-export function buildContexts(eventos: Evento[], gtfs: Gtfs | null, linhas: LineStats[] = [], janelaMin = 15): Contexto[] {
+/**
+ * Contexto de cada evento: linha, região, planejado e eventos próximos (mesma linha ou mesmo ponto/até 1 km).
+ * Só entram como relacionados os eventos detectados até o próprio evento, nos janelaMin anteriores: a triagem roda quando
+ * o evento chega e não pode conhecer o que foi detectado depois. `universo` é onde procurar os relacionados (por padrão, os próprios eventos).
+ */
+export function buildContexts(eventos: Evento[], gtfs: Gtfs | null, linhas: LineStats[] = [], janelaMin = 15, universo: Evento[] = eventos): Contexto[] {
   const idx = gtfs ? buildRegionIndex(gtfs) : null;
   const ls = new Map(linhas.map((l) => [l.servico, l]));
   const pos = (e: Evento) => (gtfs && e.stop_id ? gtfs.stops.get(e.stop_id) : undefined);
   // índice por minuto para não comparar todos com todos
   const byMin = new Map<number, Evento[]>();
-  for (const e of eventos) { const k = Math.floor(ts(e.detectado_em) / 60); const a = byMin.get(k); if (a) a.push(e); else byMin.set(k, [e]); }
+  for (const e of universo) { const k = Math.floor(ts(e.detectado_em) / 60); const a = byMin.get(k); if (a) a.push(e); else byMin.set(k, [e]); }
   return eventos.map((e) => {
     const t = ts(e.detectado_em), p = pos(e), l = ls.get(e.servico);
     const rel: Contexto["relacionados"] = [];
     const k0 = Math.floor(t / 60);
-    for (let k = k0 - janelaMin; k <= k0 + janelaMin && rel.length < 8; k++) for (const o of byMin.get(k) ?? []) {
-      if (o === e) continue;
+    for (let k = k0 - janelaMin; k <= k0 && rel.length < 8; k++) for (const o of byMin.get(k) ?? []) {
+      if (o === e || o.id_evento === e.id_evento) continue;
       const dt = (ts(o.detectado_em) - t) / 60;
-      if (Math.abs(dt) > janelaMin) continue;
+      if (dt > 0 || dt < -janelaMin) continue;
       const q = pos(o);
       const km = p && q ? Math.hypot((p.lat - q.lat) * 110.54, (p.lon - q.lon) * 102.5) : Infinity;
       const relacao = o.servico && o.servico === e.servico ? "mesma linha" : o.stop_id && o.stop_id === e.stop_id ? "mesmo ponto" : km <= 1 ? "a " + km.toFixed(1) + " km" : "";
@@ -205,7 +209,21 @@ export async function triar(contextos: Contexto[], opts: TriageOpts = {}): Promi
   return out;
 }
 
-/** Ordem da fila do operador: reprovadas na verificação primeiro, depois "avisar", depois confiança da triagem x do detector. */
+export type AcaoAviso = "avisar" | "nao_avisar" | "nao_agir";
+/**
+ * Decisão autônoma do Regional sobre um alerta triado (ficha docs/agents/regional.md, "na dúvida não age").
+ * Só sai aviso quando um modelo recomendou avisar, o verificador aprovou o texto e a confiança da triagem é de pelo menos 0,7.
+ * Triagem por regra (sem modelo), texto reprovado, confiança entre 0,4 e 0,7 ou discordância com um detector confiante: nenhum aviso, e o motivo fica registrado.
+ */
+export function decidirAviso(t: Triagem, e: Pick<Evento, "confianca">): { acao: AcaoAviso; motivo: string } {
+  if (t.verificacao !== "ok") return { acao: "nao_agir", motivo: "verificação do texto " + t.verificacao };
+  if (t.modelo_triagem === FALLBACK_MODEL) return { acao: "nao_agir", motivo: "triagem por regra (" + FALLBACK_MODEL + "), sem modelo: nenhum aviso sai" };
+  if (t.confianca_triagem >= 0.4 && t.confianca_triagem < 0.7) return { acao: "nao_agir", motivo: "confiança da triagem " + t.confianca_triagem + " entre 0,4 e 0,7" };
+  if (t.recomendacao === "nao_avisar" && e.confianca >= 0.7) return { acao: "nao_agir", motivo: "detector com confiança " + e.confianca + " e triagem recomendou não avisar: discordância registrada" };
+  return t.recomendacao === "avisar" ? { acao: "avisar", motivo: "triagem recomendou avisar com confiança " + t.confianca_triagem + " e o texto passou no verificador" } : { acao: "nao_avisar", motivo: "triagem recomendou não avisar (confiança " + t.confianca_triagem + ")" };
+}
+
+/** Ordem da fila: reprovadas na verificação primeiro, depois "avisar", depois confiança da triagem x do detector. */
 export function ordenarFila(ts_: Triagem[], eventos: Evento[]): Triagem[] {
   const conf = new Map(eventos.map((e) => [e.id_evento, e.confianca]));
   const score = (t: Triagem) => (t.verificacao === "ok" ? 0 : 10) + (t.recomendacao === "avisar" ? 1 : 0) + t.confianca_triagem * (conf.get(t.id_evento) ?? 0.5);
