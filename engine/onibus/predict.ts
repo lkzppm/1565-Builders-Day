@@ -213,10 +213,13 @@ export function calcVeiculo(est: Estado, ctx: Ctx, k = 15): Veic | null {
   return { shp, i0, v180, parado, ownRatio, linhas };
 }
 
+/** O modelo só viu respostas de até 20 min: acima de 21 min a previsão não tem lastro. */
+export const TETO_S = 1260;
+
 /** Segundos a partir de T até a chegada. Com modelo: base histórica + correção aprendida; sem modelo: base histórica. */
-export function tempoPrevisto(l: Linha, ctx: Ctx): number {
+export function tempoPrevisto(l: Linha, ctx: Ctx, teto = TETO_S): number {
   const y = ctx.gbm ? l.baseHist + predictGbm(ctx.gbm, l.x) : l.baseHist;
-  return Math.max(1, Math.min(1260, y));
+  return Math.max(1, Math.min(teto, y));
 }
 
 function etaDe(est: Estado, l: Linha, ctx: Ctx): Eta {
