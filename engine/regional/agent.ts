@@ -133,7 +133,7 @@ export async function tickRegional(nome: string, gtfs: Gtfs, T: number, o: TickO
     const novos = abertos.filter((e) => !feitas.has(e.id_evento)).sort((a, b) => b.confianca - a.confianca).slice(0, o.maxTriagem ?? Infinity);
     const porServico = new Map(linhas.map((l) => [l.servico, l]));
     const consultarLinha = (s: string) => { const l = porServico.get(s); return l ? linhaParaModelo(l) : null; };
-    if (novos.length) for (const t of await triar(buildContexts(novos, gtfs, linhas, 15, ateT), { agora: iso(T), consultarLinha, ...(o.triage || {}) })) feitas.set(t.id_evento, t);
+    if (novos.length) for (const t of await triar(buildContexts(novos, gtfs, linhas, 15, ateT), { agora: iso(T), consultarLinha, paralelo: 4, ...(o.triage || {}) })) feitas.set(t.id_evento, t);
   }
   const triagens = abertos.flatMap((e) => feitas.get(e.id_evento) ?? []);
   const out = relatoriosRegionais({ T, gtfs, linhas, plano, eventos: ateT, triagens, decisoes: o.decisoes ?? readDecisions(), filhos: o.relatoriosLinha });

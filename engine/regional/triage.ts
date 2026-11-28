@@ -292,8 +292,13 @@ export async function triar(contextos: Contexto[], opts: TriageOpts = {}): Promi
   const lotes: Contexto[][] = [];
   for (let i = 0; i < contextos.length; i += lote) lotes.push(contextos.slice(i, i + lote));
   const saida: Triagem[][] = new Array(lotes.length);
+  let emVoo = 0, concluidos = 0;
+  const usdInicial = uso.usd;
   const um = async (batch: Contexto[]): Promise<Triagem[]> => {
-    if (opts.tetoUsd !== undefined && uso.usd >= opts.tetoUsd) { uso.lotes_regra++; return batch.map((c) => triagemFallback(c, relogio(), "teto de gasto de US$ " + opts.tetoUsd + " atingido antes deste lote")); }
+    // o teto conta também o que os lotes em andamento ainda vão gastar, pelo custo médio dos já concluídos nesta chamada
+    const previsto = uso.usd + (concluidos ? (emVoo * (uso.usd - usdInicial)) / concluidos : 0);
+    if (opts.tetoUsd !== undefined && previsto >= opts.tetoUsd) { uso.lotes_regra++; return batch.map((c) => triagemFallback(c, relogio(), "teto de gasto de US$ " + opts.tetoUsd + " atingido antes deste lote")); }
+    emVoo++;
     let parsed: Map<string, Parcial> | null = null, erro = "", modelo = model, chamadas: Chamada[] = [];
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), opts.timeoutMs ?? 30000);
@@ -311,7 +316,7 @@ export async function triar(contextos: Contexto[], opts: TriageOpts = {}): Promi
     } catch (e) {
       erro = ctl.signal.aborted ? "timeout" : e instanceof SDK.AuthenticationError ? "chave de API recusada" : e instanceof SDK.RateLimitError ? "limite de requisições da API" :
         e instanceof SDK.APIError ? "API " + (e.status ?? "sem status") + ": " + String(e.message).slice(0, 120) : String((e as Error).message).slice(0, 160);
-    } finally { clearTimeout(timer); }
+    } finally { clearTimeout(timer); emVoo--; concluidos++; }
     const agora = relogio();
     if (parsed?.size) uso.lotes_modelo++; else uso.lotes_regra++;
     return batch.map((c) => {

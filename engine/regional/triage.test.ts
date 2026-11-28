@@ -67,3 +67,19 @@ test("verificador: arredondar número do evento pode; horário, número novo e l
   expect(verificarTriagem(t(""), c)).toMatch(/sem texto/);
   expect(parseTriagens('{"triagens":[{"id_evento":"x","confianca_triagem":2,"recomendacao":"avisar","texto_sugerido":"a","justificativa":"b"}]}', new Set(["x"])).size).toBe(0);
 });
+
+test("o teto de gasto conta os lotes em andamento", async () => {
+  const ctx = buildContexts(eventos, null); // 6 eventos, lote de 1 = 6 lotes
+  let chamadas = 0;
+  const fetchImpl = (async (_url: unknown, init?: RequestInit) => {
+    chamadas++;
+    const id = (JSON.parse(String(init?.body)).messages[0].content as string).match(/sint-\d+/)?.[0];
+    const m = mensagem([{ type: "text", text: JSON.stringify({ triagens: [{ id_evento: id, confianca_triagem: 0.2, recomendacao: "nao_avisar", texto_sugerido: "", justificativa: "teste" }] }) }], "end_turn");
+    return resposta({ ...m, usage: { input_tokens: 0, output_tokens: 50000 } }); // US$ 1 por lote no preço do Opus
+  }) as typeof fetch;
+  const uso = novoUso();
+  const out = await triar(ctx, { apiKey: "chave-de-teste", fetchImpl, uso, tetoUsd: 2.5, lote: 1, paralelo: 2 });
+  expect(chamadas).toBeLessThanOrEqual(3);
+  expect(uso.usd).toBeLessThanOrEqual(3);
+  expect(out.filter((t) => t.modelo_triagem === FALLBACK_MODEL).length).toBe(6 - chamadas);
+});
