@@ -3,6 +3,7 @@
 import { AnimatePresence } from "motion/react";
 import {
   type ReactNode,
+  useCallback,
   useEffect,
   useMemo,
   useReducer,
@@ -193,6 +194,22 @@ export function CitizenView() {
     [snapshot, line],
   );
 
+  // "Linhas e veículos" finds a vehicle by the number painted on it.
+  const findVehicles = useCallback(
+    (query: string, max: number) => {
+      const needle = query.toLowerCase();
+      const hits = [];
+      for (const vehicle of snapshot?.vehicles ?? []) {
+        // From its first character: "474" is a line, not every vehicle with 474 in its number.
+        if (vehicle.estimated || !vehicle.id.toLowerCase().startsWith(needle)) continue;
+        hits.push({ id: vehicle.id, line: vehicle.line, lineName: vehicle.lineName });
+        if (hits.length === max) break;
+      }
+      return hits;
+    },
+    [snapshot],
+  );
+
   function pick(result: SearchResult, keepSelected = false) {
     if (!keepSelected) setSelected(null);
     setToOverride(null);
@@ -226,12 +243,12 @@ export function CitizenView() {
     setPicking(target);
   }
 
-  // "Como chegar" or the route button: back to the two bars; with no origin, "De" takes focus.
-  function startRoute() {
+  // "Rotas" on the mode switch, or "Como chegar" on a place: the two bars.
+  function startRoute(focusOrigin = true) {
     if (state.picked && !isPlace(state.picked)) dispatch({ type: "clear" });
     setTripId(null);
     dispatch({ type: "route", on: true });
-    if (!from) setOriginFocus((n) => n + 1);
+    if (focusOrigin && !from) setOriginFocus((n) => n + 1);
   }
 
   function closeRoute() {
@@ -389,36 +406,40 @@ export function CitizenView() {
           setTripId(null);
           dispatch({ type: "clear" });
         }}
-        onRoute={isPlace(picked) ? startRoute : undefined}
-        onStartRoute={startRoute}
+        onRoute={isPlace(picked) ? () => startRoute() : undefined}
+        routing={state.route}
+        // From the switch, focus stays on the switch: its arrow keys move between the two modes.
+        onRouting={(on) => (on ? startRoute(false) : closeRoute())}
+        findVehicles={findVehicles}
+        onPickVehicle={setSelected}
         showResult={showResult}
         card={wide ? null : panel}
-        route={
-          state.route
-            ? {
-                destinationLabel: toOverride?.label ?? null,
-                originBar: (limit) => (
-                  <OriginBar
-                    index={index}
-                    from={from}
-                    location={location}
-                    imprecise={imprecise}
-                    limit={limit}
-                    focusRequest={originFocus}
-                    onFrom={(place) => {
-                      setInformed(place);
-                      setTripId(null);
-                    }}
-                    onUseLocation={() => void locateMe()}
-                    onPickOnMap={() => startPicking("from")}
-                    onClose={closeRoute}
-                  />
-                ),
-                swap: <SwapButton disabled={!from || !to} onSwap={swap} />,
-                swaps,
-              }
-            : null
-        }
+        route={{
+          destinationLabel: toOverride?.label ?? null,
+          originBar: (limit) => (
+            <OriginBar
+              active={state.route}
+              index={index}
+              from={from}
+              location={location}
+              imprecise={imprecise}
+              limit={limit}
+              focusRequest={originFocus}
+              onFrom={(place) => {
+                setInformed(place);
+                setTripId(null);
+              }}
+              onUseLocation={() => void locateMe()}
+              onPickOnMap={() => startPicking("from")}
+              onClear={() => {
+                setInformed(null);
+                setTripId(null);
+              }}
+            />
+          ),
+          swap: <SwapButton active={state.route} disabled={!from || !to} onSwap={swap} />,
+          swaps,
+        }}
       />
       <AnimatePresence initial={false}>{wide ? panel : null}</AnimatePresence>
       {picking ? (

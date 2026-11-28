@@ -3,7 +3,7 @@
 import { motion } from "motion/react";
 import type { ReactNode, SVGProps } from "react";
 import { Button } from "@/components/ui/button";
-import { FADE_EXIT, useGlide, useLeaving } from "./presence";
+import { FADE_EXIT, useLeaving } from "./presence";
 
 /**
  * The panels that hold the trip options and "Perto de você". On a wide screen they sit at the
@@ -27,10 +27,8 @@ function Panel({
   children: ReactNode;
 }) {
   const leaving = useLeaving();
-  const glide = useGlide();
   return (
     <motion.section
-      {...(placement === "stack" ? glide : {})}
       className={`route-card material ${placement === "side" ? "side-panel" : "search-card"}`}
       aria-label={label}
       data-map-pad={placement === "side" ? "left" : undefined}
