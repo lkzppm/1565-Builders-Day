@@ -1,5 +1,65 @@
+const mix = (a: string, pct: number, b: string) => `color-mix(in oklab, ${a} ${pct}%, ${b})`;
+// Each body is painted only in its own theme (light-dark() with transparent on the other side).
+const SUN = {
+  disc: `light-dark(${mix("var(--warning)", 66, "var(--bg)")}, transparent)`,
+  ray: `light-dark(${mix("var(--warning)", 50, "var(--bg)")}, transparent)`,
+  halo: "light-dark(var(--warning), transparent)",
+};
+const MOON = {
+  disc: `light-dark(transparent, ${mix("var(--warning)", 16, "var(--fg)")})`,
+  shade: `light-dark(transparent, ${mix("var(--fg)", 16, "var(--bg-raised)")})`,
+  halo: `light-dark(transparent, ${mix("var(--accent)", 55, "var(--fg)")})`,
+};
+// Twelve rays, as hero-scene/sky.ts draws them: a star polygon behind the disc.
+const RAYS = Array.from({ length: 24 }, (_, i) => {
+  const a = (i / 24) * Math.PI * 2;
+  const r = i % 2 === 0 ? 50 : 34;
+  return `${(Math.cos(a) * r).toFixed(1)},${(Math.sin(a) * r).toFixed(1)}`;
+}).join(" ");
+const STARS = [
+  [-330, -40],
+  [-262, 30],
+  [-205, -70],
+  [-140, 12],
+  [-90, -55],
+  [60, 40],
+  [96, -36],
+  [-380, 70],
+];
+
+/** The sun (light theme) or the moon and a few stars (dark theme), centered on (0, 0). */
+function Sky({ x, y, scale = 1 }: { x: number; y: number; scale?: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${scale})`}>
+      <circle r="120" fill="url(#hero-sun-halo)" />
+      <circle r="90" fill="url(#hero-moon-halo)" />
+      <polygon points={RAYS} fill={SUN.ray} />
+      <circle r="31" fill={SUN.disc} />
+      <circle r="27" fill={MOON.shade} opacity="0.5" />
+      <path
+        d="M 7.6 -26.1 A 27 27 0 1 0 7.6 26.1 A 27 27 0 0 1 7.6 -26.1 Z"
+        transform="rotate(29)"
+        fill={MOON.disc}
+      />
+      <g fill={MOON.disc}>
+        {STARS.map(([sx, sy]) => (
+          <rect
+            key={`${sx}:${sy}`}
+            x={sx - 2}
+            y={sy - 2}
+            width="4"
+            height="4"
+            transform={`rotate(45 ${sx} ${sy})`}
+          />
+        ))}
+      </g>
+    </g>
+  );
+}
+
 // The static stand-in: shown while three.js loads, and instead of the canvas when WebGL is missing
-// or lost. A flat elevation of the same diorama, in token colors.
+// or lost. A flat elevation of the same diorama, in token colors, with the sun or the moon where
+// the 3D scene hangs it: beside the hills on wide screens, over the copy's top right on narrow ones.
 export function HeroSceneFallback({ className }: { className?: string }) {
   return (
     <svg
@@ -9,6 +69,22 @@ export function HeroSceneFallback({ className }: { className?: string }) {
       aria-hidden="true"
       focusable="false"
     >
+      <defs>
+        <radialGradient id="hero-sun-halo">
+          <stop offset="0" stopColor={SUN.halo} stopOpacity="0.3" />
+          <stop offset="1" stopColor={SUN.halo} stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="hero-moon-halo">
+          <stop offset="0" stopColor={MOON.halo} stopOpacity="0.4" />
+          <stop offset="1" stopColor={MOON.halo} stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <g className="hidden [@media(min-aspect-ratio:6/5)]:inline">
+        <Sky x={1430} y={125} />
+      </g>
+      <g className="[@media(min-aspect-ratio:6/5)]:hidden">
+        <Sky x={960} y={150} scale={1.1} />
+      </g>
       <g transform="translate(640 0)">
         <path
           d="M560 520 C 600 420, 640 250, 700 245 C 760 240, 770 380, 800 520 Z"
