@@ -6,7 +6,14 @@ Imagens e marcas de terceiros usadas no RioWay. A logomarca da Prefeitura do Rio
 | ------------------------------- | -------------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `brand/prefeitura-rio-2025.png` | Logomarca vertical da Prefeitura do Rio, lançada em 2025 | Prefeitura da Cidade do Rio de Janeiro | [CC BY 3.0 BR](https://creativecommons.org/licenses/by/3.0/br/) | [Commons](https://commons.wikimedia.org/wiki/File:Logomarca_da_Prefeitura_do_Rio_de_Janeiro_na_vertical_lan%C3%A7ada_em_2025.png), que cita https://www.rio.rj.gov.br/web/guest/identidade-visual-da-marca | Redimensionada de 744×952 para 187×240. Usada só no rodapé, ao lado da linha "Trilha Prefeitura do Rio" |
 
+## Dados do mapa
+
+- Posições de ônibus e BRT, nomes e trajetos das linhas: SMTR, Prefeitura do Rio de Janeiro (`dados.mobilidade.rio`).
+- Traçado e estações do metrô (`lib/traffic/metro-lines.json`) e o mapa de fundo: © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright), licença ODbL; mapa servido pelo OpenFreeMap.
+
 ## Feito pelo time
+
+- Os modelos 3D dos veículos e dos personagens dos agentes (`components/map/models`), montados em código a partir de primitivas, no dia do evento.
 
 - `brand/rioway-mark.svg`, `brand/rioway-mark-mono.svg`, `brand/rioway-logo.svg`, `brand/rioway-logo-dark.svg` e `app/icon.svg`: a marca do RioWay (um pino de mapa com o Pão de Açúcar e uma onda do calçadão), desenhada pelo time no dia do evento, nas cores da Prefeitura.
 
