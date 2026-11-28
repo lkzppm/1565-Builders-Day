@@ -23,13 +23,38 @@ Leia, nesta ordem: `spec/problem.md` (enunciado, vale acima de tudo), `docs/SPEC
 7. Tiago define a arquitetura de Linha e Rota; a revisão com o time acontece **depois de pronta**.
 8. Primeiro montar a base do que fazer, do início ao fim. Trabalhar de forma organizada e profissional, com Git no padrão do time, para que os colegas (e o Claude deles) vejam as funções e o método.
 
-## Estado atual (28/11, cerca de 12h)
+## Estado atual (28/11, 12h25)
 
-- Branch `feat/revisores-linha-rota`, criada a partir de `dev`. PR #2 para `dev` aberto, sem merge na última consulta.
-- `engine/linha/` e `engine/rota/` têm código por regras (autor dos commits: Pedro Brasil). **Não foi executado nem testado** neste trabalho.
-- Segundo a `SPEC`, cada nível vira um agente LLM; o código vira ferramentas, gatilhos, verificador e relatório de regra. `engine/agentes/` ainda não existia em `dev` na última consulta.
-- Na cópia local de Tiago não havia `data/` (dataset) nem as skills do BMad (`bmad-*`).
+- Branch `feat/revisores-linha-rota`, criada a partir de `dev`. PR #2 para `dev` aberto. `origin/dev` está à frente desta branch (landing e fluxo de Git).
+- **Passo 0 concluído.** Próximo: passo 1, começando pela pergunta do pior erro.
+- Segundo a `SPEC`, cada nível vira um agente LLM; o código vira ferramentas, gatilhos, verificador e relatório de regra. `engine/agentes/` não existe em `dev`. `engine/onibus/` (interface que os revisores consomem) só existe em `origin/agentes-hierarquia`.
+- BMad 6.12.4 (`core`, `bmm`) instalado só na máquina local de Tiago, fora do Git via `.git/info/exclude`.
 - Já feito: brainstorming (encerrado). Há uma pesquisa inicial de viabilidade, anterior ao enunciado; ela **não** cobre a literatura sobre agentes revisores.
+
+### Como rodar o engine
+
+- Precisa de Node 26. O `/usr/bin/node` (24.21) do Kali foi compilado sem suporte a `.ts`. Instalação isolada: `npm install --prefix ~/.local/share/node26 node-linux-x64@26.13.1`; o binário fica em `node_modules/node-linux-x64/bin/node` dentro dessa pasta.
+- Dataset: copiar `mobilidade/` de `github.com/jucmaluco/builders-day-rio` (usado: `139182a`) para `data/mobilidade/` e descompactar o GTFS (`SPEC` seção 0).
+- Ordem: `build-cache.ts all`, `linha/hist.ts`, `rota/segments.ts build`; depois os demais.
+- `linha/gerar.ts --saida` aceita só caminho relativo à raiz do projeto: caminho absoluto cria pastas dentro do repositório.
+
+### Resultado da primeira execução (todos com saída 0)
+
+| Script | Resultado |
+| --- | --- |
+| `build-cache.ts all` | 961 traçados, 7.430 pontos |
+| `check-core.ts 629` | 1.430 de 1.436 chegadas oficiais iguais (<= 2 s) |
+| `linha/relatorio.ts adicional 371 2026-01-03T14:00:00Z` | gera relatórios com métricas, eventos e evidência |
+| `linha/gerar.ts` | 545 candidatos, 346 no CSV (saída de teste, não gravada em `entregas/`); 97,7% disponíveis em até 120 s |
+| `linha/teste-causal.ts` | replay de uma vez e minuto a minuto idênticos; dados truncados em T0 dão os mesmos eventos |
+| `linha/teste-guias.ts` | 9 de 9 com chegadas oficiais; 6 de 9 com as passagens do nosso pipeline (diferem 557 Rio das Pedras, 629 Irajá, 863 Circular) |
+| `rota/eval.ts` | no dia de teste, MAE de trecho cai de 18,76 s para 17,74 s (5,45%); mediana do erro não muda |
+| `rota/agent.ts principal-a 2026-01-03T14:00:00Z` | 10 corredores, 5 com pedido ao Regional |
+| `rota/plan.ts` | pares de demonstração com opções e alertas |
+
+### Checagens do projeto (linha de base)
+
+`typecheck`, `test` (23 de 23) e `shaders` passam. `lint` falha com 81 erros em `engine/` e `docs/`, em arquivos já versionados antes desta sessão. Isso bloqueia o critério do passo 8 (`pnpm check` passar). `pnpm build` ainda não foi rodado.
 
 ## Passo a passo
 
@@ -61,3 +86,4 @@ Acrescentar ao fim, com horário; não apagar entradas antigas.
 
 - 28/11, manhã: divisão Caio (Ônibus) e Tiago (Linha e Rota) registrada.
 - 28/11, ~12h: Tiago define a arquitetura de Linha e Rota e leva ao time para revisão depois de pronta.
+- 28/11, 12h25: passo 0 concluído. Engine roda com Node 26 isolado; código por regras de Linha e Rota executado pela primeira vez neste trabalho.
