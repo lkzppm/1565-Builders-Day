@@ -516,10 +516,6 @@
       visibility 0s 120ms;
   }
 
-  .trip-bar .search-bar-go[data-live] {
-    color: var(--accent);
-  }
-
   .trip-bar-key {
     flex: none;
     width: 2.25rem;
@@ -1049,12 +1045,15 @@
       translate: none;
     }
 
-    /* "De" takes the top of the bars' box and "Para" steps down one bar to make room: the mirror
-       of the wide layout, where "De" hangs above a "Para" anchored to the bottom. Transform only,
-       like there: changing modes lays nothing out again. */
+    /* "De" over "Para" as one card, a hairline between them: "De" takes the top of the bars' box
+       and "Para" steps down one bar, the mirror of the wide layout, where "De" hangs above a
+       "Para" anchored to the bottom. Transform only, like there: changing modes lays nothing out
+       again. */
     .search-bars .trip-bar {
       top: 0;
       bottom: auto;
+      border-radius: 1.25rem 1.25rem 0 0;
+      box-shadow: none;
     }
 
     .search-bars:not([data-route]) .trip-bar {
@@ -1067,23 +1066,71 @@
         border-color 160ms var(--ease-out);
     }
 
+    /* One pixel short of a bar, so the two borders are one line. */
     .search-bars[data-route] .search-bar:not(.trip-bar) {
-      translate: 0 calc(var(--bar-height) + 0.5rem);
+      border-radius: 0 0 1.25rem 1.25rem;
+      translate: 0 calc(var(--bar-height) - 1px);
     }
 
-    /* The seam of the two bars is one bar down from the top now. */
-    .trip-swap.btn {
-      top: calc(var(--bar-height) + 0.25rem);
+    /* Solid, not glass. A blur is drawn again on every frame the map under it draws, which a
+       phone pays for, and text over a moving map reads worse. */
+    .citizen-search .search-bar.material,
+    .citizen-search .mode-switch[data-slot="segmented-control"],
+    .pick-hint.material {
+      background: var(--bg);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
     }
 
-    /* Under the switch and the bar, or under both bars in "Rotas". */
+    .citizen-search .mode-switch[data-slot="segmented-control"] {
+      box-shadow: none;
+    }
+
+    /* The fields are the controls. The round "Buscar" goes (the keyboard has that key), and what
+       is left, the cross that clears a field, is drawn quietly. */
+    .citizen-search .search-bar-go[data-action="buscar"] {
+      display: none;
+    }
+
+    .citizen-search .search-bar-go.btn {
+      --btn-face: transparent;
+      --btn-edge: transparent;
+      --btn-shadow: transparent;
+      color: var(--fg-muted);
+    }
+
+    .citizen-search .search-bar {
+      padding-right: 0.5rem;
+    }
+
+    /* On the hairline, and only once there are two ends to swap. */
+    .search-bars .trip-swap.btn {
+      top: calc(var(--bar-height) - 0.5px);
+      box-shadow: none;
+    }
+
+    .search-bars .trip-swap.btn:is(:disabled, [data-disabled]) {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Under the switch and the bar, or under the card of both in "Rotas". */
     .pick-hint {
       top: calc(var(--chrome-top, 4.5rem) + 7rem);
       width: max-content;
     }
 
     .traffic-map:has(.search-bars[data-route]) .pick-hint {
-      top: calc(var(--chrome-top, 4.5rem) + 10.875rem);
+      top: calc(var(--chrome-top, 4.5rem) + 10.375rem);
+    }
+  }
+
+  /* On the civil screen of a phone the header is solid too, for the same reason as the bars. */
+  @media (max-width: 59.99rem) {
+    html:has(.citizen-search) .site-header.material {
+      background: var(--bg);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
     }
   }
 
@@ -1287,12 +1334,16 @@
     text-wrap: pretty;
   }
 
-  .sheet-actions {
-    display: grid;
-    gap: 0.5rem;
+  /* The welcome, folded, is its head and nothing else: the fold (citizen-sheet.tsx: PEEK_REM)
+     minus the handle. What is under it starts past the edge. */
+  .sheet-welcome > .sheet-head {
+    align-content: start;
+    gap: 0.625rem;
+    min-height: calc(8rem - 1.375rem);
+    padding-bottom: 0.75rem;
   }
 
-  .sheet-actions .btn {
+  .sheet-welcome .btn {
     width: 100%;
   }
 
@@ -1304,10 +1355,46 @@
 
   /* The map's own controls at the end of the sheet. */
   .sheet-map {
+    border-top: 1px solid var(--line);
+  }
+
+  .sheet-map-trigger[data-slot="collapsible-trigger"] {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 3rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: var(--fg-muted);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: left;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .sheet-map-trigger[data-open] {
+    color: var(--fg);
+  }
+
+  .sheet-map-chevron {
+    width: 1rem;
+    height: 1rem;
+    margin-left: auto;
+    transition: rotate 180ms var(--ease-out);
+  }
+
+  .sheet-map-trigger[data-open] .sheet-map-chevron {
+    rotate: 180deg;
+  }
+
+  .sheet-map-body {
     display: grid;
     gap: 0.75rem;
-    padding-top: 0.875rem;
-    border-top: 1px solid var(--line);
+    padding-bottom: 0.5rem;
   }
 
   .sheet-sections {
@@ -1411,6 +1498,7 @@
 
     .citizen-sheet,
     .citizen-sheet-float,
+    .sheet-map-chevron,
     .sheet-layers [data-slot="toggle"],
     .sheet-layers [data-slot="toggle"]:active {
       transform: none;

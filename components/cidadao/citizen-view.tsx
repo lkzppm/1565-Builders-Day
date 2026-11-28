@@ -7,6 +7,7 @@ import {
   useEffect,
   useMemo,
   useReducer,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -94,7 +95,16 @@ export function CitizenView() {
   // Below 60rem: the bars on top, and what a card or a panel would show in a bottom sheet.
   const phone = usePhone() === true;
   const { safeBottom, rem } = useScreenUnits();
-  const [snap, setSnap] = useState<SheetSnap>("half");
+  const [snap, setSnap] = useState<SheetSnap>("peek");
+  // On a phone the faint network of every line is noise under the vehicles, and 69 thousand points
+  // to draw on every frame: it starts off there (a picked line and a trip draw their own path) and
+  // is one press away in the sheet's layers.
+  const trimmed = useRef(false);
+  useEffect(() => {
+    if (!phone || trimmed.current) return;
+    trimmed.current = true;
+    dispatch({ type: "layers", layers: state.layers.filter((id) => id !== "trajetos") });
+  }, [phone, state.layers]);
 
   // The reading before the current one: it gives each vehicle's real speed along its path.
   const [readings, setReadings] = useState<{
@@ -310,7 +320,11 @@ export function CitizenView() {
         : from
           ? `perto:${placeKey(from)}`
           : state.route
-            ? "inicio"
+            ? // Nothing to list yet. A location that failed is its own case: the way out (marking
+              // the map) is under the fold, so the sheet opens for it.
+              problem && location.state !== "asking"
+              ? "inicio:falhou"
+              : "inicio"
             : "busca";
   // Decided while rendering, like the trip's frame above, so the sheet's new height and the
   // camera's new frame reach the map in the same commit: the frame is measured for where the
@@ -319,14 +333,15 @@ export function CitizenView() {
   const [sheetShown, setSheetShown] = useState(sheetKey);
   if (phone && sheetKey !== sheetShown) {
     setSheetShown(sheetKey);
-    setSnap(picking ? "peek" : "half");
+    // With nothing to list the sheet stays folded on its one question, and the map has the screen.
+    setSnap(picking || showing === "inicio" || showing === "busca" ? "peek" : "half");
   }
   useEffect(() => {
     // A suggestion was just picked with a thumb: the keyboard goes, and the sheet shows the answer.
     const active = document.activeElement;
     if (
       phone &&
-      showing !== "inicio" &&
+      !showing.startsWith("inicio") &&
       showing !== "busca" &&
       active instanceof HTMLElement &&
       active.closest(".citizen-search") &&
@@ -519,6 +534,7 @@ export function CitizenView() {
       destination={to}
       trip={state.route ? trip : null}
       picking={picking !== null}
+      lite={phone}
       onMapClick={
         picking
           ? (at) => {

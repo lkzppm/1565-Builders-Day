@@ -72,9 +72,27 @@ test("with the single bar the welcome says what it looks for, and ends with the 
     />,
   );
   expect(screen.getByRole("heading", { name: "Qual linha você procura?" })).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent("número da linha ou do veículo");
   // The mode switch over the bars is the way back to a route: the welcome repeats no button.
   expect(screen.queryByRole("button")).toBeNull();
   expect(screen.getByText("controles do mapa")).toBeVisible();
+});
+
+test("folded, the welcome is the question and its one action: both sit in the head", () => {
+  render(
+    <SheetWelcome
+      route
+      asking={false}
+      problem={null}
+      loading={false}
+      onLocate={noop}
+      onMark={noop}
+    />,
+  );
+  const head = screen.getByRole("heading").closest("header");
+  expect(head).toContainElement(screen.getByRole("button", { name: "Usar minha localização" }));
+  // The other way in waits under the fold.
+  expect(head).not.toContainElement(screen.getByRole("button", { name: "Marcar no mapa" }));
 });
 
 test("in the sheet a panel has no cross and ends with what the screen hands it", () => {
