@@ -24,11 +24,13 @@ type Props = {
   result: SearchResult;
   index: SearchIndex;
   follow: Follow;
+  /** "Como chegar", for a place or a station. */
+  onRoute?: () => void;
   onPick: (result: SearchResult) => void;
 };
 
 /** What was found, attached above the search bar: compact, and only what the kind needs. */
-export function SearchResultCard({ result, index, follow, onPick }: Props) {
+export function SearchResultCard({ result, index, follow, onRoute, onPick }: Props) {
   const isLine = result.kind === "linha" || result.kind === "metro";
   return (
     <section className="search-card material" aria-label={`Resultado: ${result.title}`}>
@@ -42,7 +44,14 @@ export function SearchResultCard({ result, index, follow, onPick }: Props) {
       {isLine ? (
         <LineBody result={result} follow={follow} />
       ) : (
-        <PlaceBody result={result} index={index} onPick={onPick} />
+        <>
+          <PlaceBody result={result} index={index} onPick={onPick} />
+          {onRoute ? (
+            <Button variant="primary" size="sm" className="route-start" onClick={onRoute}>
+              Como chegar
+            </Button>
+          ) : null}
+        </>
       )}
     </section>
   );

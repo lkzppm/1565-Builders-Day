@@ -77,4 +77,40 @@ describe("searchReducer", () => {
     expect(state.layers).toEqual(["metro"]);
     expect(searchReducer(state, { type: "clear" }).layers).toEqual(["metro"]);
   });
+
+  it("opens route mode with the vehicle layers and restores the result's when it closes", () => {
+    const picked = searchReducer(initialSearchState(), { type: "pick", result: place });
+    const route = searchReducer(picked, { type: "route", on: true });
+    expect(route.route).toBe(true);
+    expect(route.layers).toEqual(["onibus", "brt", "metro"]);
+    const back = searchReducer(route, { type: "route", on: false });
+    expect(back.route).toBe(false);
+    expect(back.layers).toEqual(place.layers);
+    expect(back.picked?.id).toBe(place.id);
+  });
+
+  it("opens route mode before a destination, keeps it through picks and clears", () => {
+    const start = initialSearchState(["onibus", "lentidao"]);
+    const route = searchReducer(start, { type: "route", on: true });
+    expect(route.route).toBe(true);
+    const picked = searchReducer(route, { type: "pick", result: place });
+    expect(picked.route).toBe(true);
+    expect(picked.layers).toEqual(["onibus", "brt", "metro"]);
+    const cleared = searchReducer(picked, { type: "clear" });
+    expect(cleared.route).toBe(true);
+    expect(cleared.picked).toBeNull();
+    const closed = searchReducer(cleared, { type: "route", on: false });
+    expect(closed.layers).toEqual(["onibus", "lentidao"]);
+    // Closing with a destination keeps it as a plain result, with its own layers.
+    const closedPicked = searchReducer(picked, { type: "route", on: false });
+    expect(closedPicked.layers).toEqual(place.layers);
+    expect(searchReducer(closedPicked, { type: "clear" }).layers).toEqual(["onibus", "lentidao"]);
+  });
+
+  it("hands the map a new focus object for a trip's bounds", () => {
+    const focus = { kind: "point", lng: -43.19, lat: -22.9, zoom: 15 } as const;
+    const state = searchReducer(initialSearchState(), { type: "focus", focus });
+    expect(state.focus).toEqual(focus);
+    expect(state.focus).not.toBe(focus);
+  });
 });

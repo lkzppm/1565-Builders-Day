@@ -296,6 +296,466 @@
     background: var(--tag);
   }
 
+  /* "Como chegar" on a place's card. */
+  .route-start.btn {
+    align-self: flex-start;
+  }
+
+  /* The cards for "Ir" and "Perto de você": a fixed head and foot, the middle scrolls. */
+  .search-card.route-card {
+    gap: 0.625rem;
+    max-height: min(50dvh, 26rem);
+    overflow: hidden;
+  }
+
+  .route-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+  }
+
+  .route-card-title {
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+
+  .route-card-note {
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+  }
+
+  .route-card-head .btn {
+    margin-left: auto;
+  }
+
+  .route-close svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .route-close.btn {
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border-radius: 999px;
+  }
+
+  .route-scroll {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.625rem;
+    min-height: 0;
+    margin-inline: -0.25rem;
+    padding: 0.125rem 0.25rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* The list scrolls as a whole: nothing inside it shrinks to fit. */
+  .route-scroll > * {
+    flex: none;
+  }
+
+  .route-honesty {
+    flex: none;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--line);
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+
+  /* Route mode: two bars, "De" over "Para", the swap between them at the right edge. */
+  .search-bars {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .trip-bar-key {
+    flex: none;
+    width: 2.25rem;
+    color: var(--fg-muted);
+    font-size: 0.8125rem;
+    font-weight: 650;
+  }
+
+  .search-bar [data-slot="autocomplete-input"].search-bar-input[data-source="gps"] {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  /* Over the seam of the two bars, left of their round buttons. */
+  .trip-swap.btn {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    right: 3.75rem;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--bg-raised);
+    box-shadow: var(--shadow-pop);
+    translate: 0 -50%;
+  }
+
+  .trip-swap svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .search-bar-route.btn {
+    flex: none;
+    width: 2.25rem;
+    height: 2.25rem;
+    margin-left: -0.625rem;
+    padding: 0;
+    border-radius: 999px;
+    color: var(--fg-muted);
+  }
+
+  .search-bar-route svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .trip-fixed-tag {
+    display: grid;
+    place-items: center;
+  }
+
+  .trip-fixed-tag svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .trip-fixed-tag[data-live] {
+    background: color-mix(in oklab, var(--accent) 22%, transparent);
+  }
+
+  /* The ways, one card each: total large, the legs, when it leaves. */
+  .trip-options {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+  }
+
+  .trip-option[data-slot="radio"] {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    width: 100%;
+    height: auto;
+    padding: 0.375rem 0.75rem 0.4375rem;
+    border: 1px solid var(--line);
+    border-radius: 0.875rem;
+    background: transparent;
+    color: var(--fg);
+    text-align: left;
+    transition:
+      background-color 140ms var(--ease-out),
+      border-color 140ms var(--ease-out);
+  }
+
+  .trip-option[data-checked] {
+    border-color: var(--accent);
+    background: color-mix(in oklab, var(--accent) 10%, transparent);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .trip-option[data-unchecked]:hover {
+      background: color-mix(in oklab, var(--fg) 5%, transparent);
+    }
+  }
+
+  .trip-option-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.5rem;
+  }
+
+  .trip-option-total {
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .trip-option-total strong,
+  .nearby-min strong {
+    font-size: 1.375rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .trip-option-arrival {
+    color: var(--fg-muted);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .trip-badge {
+    margin-left: auto;
+    padding: 0.0625rem 0.5rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--accent-2) 16%, transparent);
+    color: var(--accent-2);
+    font-size: 0.6875rem;
+    font-weight: 650;
+  }
+
+  .trip-option-legs {
+    font-size: 0.875rem;
+    font-weight: 550;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .trip-option-leaves {
+    color: var(--fg-muted);
+    font-size: 0.8125rem;
+  }
+
+  .trip-option-leaves[data-confidence="baixa"] {
+    color: var(--warning);
+  }
+
+  /* The chosen way, leg by leg: a dotted rule for walking, a solid one in the line's color. */
+  .trip-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding-left: 0.25rem;
+  }
+
+  .trip-steps li {
+    --leg: var(--fg-muted);
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding-left: 0.75rem;
+    border-left: 3px dotted var(--leg);
+  }
+
+  .trip-steps li[data-kind="onibus"] {
+    --leg: var(--success);
+    border-left-style: solid;
+  }
+
+  .trip-steps li[data-mode="brt"] {
+    --leg: var(--brt-line);
+  }
+
+  .trip-step-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .trip-step-title {
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .trip-step-detail {
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+  }
+
+  .trip-follow.btn {
+    flex: none;
+  }
+
+  .trip-empty {
+    color: var(--fg-muted);
+    font-size: 0.875rem;
+  }
+
+  /* Perto de você: line, where it goes, minutes large. */
+  .nearby-list {
+    display: flex;
+    flex-direction: column;
+    margin-inline: -0.5rem;
+  }
+
+  .nearby-row.btn {
+    justify-content: flex-start;
+    gap: 0.625rem;
+    width: 100%;
+    height: auto;
+    min-height: 2.75rem;
+    padding: 0.375rem 0.5rem;
+    color: var(--fg);
+    font-weight: 500;
+    text-align: left;
+  }
+
+  .nearby-row.btn[aria-pressed="true"] {
+    background: color-mix(in oklab, var(--accent) 14%, transparent);
+  }
+
+  .nearby-row .btn-label {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.625rem;
+    min-width: 0;
+  }
+
+  .nearby-line {
+    --tag: var(--success);
+    flex: none;
+    min-width: 3.75rem;
+    padding: 0.125rem 0.5rem;
+    border-radius: 0.5rem;
+    background: color-mix(in oklab, var(--tag) 16%, transparent);
+    color: var(--tag);
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .nearby-line[data-mode="brt"] {
+    --tag: var(--brt-line);
+  }
+
+  .nearby-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .nearby-dest {
+    overflow: hidden;
+    font-size: 0.875rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .nearby-meta {
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+  }
+
+  .nearby-min {
+    flex: none;
+    font-size: 0.8125rem;
+  }
+
+  /* "Minha localização": in MapLibre's bottom-right stack, above the zoom group (TrafficMap's
+     corner slot). */
+  .locate-control {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.5rem;
+  }
+
+  /* The zoom group's twin: same outer width, shape, glass and border. */
+  .locate-button.btn {
+    width: calc(2.25rem + 2px);
+    height: calc(2.25rem + 2px);
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 0.875rem;
+    background: var(--glass);
+    backdrop-filter: blur(20px) saturate(170%);
+    -webkit-backdrop-filter: blur(20px) saturate(170%);
+    box-shadow: var(--shadow-pop);
+    color: var(--fg);
+    touch-action: manipulation;
+  }
+
+  .locate-button svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+
+  .locate-button.btn[data-state="on"] {
+    border-color: color-mix(in oklab, var(--accent) 60%, transparent);
+    color: var(--accent);
+  }
+
+  .locate-button[data-state="asking"] svg {
+    animation: locate-pulse 1s var(--ease-in-out) infinite alternate;
+  }
+
+  @keyframes locate-pulse {
+    to {
+      opacity: 0.35;
+    }
+  }
+
+  .locate-message {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: min(17rem, 100vw - 2 * var(--chrome-edge, 1rem));
+    padding: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    box-shadow: var(--shadow-pop);
+    font-size: 0.8125rem;
+    transition:
+      opacity 180ms var(--ease-out),
+      translate 200ms var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 6px;
+    }
+  }
+
+  .locate-message-actions {
+    display: flex;
+    gap: 0.375rem;
+  }
+
+  /* While the next map click marks a place: one line under the section switch. */
+  .pick-hint {
+    z-index: 4;
+    top: calc(var(--chrome-top, 5rem) + 3.75rem);
+    left: 50%;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: calc(100% - 2 * var(--chrome-edge, 1rem));
+    padding: 0.375rem 0.375rem 0.375rem 1rem;
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    box-shadow: var(--shadow-pop);
+    font-size: 0.875rem;
+    font-weight: 550;
+    translate: -50% 0;
+    pointer-events: auto;
+    transition: opacity 180ms var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  /* Phones: the (i) sits above the full-width search bar; the button goes above both. The cards
+     stop short of the layer rail at the right. */
+  @media (max-width: 40rem) {
+    .search-card.route-card {
+      max-height: 36dvh;
+    }
+
+    .pick-hint {
+      top: calc(var(--chrome-top, 4.5rem) + 3rem);
+    }
+  }
+
   /* Tablets: the legend (bottom left) leaves no room to center, so the search starts past it. */
   @media (min-width: 40.0625rem) and (max-width: 64rem) {
     .citizen-search {
@@ -320,6 +780,17 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .locate-button[data-state="asking"] svg {
+      animation: none;
+      opacity: 0.6;
+    }
+
+    .locate-message {
+      @starting-style {
+        translate: none;
+      }
+    }
+
     [data-slot="autocomplete-content"].search-suggestions:is(
         [data-starting-style],
         [data-ending-style]
