@@ -1,6 +1,6 @@
 # Progresso: agentes de Linha e Rota (Tiago)
 
-Atualizado em **28/11, 13h36**. Entrega: 17h30.
+Atualizado em **28/11, 13h44**. Entrega: 17h30.
 
 ## Minha função
 
@@ -19,7 +19,7 @@ Testada numa cópia que juntou esta branch com `dev`, `fix/linha-detectores` (`7
 
 | Com | Situação |
 | --- | --- |
-| **Motor (Pedro)** | ainda não está no GitHub. Pronto para plugar: `DEFINICAO` em `engine/linha/agente.ts` ([como](spec-revisores/conexao.md)) |
+| **Chamada ao modelo** | `engine/agentes/` não está no GitHub. Pronto para plugar: `DEFINICAO` em `engine/linha/agente.ts` ([como](spec-revisores/conexao.md)) |
 | **Ônibus** (código de Pedro) | 2.302 de 2.330 ônibus filhos encaixados (98,8%); 28 recusados por informarem outra linha |
 | **Ônibus com IA (Caio)** | sem código ainda; pergunta e diagnóstico testados com resposta simulada |
 | **Regional (Pedro)** | `n_plan`, `cv`, `ciclo_s` chegam; `n_ativa` a combinar |
@@ -40,14 +40,20 @@ Testada numa cópia que juntou esta branch com `dev`, `fix/linha-detectores` (`7
 | --- | --- | --- |
 | 1 | Rota só pede aviso de corredor com 3 linhas **lentas** (cada uma com 2 ou mais passagens, 1,5x ou mais) | **feito**. Em 20 instantes dos dois sábados: pedidos de 68 para 51, linhas citadas nos pedidos de 414 para 278. Não há gabarito: isso não prova que os retirados eram falsos |
 | 2 | Veículo citado e ilegível: regra responde `inconclusivo` sem chamar o modelo | **feito** como trava. No teste (14h00Z), 0 de 54 alertas caíram nela: não houve economia |
-| 3 | Linha ganhar ferramentas de passagens e intervalos: `buraco` e `viagem_nao_saiu` não citam veículo, e ler um ônibus não basta para julgá-los | próximo, meu |
+| 3 | Ferramenta `ver_intervalos` (passagens e intervalos) para julgar `buraco` e `viagem_nao_saiu`, que não citam veículo | **feito**. Nos dois sábados (14h00Z): leitura para 19 de 19 `buraco` e 2 de 2 `viagem_nao_saiu`. Ter leitura não prova que o modelo vai julgar certo |
 | 4 | Juntar as correções de Pedro na `dev` | Pedro |
 
 **Correção:** a versão anterior dizia que o veículo do alerta não podia ser lido em 12 de 42 linhas e pedia mudança no motor. Estava errado: o teste contava alertas sem veículo. O pedido a Pedro sobre sinal antigo fica retirado.
 
+## Junção com os motores de dados de Pedro
+
+Testado numa cópia com `dev`, `fix/linha-detectores`, `fix/onibus-agente-eta`, `fix/regional-rota` e `feat/previsao-replay`: **219 testes** e checagem de tipos passando.
+
+**Há um conflito**, em `engine/rota/agent.ts`, com `fix/regional-rota`, em 2 linhas. A solução testada fica com as duas mudanças: o id e o `detectado_em` estáveis de Pedro, com `servico` e `descricao` usando as linhas lentas e as métricas `n_linhas_lentas` e `linhas_lentas`. Quando a branch chegar à `dev`, eu resolvo na minha.
+
 ## Bloqueios (não são rápidos)
 
-- **Motor:** sem ele, nenhum agente chama a IA.
+- **Chamada ao modelo (`engine/agentes/`):** os motores de **dados** de Pedro estão nas branches; falta a peça que chama a IA. Sem ela, nenhum agente roda com modelo.
 - **Deploy:** `data/` não vai para o Git; faltam arquivos compactos versionados.
 - **Modelos:** Linha e triagem precisam ser diferentes.
 

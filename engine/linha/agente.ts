@@ -14,6 +14,7 @@ import {
   SCHEMA_PARECER,
   verificar,
 } from "./gates.ts";
+import { ONDE, type Onde } from "./ferramentas.ts";
 
 /** skills/revisor-linha/SKILL.md is the only copy of the prompt. Its frontmatter is not sent. */
 export const persona = () =>
@@ -34,6 +35,19 @@ export const FERRAMENTA = {
       id: { type: "string" },
       pergunta: { type: "string", enum: ["nenhuma", ...PERGUNTAS] },
     },
+  },
+} as const;
+
+export const FERRAMENTA_INTERVALOS = {
+  name: "ver_intervalos",
+  description:
+    "Passagens e intervalos entre ônibus desta linha na última hora, no instante da análise: no ponto de referência, no ponto do alerta ou na saída da linha. É a leitura que julga buraco, comboio e viagem que não saiu.",
+  strict: true,
+  input_schema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["onde"],
+    properties: { onde: { type: "string", enum: [...ONDE] } },
   },
 } as const;
 
@@ -65,7 +79,7 @@ export function requisicao(linha: Relatorio, candidato: Evento) {
     model: process.env.AGENTE_MODELO_LINHA || "claude-haiku-5-5",
     max_tokens: 4000,
     system: persona(),
-    tools: [FERRAMENTA],
+    tools: [FERRAMENTA, FERRAMENTA_INTERVALOS],
     output_config: {
       effort: "medium" as const,
       format: { type: "json_schema" as const, schema: SCHEMA_PARECER },
@@ -78,7 +92,11 @@ type Ferramentas = ReturnType<typeof criarFerramentas>;
 
 /** Runs one tool_use block and returns the fields of its tool_result. */
 export async function executar(ferramentas: Ferramentas, nome: string, entrada: unknown) {
-  const { id, pergunta } = (entrada ?? {}) as { id?: unknown; pergunta?: unknown };
+  const { id, pergunta, onde } = (entrada ?? {}) as Record<string, unknown>;
+  if (nome === FERRAMENTA_INTERVALOS.name && ONDE.includes(onde as Onde)) {
+    const r = ferramentas.verIntervalos(onde as Onde);
+    return { content: JSON.stringify(r), is_error: "erro" in r };
+  }
   const valida =
     nome === FERRAMENTA.name &&
     typeof id === "string" &&

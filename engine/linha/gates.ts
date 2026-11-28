@@ -2,6 +2,7 @@
 // everything it may read, call and answer goes through here. Pure: no I/O, no dependencies.
 import type { Estado, Evento, Relatorio, TipoEvento } from "../types.ts";
 import { errosDoOnibus, idsDaLinha, mesmoServico } from "./conexao.ts";
+import { type LeituraIntervalos, ONDE, type Onde } from "./ferramentas.ts";
 
 export const LIMITES = { ferramentas: 8, ms: 20_000 };
 /** Highest confidence the reviewer may give, per event type. */
@@ -125,6 +126,7 @@ export function criarFerramentas(
   filhos: Map<string, Relatorio>,
   agora: () => number = Date.now,
   acordar?: Acordar,
+  lerIntervalos?: (onde: Onde) => LeituraIntervalos | null,
 ) {
   const inicio = agora();
   const emitidas = new Set<string>();
@@ -133,6 +135,25 @@ export function criarFerramentas(
     emitidas,
     chamadas,
     estourou: () => chamadas.length > LIMITES.ferramentas || agora() - inicio > LIMITES.ms,
+    /** Passages and headways. The result carries numbers and dataset ids only, no free text. */
+    verIntervalos(onde: Onde) {
+      const noPrazo = chamadas.length < LIMITES.ferramentas && agora() - inicio <= LIMITES.ms;
+      const leitura = noPrazo && ONDE.includes(onde) ? (lerIntervalos?.(onde) ?? null) : null;
+      chamadas.push({ ferramenta: "ver_intervalos", id: seguro(onde), ok: leitura !== null });
+      if (!noPrazo) return { erro: "orcamento_estourado" as const };
+      // No passage at all is a missing reading, not evidence that no bus ran.
+      if (!leitura?.n_passagens) return { erro: "sem_dado" as const };
+      const evidencia_id = `ev:intervalos:${linha.agente}:${onde}:${linha.tick}`;
+      emitidas.add(evidencia_id);
+      return {
+        evidencia_id,
+        leitura: {
+          ...leitura,
+          stop_id: leitura.stop_id === null ? null : seguro(leitura.stop_id),
+          ultimas: leitura.ultimas.map((u) => ({ ...u, id_veiculo: seguro(u.id_veiculo) })),
+        },
+      };
+    },
     async consultarFilho(id: string, pergunta?: Pergunta) {
       const dentro = idsDaLinha(linha).has(id);
       const noPrazo = chamadas.length < LIMITES.ferramentas && agora() - inicio <= LIMITES.ms;

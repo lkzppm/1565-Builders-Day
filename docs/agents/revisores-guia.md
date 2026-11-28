@@ -92,3 +92,4 @@ Acrescentar ao fim, com horário; não apagar entradas antigas.
 - 28/11, 13h23: Tiago definiu que o motor não é dele. Criados a skill `revisor-linha` (BMad Builder 2.2.2), `engine/linha/agente.ts` e `mapa.ts`, com teste de um caso com modelo simulado.
 - 28/11, 13h32: motor é de Pedro (ainda não no GitHub). Integração com as branches de Pedro testada em cópia descartável; escopo da Linha passou a incluir veículos dos próprios alertas e ônibus sem linha; `montarSwarm` testado no painel; criado `engine/linha/teste-integracao.ts`.
 - 28/11, 13h36: quick wins 1 (linhas lentas na Rota) e 2 (`parecerSemLeitura`) feitos. Correção: o número de veículos ilegíveis estava errado, contava alertas sem veículo.
+- 28/11, 13h44: Tiago esclareceu que "motores" são os motores de dados de Pedro. Criada a ferramenta `ver_intervalos` (`engine/linha/ferramentas.ts`). Conflito de 2 linhas na Rota com `fix/regional-rota`, solução testada em cópia.

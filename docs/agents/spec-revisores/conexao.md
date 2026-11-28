@@ -75,7 +75,7 @@ A conversão está em `engine/linha/mapa.ts` (`paraMapa`), que usa os tipos de `
 ### O que as travas não garantem
 
 - O verificador confere que a evidência **foi lida**, não que ela **sustenta** o veredito. Isso só se mede com os casos julgados por uma pessoa.
-- A única ferramenta é consultar o ônibus. Faltam as de passagens, intervalos e frota; até lá, julgar comboio e buraco fica limitado.
+- Há duas ferramentas: consultar um ônibus e ver intervalos. Não há uma só para a frota; a contagem vai nas medidas da linha. `desvio` raramente tem leitura de intervalo no ponto do alerta.
 - Nenhum modelo foi chamado, então não há teste de comportamento nem de injeção contra um modelo real.
 - Faltam o registro de cada chamada, a nova tentativa e o corte por tempo, que dependem do runtime.
 - O vínculo entre pedido e evento usa o texto copiado pela regra; um id no pedido seria mais seguro.
@@ -83,7 +83,7 @@ A conversão está em `engine/linha/mapa.ts` (`paraMapa`), que usa os tipos de `
 ## O que o runtime precisa fazer
 
 1. Montar o contexto só com `contextoDoCandidato` e `leituraDoOnibus`.
-2. Expor `consultar_filho(id)` com `strict: true`; o modelo não informa `T`.
+2. Expor `consultar_filho(id, pergunta)` e `ver_intervalos(onde)` com `strict: true` (já vêm em `requisicao`); o modelo não informa `T`, linha nem ponto. Criar as ferramentas por candidato: `criarFerramentas(rel, filhos, Date.now, acordar, leitorDeIntervalos(dadosDaLinha, ctx, rel, candidato))`.
 3. Pedir a saída com `output_config.format` e `SCHEMA_PARECER`.
 4. Conferir `stop_reason`: em `tool_use` executa a ferramenta; a resposta final passa por `verificar`.
 5. Reprovou: uma nova tentativa com o texto do erro. Falhou de novo, recusou ou estourou: `envelopeDeRegra`. O Haiku 5.5 não tem fallback de recusa no servidor.

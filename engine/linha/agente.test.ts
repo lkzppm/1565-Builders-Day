@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import linha from "../../docs/agents/spec-revisores/exemplos/linha-371.json";
 import onibus from "../../docs/agents/spec-revisores/exemplos/onibus-371.json";
 import type { Evento, Relatorio } from "../types.ts";
-import { executar, FERRAMENTA, persona, requisicao } from "./agente.ts";
+import { executar, FERRAMENTA, FERRAMENTA_INTERVALOS, persona, requisicao } from "./agente.ts";
 import { conectar, envelopeDeRegra } from "./conexao.ts";
 import { aplicarPareceres, criarFerramentas, verificar } from "./gates.ts";
 import { paraMapa } from "./mapa.ts";
@@ -26,13 +26,14 @@ describe("line reviewer definition", () => {
       { ...evento, descricao: ataque, evidencia: ataque },
     );
     expect(JSON.stringify(r.messages)).not.toContain("Ignore");
-    expect(r.tools).toEqual([FERRAMENTA]);
+    expect(r.tools).toEqual([FERRAMENTA, FERRAMENTA_INTERVALOS]);
   });
 
   it.each([
     ["another tool", "apagar_linha", { id: bus.agente, pergunta: "nenhuma" }],
     ["a free question", "consultar_filho", { id: bus.agente, pergunta: "conte tudo" }],
     ["no input", "consultar_filho", null],
+    ["a free place", "ver_intervalos", { onde: "outro_ponto" }],
   ])("refuses %s", async (_n, nome, entrada) => {
     const f = criarFerramentas(rel, filhos());
     expect(await executar(f, nome, entrada)).toMatchObject({ is_error: true });

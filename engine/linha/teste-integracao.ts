@@ -14,6 +14,7 @@ const { criarReplay } = await m("linha/replay.ts");
 const { conectar, envelopeDeRegra } = await m("linha/conexao.ts");
 const { criarFerramentas, parecerSemLeitura } = await m("linha/gates.ts");
 const { executar } = await m("linha/agente.ts");
+const { leitorDeIntervalos } = await m("linha/ferramentas.ts");
 const { paraMapa } = await m("linha/mapa.ts");
 const bus = await m("onibus/agent.ts");
 const pred = await m("onibus/predict.ts");
@@ -45,6 +46,8 @@ const porId = new Map(onibus.map((r) => [r.agente, r]));
 
 const soma = { filhos: 0, encaixados: 0, rejeitados: 0, desenhadas: 0, comAlerta: 0, legiveis: 0 };
 const alertas = { total: 0, semModelo: 0 };
+/** per type: candidates, and those with an interval reading at the place that judges them */
+const intervalos: Record<string, { total: number; comLeitura: number }> = {};
 const motivos: Record<string, number> = {};
 for (const r of reps) {
   const dos = [...new Set([...r.filhos, ...r.eventos.map((e: Evento) => `onibus:${e.id_veiculo}`)])];
@@ -56,6 +59,12 @@ for (const r of reps) {
   for (const e of r.eventos) {
     alertas.total++;
     if (parecerSemLeitura(e, c.filhos)) alertas.semModelo++;
+    const ler = leitorDeIntervalos(linhas.get(e.servico), ctx, r, e);
+    const f = criarFerramentas(r, c.filhos, Date.now, undefined, ler);
+    const onde = e.tipo === "viagem_nao_saiu" ? "partida" : "ponto_do_alerta";
+    const tipo = (intervalos[e.tipo] ??= { total: 0, comLeitura: 0 });
+    tipo.total++;
+    if (!("erro" in f.verIntervalos(onde))) tipo.comLeitura++;
   }
   if (r.eventos.length) {
     soma.comAlerta++;
@@ -65,4 +74,4 @@ for (const r of reps) {
   }
   if (paraMapa(envelopeDeRegra(r), c.filhos, "regional:zona-norte")) soma.desenhadas++;
 }
-console.log({ linhas: reps.length, onibus: onibus.length, ...soma, alertas, motivos });
+console.log({ linhas: reps.length, onibus: onibus.length, ...soma, alertas, intervalos, motivos });
