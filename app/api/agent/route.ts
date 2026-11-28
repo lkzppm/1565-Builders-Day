@@ -1,10 +1,14 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import type { AgentEvent } from "@/lib/agent/events";
-import { SYSTEM_PROMPT } from "@/lib/agent/prompt";
-import { trafficTools } from "@/lib/agent/tools";
+import { mockEnabled, runMock } from "@/lib/agent/mock";
+import { ANALYST_PROMPT } from "@/lib/agent/prompt";
+import { reviewProposal } from "@/lib/agent/review";
+import { runRole } from "@/lib/agent/run";
+import { analystTools } from "@/lib/agent/tools";
+import { pinSnapshot } from "@/lib/traffic/snapshot";
 
-// An agent turn makes several model calls; the default function limit would cut it off.
+// A run makes several model calls, the reviews included; the default function limit would cut it off.
 export const maxDuration = 300;
 
 const Body = z.object({
@@ -18,7 +22,8 @@ const Body = z.object({
 export async function POST(request: Request) {
   const body = Body.safeParse(await request.json().catch(() => null));
   if (!body.success) return Response.json({ error: "Pedido inválido." }, { status: 400 });
-  if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
+  const mock = mockEnabled();
+  if (!mock && !process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
     return Response.json(
       { error: "Falta ANTHROPIC_API_KEY em .env.local: o agente não pode rodar." },
       { status: 503 },
@@ -33,7 +38,8 @@ export async function POST(request: Request) {
         if (open) controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       };
       try {
-        await runAgent(body.data.messages, emit, request.signal);
+        if (mock) await runMock({ emit, read: pinSnapshot(), signal: request.signal });
+        else await runAgent(body.data.messages, emit, request.signal);
       } catch (error) {
         emit({ type: "error", message: describe(error) });
       }
@@ -47,53 +53,26 @@ export async function POST(request: Request) {
   });
 }
 
+// The analyst leads the run. Each proposal it makes stops at the reviewer (inside propor_acao) and
+// goes on to the operator only with a verdict attached. Roles and limits: lib/agent/roles.ts.
 async function runAgent(
   messages: z.infer<typeof Body>["messages"],
   emit: (event: AgentEvent) => void,
   signal: AbortSignal,
 ) {
   const client = new Anthropic();
-  const runner = client.beta.messages.toolRunner(
-    {
-      model: "claude-opus-5-5",
-      max_tokens: 64000,
-      // Thinking is always on for this model; summaries let the page show the reasoning.
-      thinking: { type: "adaptive", display: "summarized" },
-      output_config: { effort: "medium" },
-      // If a safety classifier declines a turn, the API retries it on a fallback model.
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      cache_control: { type: "ephemeral" },
-      system: SYSTEM_PROMPT,
-      tools: trafficTools(emit),
-      messages,
-      max_iterations: 16,
-      stream: true,
-    },
-    { signal },
-  );
-
-  for await (const turn of runner) {
-    for await (const event of turn) {
-      if (event.type !== "content_block_delta") continue;
-      if (event.delta.type === "text_delta") emit({ type: "text", delta: event.delta.text });
-      if (event.delta.type === "thinking_delta") {
-        emit({ type: "thinking", delta: event.delta.thinking });
-      }
-    }
-    const message = await turn.finalMessage();
-    if (message.stop_reason === "refusal") {
-      emit({ type: "error", message: "O modelo recusou este pedido." });
-      return;
-    }
-    // A tool input cut off by the token limit can still parse: never let the runner execute it.
-    if (
-      message.stop_reason === "max_tokens" &&
-      message.content.some((b) => b.type === "tool_use")
-    ) {
-      throw new Error("A resposta foi cortada no meio de uma chamada de ferramenta.");
-    }
-  }
+  const read = pinSnapshot();
+  await runRole({
+    client,
+    role: "analista",
+    system: ANALYST_PROMPT,
+    tools: analystTools({ agent: "analista", scope: "analista", emit, read }, (id, draft) =>
+      reviewProposal({ client, id, draft, emit, read, signal }),
+    ),
+    messages,
+    signal,
+    onDelta: (kind, delta) => emit({ type: kind, delta }),
+  });
 }
 
 function describe(error: unknown) {
