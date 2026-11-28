@@ -25,6 +25,7 @@ import type { Problem } from "@/lib/painel/problems";
 import { authorName } from "@/lib/swarm/tree";
 import { Appear, EASE_OUT } from "../inspector/motion";
 import { LevelGlyph, StateChip } from "../swarm-bits";
+import type { Decisions, OperatorDecision } from "./use-decisions";
 
 export type ProblemTourProps = {
   open: boolean;
@@ -42,6 +43,10 @@ export type ProblemTourProps = {
   onInspect: (problem: Problem) => void;
   /** Hand the problem's question to the analyst. */
   onAsk: (problem: Problem) => void;
+  /** The operator's recorded answer to each problem, by problem id. */
+  decisions?: Decisions;
+  /** Record the operator's accept or decline; null takes it back. Absent: no decision row. */
+  onDecide?: (problem: Problem, decision: OperatorDecision["decision"] | null) => void;
 };
 
 const PHONE = "(max-width: 40rem)";
@@ -105,6 +110,8 @@ function TourBody({
   onClose,
   onInspect,
   onAsk,
+  decisions,
+  onDecide,
   headingId,
 }: ProblemTourProps & { headingId: string }) {
   const root = useRef<HTMLDivElement>(null);
@@ -293,6 +300,15 @@ function TourBody({
                     carousel.pause();
                     onInspect(problem);
                   }}
+                  decision={decisions?.[problem.id] ?? null}
+                  onDecide={
+                    onDecide
+                      ? (decision) => {
+                          carousel.pause();
+                          onDecide(problem, decision);
+                        }
+                      : undefined
+                  }
                 />
               </CarouselItem>
             ))}
@@ -309,12 +325,16 @@ function Slide({
   tick,
   onAsk,
   onInspect,
+  decision,
+  onDecide,
 }: {
   problem: Problem;
   lost: boolean;
   tick: number | null;
   onAsk: () => void;
   onInspect: () => void;
+  decision: OperatorDecision | null;
+  onDecide?: (decision: OperatorDecision["decision"] | null) => void;
 }) {
   const places = listedPlaces(problem);
   const source = problem.author.startsWith("llm:")
@@ -324,44 +344,46 @@ function Slide({
 
   return (
     <article className="ronda-problem">
-      <p className="ronda-kind">
-        <LevelGlyph level={problem.level} />
-        <span>
-          {problem.kind} · {problem.where}
-        </span>
-      </p>
-      <h3 className="ronda-title">{problem.title}</h3>
-      {problem.subtitle ? <p className="ronda-subtitle">{problem.subtitle}</p> : null}
-      <p className="ronda-status">
-        <StateChip state="critico" />
-        <Appear show={lost}>Fora desta leitura</Appear>
-      </p>
-      <p className="ronda-text">{problem.body}</p>
-      {problem.facts.length ? (
-        <dl className="ronda-facts">
-          {problem.facts.slice(0, 3).map((fact) => (
-            <div key={fact.label} className="ronda-fact">
-              <dt>{fact.label}</dt>
-              <dd>{fact.value}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
-      {places.length ? (
-        <ul className="ronda-places">
-          {places.slice(0, PLACES_SHOWN).map((place) => (
-            <li key={`${place.lng},${place.lat},${place.text}`}>{place.text}</li>
-          ))}
-          {places.length > PLACES_SHOWN ? (
-            <li className="ronda-places-more">
-              {places.length - PLACES_SHOWN === 1
-                ? "e mais 1 lugar, marcado no mapa"
-                : `e mais ${places.length - PLACES_SHOWN} lugares, marcados no mapa`}
-            </li>
-          ) : null}
-        </ul>
-      ) : null}
-      {problem.suggestion ? <p className="ronda-note">{problem.suggestion}</p> : null}
+      <div className="ronda-scroll">
+        <p className="ronda-kind">
+          <LevelGlyph level={problem.level} />
+          <span>
+            {problem.kind} · {problem.where}
+          </span>
+        </p>
+        <h3 className="ronda-title">{problem.title}</h3>
+        {problem.subtitle ? <p className="ronda-subtitle">{problem.subtitle}</p> : null}
+        <p className="ronda-status">
+          <StateChip state="critico" />
+          <Appear show={lost}>Fora desta leitura</Appear>
+        </p>
+        <p className="ronda-text">{problem.body}</p>
+        {problem.facts.length ? (
+          <dl className="ronda-facts">
+            {problem.facts.slice(0, 3).map((fact) => (
+              <div key={fact.label} className="ronda-fact">
+                <dt>{fact.label}</dt>
+                <dd>{fact.value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+        {places.length ? (
+          <ul className="ronda-places">
+            {places.slice(0, PLACES_SHOWN).map((place) => (
+              <li key={`${place.lng},${place.lat},${place.text}`}>{place.text}</li>
+            ))}
+            {places.length > PLACES_SHOWN ? (
+              <li className="ronda-places-more">
+                {places.length - PLACES_SHOWN === 1
+                  ? "e mais 1 lugar, marcado no mapa"
+                  : `e mais ${places.length - PLACES_SHOWN} lugares, marcados no mapa`}
+              </li>
+            ) : null}
+          </ul>
+        ) : null}
+        {problem.suggestion ? <p className="ronda-note">{problem.suggestion}</p> : null}
+      </div>
       <div className="ronda-actions">
         <Button variant="primary" size="sm" onClick={onAsk}>
           Pedir análise ao analista
@@ -370,6 +392,41 @@ function Slide({
           Ver o agente
         </Button>
       </div>
+      {onDecide ? (
+        <div className="ronda-decision" data-decision={decision?.decision}>
+          {decision ? (
+            <>
+              <p className="ronda-decision-text" role="status">
+                {decision.decision === "aceito" ? "Aceito" : "Recusado"} pelo operador às{" "}
+                {formatClock(decision.at)}
+              </p>
+              <Button variant="quiet" size="sm" onClick={() => onDecide(null)}>
+                Desfazer
+              </Button>
+            </>
+          ) : (
+            <>
+              <p className="ronda-decision-text">O problema procede?</p>
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-label={`Aceitar: ${problem.title}`}
+                onClick={() => onDecide("aceito")}
+              >
+                Aceitar
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                aria-label={`Recusar: ${problem.title}`}
+                onClick={() => onDecide("recusado")}
+              >
+                Recusar
+              </Button>
+            </>
+          )}
+        </div>
+      ) : null}
       <p className="ronda-footer">{footer}</p>
     </article>
   );
