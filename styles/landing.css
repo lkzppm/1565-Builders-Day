@@ -157,21 +157,6 @@
     font-weight: 700;
     letter-spacing: -0.02em;
   }
-  .station-label {
-    font-size: 17px;
-    font-weight: 600;
-  }
-  .card-title {
-    font-size: 18px;
-    font-weight: 650;
-  }
-  .card-mono {
-    font-family: var(--font-mono);
-    font-size: 12px;
-  }
-  .card-small {
-    font-size: 12.5px;
-  }
 
   /* The swarm: a full-width centrepiece; a closer crop of the main tree on narrow screens. */
   .swarm-svg {
@@ -198,26 +183,15 @@
     height: 1.125rem;
   }
 
-  .triage-svg {
-    display: block;
-    width: 100%;
-    height: auto;
-    max-width: 62rem;
-    margin-inline: auto;
-  }
-
-  .swarm-narrow,
-  .triage-narrow {
+  .swarm-narrow {
     display: none;
   }
 
   @media (max-width: 40rem) {
-    .swarm-wide,
-    .triage-wide {
+    .swarm-wide {
       display: none;
     }
-    .swarm-narrow,
-    .triage-narrow {
+    .swarm-narrow {
       display: block;
     }
     .swarm-narrow .node-label {
@@ -314,17 +288,13 @@
         .lp-bump,
         .lp-halo,
         .lp-flag,
-        .lp-tr-chip,
-        .lp-tr-done,
-        .lp-tr-bar,
-        .lp-tr-cursor,
         .lp-detour-tilt,
         .lp-clock
       ) {
       transform-box: fill-box;
       transform-origin: center;
     }
-    .fig-stage :is(.en-grow-x, .lp-tr-bar) {
+    .fig-stage .en-grow-x {
       transform-origin: left center;
     }
     .fig-stage .en-grow-y {
@@ -332,9 +302,6 @@
     }
     .fig-stage .lp-clock {
       transform-origin: center bottom;
-    }
-    .fig-stage .lp-tr-cursor {
-      transform-origin: left top;
     }
 
     .fig-stage[data-armed]:not([data-run]) :is(.en, .lp) {
@@ -453,33 +420,6 @@
     }
     .fig-stage[data-run] .lp-gap {
       animation-name: lp-gap;
-    }
-    .fig-stage[data-run] .lp-tr-station {
-      animation-name: lp-tr-station;
-    }
-    .fig-stage[data-run] .lp-tr-move {
-      animation-name: lp-tr-move;
-    }
-    .fig-stage[data-run] .lp-tr-bar {
-      animation-name: lp-tr-bar;
-    }
-    .fig-stage[data-run] .lp-tr-chip {
-      animation-name: lp-tr-chip;
-    }
-    .fig-stage[data-run] .lp-tr-btns {
-      animation-name: lp-tr-btns;
-    }
-    .fig-stage[data-run] .lp-tr-press {
-      animation-name: lp-tr-press;
-    }
-    .fig-stage[data-run] .lp-tr-cursor {
-      animation-name: lp-tr-cursor;
-    }
-    .fig-stage[data-run] .lp-tr-tag {
-      animation-name: lp-tr-tag;
-    }
-    .fig-stage[data-run] .lp-tr-done {
-      animation-name: lp-tr-done;
     }
     .fig-stage[data-run] .lp-alert {
       animation-name: lp-alert;
@@ -987,180 +927,6 @@
   100% {
     opacity: 0;
     transform: translateX(16px);
-  }
-}
-
-/* Triage (period 12 s, four windows of 25%) ----------------------------------------------- */
-
-@keyframes lp-tr-station {
-  0% {
-    opacity: 0;
-  }
-  3%,
-  23% {
-    opacity: 1;
-  }
-  27%,
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes lp-tr-move {
-  0% {
-    opacity: 0;
-    transform: translateX(calc(var(--step) * -2));
-  }
-  3% {
-    opacity: 1;
-  }
-  19% {
-    transform: translateX(calc(var(--step) * -2));
-  }
-  25%,
-  44% {
-    transform: translateX(calc(var(--step) * -1));
-  }
-  50%,
-  69% {
-    transform: translateX(0);
-  }
-  75% {
-    transform: translateX(var(--step));
-  }
-  92% {
-    opacity: 1;
-    transform: translateX(var(--step));
-  }
-  97% {
-    opacity: 0;
-    transform: translateX(var(--step));
-  }
-  100% {
-    opacity: 0;
-    transform: translateX(calc(var(--step) * -2));
-  }
-}
-
-@keyframes lp-tr-bar {
-  0%,
-  27% {
-    transform: scaleX(0);
-  }
-  34%,
-  97% {
-    transform: scaleX(1);
-  }
-  100% {
-    transform: scaleX(0);
-  }
-}
-
-@keyframes lp-tr-chip {
-  0%,
-  34% {
-    opacity: 0;
-    transform: scale(0.85);
-    animation-timing-function: var(--ease-back);
-  }
-  38%,
-  97% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes lp-tr-btns {
-  0%,
-  50% {
-    opacity: 0;
-    transform: translateY(5px);
-  }
-  54%,
-  97% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes lp-tr-press {
-  0%,
-  63.5% {
-    opacity: 0;
-  }
-  64.5%,
-  97% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
-/* The operator's cursor comes in, presses "Aceitar", and leaves the card to move on. */
-@keyframes lp-tr-cursor {
-  0%,
-  53% {
-    opacity: 0;
-    transform: translate(70px, 34px);
-  }
-  56% {
-    opacity: 1;
-  }
-  61% {
-    transform: translate(0, 0) scale(1);
-  }
-  63% {
-    transform: translate(0, 0) scale(0.86);
-  }
-  66% {
-    transform: translate(0, 0) scale(1);
-  }
-  72% {
-    opacity: 1;
-    transform: translate(0, 0);
-  }
-  76%,
-  100% {
-    opacity: 0;
-    transform: translate(0, 0);
-  }
-}
-
-@keyframes lp-tr-tag {
-  0%,
-  76% {
-    opacity: 1;
-  }
-  79%,
-  97% {
-    opacity: 0;
-  }
-  100% {
-    opacity: 1;
-  }
-}
-
-@keyframes lp-tr-done {
-  0%,
-  77% {
-    opacity: 0;
-    transform: scale(0.4);
-    animation-timing-function: var(--ease-back);
-  }
-  81%,
-  97% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
   }
 }
 
