@@ -11,7 +11,9 @@ const ROUTES: Record<string, string[]> = routes;
 // Measured on 2026-11-28: ~1,500 buses and ~180 BRT vehicles, speed in m/s, fixes up to a few
 // minutes old. Catalog rate limit: 5 requests/s and 60/min, so callers go through the cache in
 // app/api/traffic. The browser can't call these directly (no CORS).
-export const SMTR_FEEDS: Record<VehicleMode, string> = {
+type SmtrMode = Exclude<VehicleMode, "metro">;
+
+export const SMTR_FEEDS: Record<SmtrMode, string> = {
   onibus: "https://dados.mobilidade.rio/gtfs/realtime/onibus/vehicle-positions",
   brt: "https://dados.mobilidade.rio/gtfs/realtime/brt/vehicle-positions",
 };
@@ -55,7 +57,7 @@ export function decodeVehiclePositions(
 
 export async function fetchSmtrVehicles(nowSeconds: number): Promise<Vehicle[]> {
   const feeds = await Promise.all(
-    (Object.entries(SMTR_FEEDS) as [VehicleMode, string][]).map(async ([mode, url]) => {
+    (Object.entries(SMTR_FEEDS) as [SmtrMode, string][]).map(async ([mode, url]) => {
       const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
       if (!response.ok) throw new Error(`SMTR ${mode} feed answered ${response.status}`);
       return decodeVehiclePositions(new Uint8Array(await response.arrayBuffer()), mode, nowSeconds);

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { FooterSlot } from "@/components/ui/footer-slot";
 import { SiteFooter } from "@/components/ui/site-footer";
 import { SiteHeader } from "@/components/ui/site-header";
 import { Toaster } from "@/components/ui/toaster";
@@ -33,7 +34,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <SiteHeader />
         <div className="flex flex-1 flex-col">{children}</div>
-        <SiteFooter />
+        <FooterSlot>
+          <SiteFooter />
+        </FooterSlot>
         <Toaster />
       </body>
     </html>

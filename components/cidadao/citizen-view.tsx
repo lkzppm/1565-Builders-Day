@@ -14,8 +14,12 @@ import { TrafficMap } from "@/components/map/traffic-map";
 import { LiveStatus, SpeedLegend } from "@/components/map/traffic-stats";
 import { useTraffic } from "@/components/map/use-traffic";
 import { Button } from "@/components/ui/button";
+import { SiteAbout } from "@/components/ui/site-footer";
 import type { MapHighlight } from "@/lib/agent/events";
 import { nearestPlace } from "@/lib/traffic/places";
+import type { VehicleMode } from "@/lib/traffic/types";
+
+const MODE_NAME: Record<VehicleMode, string | null> = { onibus: null, brt: "BRT", metro: "Metrô" };
 
 const kmh = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
 
@@ -27,12 +31,12 @@ export function CitizenView() {
   const [followed, setFollowed] = useState<string | null>(null);
 
   const lines = useMemo(() => {
-    const seen = new Map<string, { name: string; brt: boolean; count: number }>();
+    const seen = new Map<string, { name: string; mode: VehicleMode; count: number }>();
     for (const vehicle of snapshot?.vehicles ?? []) {
       if (!vehicle.line) continue;
       const entry = seen.get(vehicle.line) ?? {
         name: vehicle.lineName ?? "",
-        brt: vehicle.mode === "brt",
+        mode: vehicle.mode,
         count: 0,
       };
       entry.count += 1;
@@ -61,8 +65,16 @@ export function CitizenView() {
   const picked = lines.find((item) => item.value === line);
 
   return (
-    <TrafficMap snapshot={snapshot} line={line} highlights={highlights}>
-      <section className="traffic-panel material" aria-label="Onde está o meu ônibus">
+    <TrafficMap
+      snapshot={snapshot}
+      line={line}
+      highlights={highlights}
+      defaultLayers={["onibus", "metro"]}
+    >
+      <section className="traffic-panel material citizen-panel" aria-labelledby="citizen-title">
+        <h2 id="citizen-title" className="citizen-title">
+          Buscar linha ou rota
+        </h2>
         <Combobox
           value={line}
           onValueChange={(next) => {
@@ -83,8 +95,11 @@ export function CitizenView() {
                   value={item.value}
                   label={`${item.value} · ${item.name}`}
                 >
-                  {item.brt ? "BRT " : ""}
-                  {item.value} · {item.name}
+                  {MODE_NAME[item.mode] ? (
+                    <span className="citizen-mode">{MODE_NAME[item.mode]}</span>
+                  ) : null}
+                  <span className="citizen-line">{item.value}</span>
+                  <span className="citizen-line-name">{item.name}</span>
                 </ComboboxItem>
               ))}
             </ComboboxList>
@@ -106,7 +121,10 @@ export function CitizenView() {
                     aria-pressed={vehicle.id === followed}
                     onClick={() => setFollowed(vehicle.id)}
                   >
-                    Perto de {vehicle.place} · {kmh.format(vehicle.speedKmh)} km/h
+                    Perto de {vehicle.place} ·{" "}
+                    {vehicle.estimated
+                      ? "posição estimada pela grade horária"
+                      : `${kmh.format(vehicle.speedKmh)} km/h`}
                   </Button>
                 </li>
               ))}
@@ -115,13 +133,14 @@ export function CitizenView() {
         ) : (
           <p className="citizen-summary">
             {snapshot
-              ? `${lines.length} linhas de ônibus e BRT em operação. Escolha uma para ver só os veículos dela.`
+              ? `${lines.length} linhas em operação agora (ônibus, BRT e metrô). Escolha uma para ver só os veículos dela.`
               : "Carregando linhas…"}
           </p>
         )}
         <SpeedLegend />
         <LiveStatus snapshot={snapshot} status={status} />
       </section>
+      <SiteAbout />
     </TrafficMap>
   );
 }

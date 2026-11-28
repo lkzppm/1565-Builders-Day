@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { metroTrains } from "@/lib/traffic/metro";
 import type { TrafficSnapshot } from "@/lib/traffic/types";
 
 const POLL_MS = 20_000;
@@ -33,11 +34,22 @@ function fetchSnapshot(): Promise<TrafficSnapshot> {
   return inflight;
 }
 
+// The estimated metro trains (lib/traffic/metro.ts) are added on the client, at the moment a view
+// takes a reading, so components see them in snapshot.vehicles (marked `estimated`) while the
+// shared reading, the server's snapshot, its congestion cells and the analyst's tools only ever
+// hold GPS fixes.
+const withMetro = (live: TrafficSnapshot): TrafficSnapshot => ({
+  ...live,
+  vehicles: [...live.vehicles, ...metroTrains(Date.now())],
+});
+
 /** Polls /api/traffic while the tab is visible. */
 export function useTraffic() {
   // No reading on the server or at hydration (`latest` is only set by an effect), so the first
   // client render matches the HTML; a client navigation starts from the shared reading.
-  const [snapshot, setSnapshot] = useState<TrafficSnapshot | null>(() => latest?.snapshot ?? null);
+  const [snapshot, setSnapshot] = useState<TrafficSnapshot | null>(() =>
+    latest ? withMetro(latest.snapshot) : null,
+  );
   const [status, setStatus] = useState<TrafficStatus>(() =>
     latest ? { state: "live" } : { state: "loading" },
   );
@@ -50,7 +62,7 @@ export function useTraffic() {
         const next =
           latest && Date.now() - latest.at < FRESH_MS ? latest.snapshot : await fetchSnapshot();
         if (cancelled) return;
-        setSnapshot(next);
+        setSnapshot(withMetro(next));
         setStatus({ state: "live" });
       } catch (error) {
         if (cancelled) return;

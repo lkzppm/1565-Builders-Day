@@ -19,6 +19,7 @@
     "@deck.gl/geo-layers": "^9.4.2",
     "@deck.gl/layers": "^9.4.2",
     "@deck.gl/mapbox": "^9.4.2",
+    "@deck.gl/mesh-layers": "9.4.2",
     "@ui-sdk/core": "0.1.0-beta.17",
     "@ui-sdk/react": "0.1.0-beta.17",
     "gtfs-realtime-bindings": "^3.0.0",

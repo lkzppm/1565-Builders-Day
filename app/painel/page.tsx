@@ -3,15 +3,15 @@ import { Dashboard } from "@/components/painel/dashboard";
 import { Page } from "@/components/ui/page";
 
 export const metadata: Metadata = {
-  title: "Painel da Prefeitura",
+  title: "Prefeitura",
   description:
-    "Trânsito do Rio em 3D e um agente que indica onde alocar ônibus reserva e agentes de trânsito.",
+    "Visão da Prefeitura: o trânsito do Rio em 3D, ao vivo, e um analista que propõe onde alocar ônibus reserva e agentes de trânsito. Você aprova ou recusa.",
 };
 
-export default function DashboardPage() {
+export default function PrefeituraPage() {
   return (
-    <Page className="flex flex-1 flex-col">
-      <h1 className="sr-only">Painel de alocação de recursos</h1>
+    <Page className="map-screen">
+      <h1 className="sr-only">Prefeitura: onde alocar ônibus reserva e agentes de trânsito</h1>
       <Dashboard />
     </Page>
   );
