@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { AGENT_GLYPH } from "@/components/painel/swarm-bits";
 
 // The shapes the landing figures are built from: a vehicle in the hero's livery, an agent node, a
 // stop, the two kinds of message the agents pass, and the event flag. Token colors only (the
@@ -150,40 +151,46 @@ export function Vehicle({
   );
 }
 
-// An agent: a pill with its level written in it. The regional agent is the filled one.
+export type AgentLevel = "regional" | "rota" | "linha" | "onibus";
+
+// How far under an agent's centre its name is written, and where the node ends (an edge starts
+// there), for a character `s` tall.
+export const agentNameAt = (s: number) => s / 2 + 13;
+export const agentFoot = (s: number) => s / 2 + 26;
+
+// An agent: the character of the map and the Prefeitura panels (antenna, head with two eyes, dome),
+// `s` tall and centred on (x, y), in the blue of its level, with the level's name under it. The
+// eyes are holes. The small ones that ride the buses have no name.
 export function AgentNode({
   x,
   y,
-  w,
-  h,
+  s,
+  level,
   label,
-  strong,
 }: {
   x: number;
   y: number;
-  w: number;
-  h: number;
+  s: number;
+  level: AgentLevel;
   label?: string;
-  strong?: boolean;
 }) {
+  const k = s / 16;
   return (
     <g>
-      <rect
-        x={n(x - w / 2)}
-        y={n(y - h / 2)}
-        width={n(w)}
-        height={n(h)}
-        rx={n(h / 2)}
-        className={strong ? "fill-accent" : "fill-raised stroke-accent"}
-        strokeWidth={strong ? undefined : 2}
+      <path
+        d={AGENT_GLYPH}
+        fillRule="evenodd"
+        transform={`translate(${n(x - 8 * k)} ${n(y - 8 * k)}) scale(${n(k)})`}
+        className="agent-mark"
+        data-level={level}
       />
       {label ? (
         <text
           x={n(x)}
-          y={n(y)}
+          y={n(y + agentNameAt(s))}
           dy="0.35em"
           textAnchor="middle"
-          className={`node-label ${strong ? "fill-primary-fg" : "fill-fg"}`}
+          className="node-label fill-fg"
         >
           {label}
         </text>
