@@ -69,7 +69,7 @@ What the event requires of the product:
 | `lib/traffic/`, `app/api/traffic/`    | Live bus/BRT positions from SMTR; estimated metro trains; bus line paths              |
 | `lib/agent/`, `app/api/agent/`        | Allocation agents: analyst and reviewer roles, prompts, tools, streaming route        |
 | `components/painel/`, `app/painel/`   | Prefeitura screen: full-screen map, swarm column, floating analyst with decisions     |
-| `components/cidadao/`                 | Civil screen at `/mapa`: floating search, location, nearby arrivals, A-to-B trip      |
+| `components/cidadao/`                 | Civil screen at `/mapa`: location, nearby arrivals, A-to-B trip; a sheet on phones    |
 | `lib/search/`                         | Search index: lines, metro lines and stations, neighborhoods, landmarks               |
 | `lib/cidadao/`, `lib/geo/`            | Nearby arrivals and the light trip planner, in the browser (`spec/07-celular.md`)     |
 | `components/kit/`                     | Demos for /kit, HueTuner, StackRow                                                    |

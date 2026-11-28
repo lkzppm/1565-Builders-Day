@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/icons";
 import type { MapHighlight } from "@/lib/agent/events";
 import type { Opcao, Place } from "@/lib/cidadao/types";
+import { indexSwarm } from "@/lib/swarm/tree";
 import type { Swarm } from "@/lib/swarm/types";
 import { type BusLinePath, loadBusLines } from "@/lib/traffic/bus-lines";
 import { SECTIONS, type SectionId } from "@/lib/traffic/sections";
@@ -48,7 +49,7 @@ import { useRetained } from "@/lib/use-retained";
 import { MAP_LAYERS, type MapFrame, type MapLayerId } from "./frame";
 import { buildMapStyle, type MapColors, readMapColors } from "./map-style";
 import { MetroFrame } from "./metro-frame";
-import { swarmLayers, swarmTooltip } from "./swarm/swarm-layers";
+import { pickedAgentId, swarmLayers, swarmTooltip } from "./swarm/swarm-layers";
 import { pickedVehicleId, trafficLayers, trafficTooltip } from "./traffic-layers";
 import { tripLayerCache } from "./trip-layers";
 import { metersPerPixel, VehicleMotion } from "./vehicle-motion";
@@ -75,6 +76,18 @@ type Props = {
   selected?: string | null;
   /** Called with a vehicle's id when it is clicked on the map. */
   onSelect?: (vehicleId: string | null) => void;
+  /**
+   * The swarm agent picked (a `SwarmAgent.id`): its branch of the tree is lit on the map, and the
+   * camera goes to it unless a vehicle is picked too (then the camera stays with the vehicle).
+   */
+  selectedAgent?: string | null;
+  /** Called with a swarm agent's id when its character is clicked on the map. */
+  onSelectAgent?: (agentId: string) => void;
+  /**
+   * Room, in rem, that a panel takes at the map's right edge: the camera centers what it focuses
+   * in what is left. 0 or absent: the whole map.
+   */
+  insetRight?: number;
   /** The person's position: a dot, with its accuracy ring when the browser gave one. */
   origin?: Place | null;
   /** Where the person is going: a pin with its label. */
@@ -94,7 +107,7 @@ type Props = {
   corner?: ReactNode;
 };
 
-const LAYER_LABELS: Record<MapLayerId, string> = {
+export const LAYER_LABELS: Record<MapLayerId, string> = {
   onibus: "Ônibus",
   brt: "BRT",
   metro: "Metrô",
@@ -106,7 +119,7 @@ const LAYER_LABELS: Record<MapLayerId, string> = {
 
 // The longer meaning of each layer, shown on hover and focus. The event rules forbid passing an
 // estimate as live, so the metro and the planned paths say what they are here.
-const LAYER_HINTS: Record<MapLayerId, string> = {
+export const LAYER_HINTS: Record<MapLayerId, string> = {
   onibus: "Ônibus ao vivo, pelo GPS",
   brt: "BRT ao vivo, pelo GPS",
   metro: "Metrô: posição estimada pela grade horária",
@@ -117,7 +130,7 @@ const LAYER_HINTS: Record<MapLayerId, string> = {
   agentes: "Agentes: o enxame que vigia a cidade",
 };
 
-const LAYER_ICONS: Record<MapLayerId, ComponentType<SVGProps<SVGSVGElement>>> = {
+export const LAYER_ICONS: Record<MapLayerId, ComponentType<SVGProps<SVGSVGElement>>> = {
   onibus: BusIcon,
   brt: BrtIcon,
   metro: MetroIcon,
@@ -144,6 +157,67 @@ const NO_PADDING = { top: 0, bottom: 0, left: 0, right: 0 };
 
 type Padding = typeof NO_PADDING;
 
+/** The root font size in px: the rem the panels are measured in. */
+const rootRem = () => Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+
+// Room around a picked agent's branch when the camera fits it, in rem, on a wide screen: the
+// header and the controls at the top, the legend at the bottom, the layer rail at the right, and
+// past the inspector at the left (SIDE_REM) room for the names drawn beside the characters. A
+// phone uses FOCUS_PADDING.phone and the bottom half.
+const AGENT_PADDING = { top: 9, bottom: 5, left: 3, right: 9 };
+// The ease that re-centers the view when a side panel opens or closes at the right.
+const INSET_MS = 280;
+
+/** Room for what floats over the map while an agent's branch is in view. */
+function agentPadding(instance: MapLibreMap): Padding {
+  const host = instance.getContainer();
+  const rem = rootRem();
+  if (host.clientWidth < 640) {
+    const room = FOCUS_PADDING.phone;
+    return {
+      top: room.top * rem,
+      bottom: host.clientHeight / 2,
+      left: room.left * rem,
+      right: room.right * rem,
+    };
+  }
+  return {
+    top: AGENT_PADDING.top * rem,
+    bottom: AGENT_PADDING.bottom * rem,
+    left: (SIDE_REM + AGENT_PADDING.left) * rem,
+    right: AGENT_PADDING.right * rem,
+  };
+}
+
+/**
+ * What the camera fits for a picked agent: the agent, its direct superior and its direct
+ * subordinates (a region and its corridors, a corridor and its lines, a line and its vehicles).
+ * Null when the swarm has no such agent yet.
+ */
+function agentBounds(swarm: Swarm, agentId: string): LngLatBounds | null {
+  const index = indexSwarm(swarm);
+  const agent = index.byId.get(agentId);
+  if (!agent) return null;
+  const bounds = new LngLatBounds([agent.lng, agent.lat], [agent.lng, agent.lat]);
+  const parent = agent.parent ? index.byId.get(agent.parent) : undefined;
+  if (parent) bounds.extend([parent.lng, parent.lat]);
+  for (const child of index.childrenOf.get(agentId) ?? []) bounds.extend([child.lng, child.lat]);
+  return bounds;
+}
+
+/**
+ * The padding plus the side panel's room at the right (`insetRight`), recorded as applied: every
+ * padding this component sets goes through here, so the panel's ease knows what to shift.
+ */
+function withInset(scene: Scene, instance: MapLibreMap, padding: Padding): Padding {
+  scene.insetApplied = scene.inset;
+  const right = padding.right + scene.inset * rootRem();
+  // A narrow map gives up the room at the left before the view has none left.
+  const width = instance.getContainer().clientWidth;
+  const left = width - padding.left - right < 160 ? 0 : padding.left;
+  return { ...padding, left, right };
+}
+
 const remPx = () => Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 
 /** Room for the vehicle panel: at the left on a wide screen, the bottom half on a phone. */
@@ -169,11 +243,15 @@ function focusPadding(instance: MapLibreMap): Padding {
 
 // A camera fit that leaves less than this share of the map free is worse than the fixed room.
 const MIN_FREE = 0.4;
+// On a phone the bars on top and the sheet at the bottom take most of the height by design: what
+// is left between them, however short, is where the map shows.
+const MIN_FREE_PHONE = 0.2;
 
 /**
  * The room the screen's panels take, measured when the camera moves: from the top of the highest
- * element marked data-map-pad="bottom" down, and up to the right edge of the widest one marked
- * "left". Top and right keep `base`, and so does a side with nothing marked; `atLeastBase` keeps
+ * element marked data-map-pad="bottom" down, down to the bottom of the lowest one marked "top", and
+ * up to the right edge of the widest one marked "left". The right keeps `base`, and so does a side
+ * with nothing marked; `atLeastBase` keeps
  * base as a floor (the vehicle card may still be fading in when the camera leaves). Hidden, empty or transparent elements do not count. Null
  * when nothing marked is showing, or when what is left free would be too small to read.
  */
@@ -188,23 +266,30 @@ function measuredPadding(
   const gap = remPx();
   let bottom = 0;
   let left = 0;
+  let top = 0;
   for (const element of root.querySelectorAll<HTMLElement>("[data-map-pad]")) {
     const rect = element.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) continue;
     if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
-    if (element.dataset.mapPad === "bottom") bottom = Math.max(bottom, box.bottom - rect.top + gap);
-    else if (element.dataset.mapPad === "left") left = Math.max(left, rect.right - box.left + gap);
+    // An element on the move (a sheet sliding to another height) says how much it will cover.
+    const size = Number(element.dataset.mapPadSize) || 0;
+    if (element.dataset.mapPad === "bottom") {
+      bottom = Math.max(bottom, (size || box.bottom - rect.top) + gap);
+    } else if (element.dataset.mapPad === "left")
+      left = Math.max(left, rect.right - box.left + gap);
+    else if (element.dataset.mapPad === "top") top = Math.max(top, rect.bottom - box.top + gap);
   }
-  if (!bottom && !left) return null;
+  if (!bottom && !left && !top) return null;
   const next = {
-    top: base.top,
+    top: atLeastBase ? Math.max(top, base.top) : top || base.top,
     right: base.right,
     bottom: atLeastBase ? Math.max(bottom, base.bottom) : bottom || base.bottom,
     left: atLeastBase ? Math.max(left, base.left) : left || base.left,
   };
   const freeWidth = box.width - next.left - next.right;
   const freeHeight = box.height - next.top - next.bottom;
-  if (freeWidth < box.width * MIN_FREE || freeHeight < box.height * MIN_FREE) return null;
+  const minFreeHeight = box.width < 640 ? MIN_FREE_PHONE : MIN_FREE;
+  if (freeWidth < box.width * MIN_FREE || freeHeight < box.height * minFreeHeight) return null;
   return next;
 }
 
@@ -244,6 +329,11 @@ type Scene = {
   following: boolean;
   /** Tags the flight to the picked vehicle, so only its own end starts the following. */
   flyToken: number;
+  /** The swarm agent picked: its branch is lit. */
+  agent: string | null;
+  /** The side panel's room at the right, in rem (`insetRight`), and how much of it the padding has. */
+  inset: number;
+  insetApplied: number;
   origin: Place | null;
   destination: Place | null;
   trip: Opcao | null;
@@ -279,6 +369,9 @@ export function TrafficMap({
   chrome = "dock",
   selected = null,
   onSelect,
+  selectedAgent = null,
+  onSelectAgent,
+  insetRight = 0,
   origin = null,
   destination = null,
   trip = null,
@@ -324,6 +417,9 @@ export function TrafficMap({
     flyPending: false,
     following: false,
     flyToken: 0,
+    agent: null,
+    inset: insetRight,
+    insetApplied: 0,
     origin: null,
     destination: null,
     trip: null,
@@ -339,6 +435,10 @@ export function TrafficMap({
   useEffect(() => {
     select.current = onSelect;
   }, [onSelect]);
+  const selectAgent = useRef(onSelectAgent);
+  useEffect(() => {
+    selectAgent.current = onSelectAgent;
+  }, [onSelectAgent]);
   const mapClick = useRef(onMapClick);
   useEffect(() => {
     mapClick.current = onMapClick;
@@ -401,6 +501,12 @@ export function TrafficMap({
       // deck.gl calls this for every click on the map, picked or not; MapLibre does not count a
       // drag as a click.
       onClick: (info) => {
+        // An agent drawn over a vehicle wins: deck hands over the topmost object anyway.
+        const agentId = !scene.picking && selectAgent.current ? pickedAgentId(info) : null;
+        if (agentId) {
+          selectAgent.current?.(agentId);
+          return;
+        }
         const id = scene.picking ? null : pickedVehicleId(info);
         if (id) {
           select.current?.(id);
@@ -411,7 +517,11 @@ export function TrafficMap({
         mapClick.current({ lng: at[0], lat: at[1] });
       },
       onHover: (info) => {
-        const next = scene.picking ? "crosshair" : pickedVehicleId(info) ? "pointer" : "";
+        const next = scene.picking
+          ? "crosshair"
+          : pickedVehicleId(info) || (selectAgent.current && pickedAgentId(info))
+            ? "pointer"
+            : "";
         if (next === cursor) return;
         cursor = next;
         instance.getCanvas().style.cursor = next;
@@ -518,8 +628,11 @@ export function TrafficMap({
               zoom: Math.max(zoom, 15.5),
               pitch: 60,
               duration: 1200,
-              padding:
+              padding: withInset(
+                scene,
+                instance,
                 measuredPadding(instance, sidePadding(instance), true) ?? sidePadding(instance),
+              ),
             },
             { followToken: scene.flyToken },
           );
@@ -568,7 +681,7 @@ export function TrafficMap({
         frame.pitch = instance.getPitch();
         frame.reducedMotion = scene.reduced;
         frame.colors = colors;
-        layers.push(...swarmLayers(scene.swarm, frame));
+        layers.push(...swarmLayers(scene.swarm, frame, scene.agent));
       }
       deck.setProps({ layers });
       // Measured cost of building the layers, and the real frame interval, for the dev tools:
@@ -774,8 +887,75 @@ export function TrafficMap({
     scene.flyPending = selected !== null;
     scene.dirty = true;
     if (selected) setSection(null);
-    else if (was) map.current?.easeTo({ padding: NO_PADDING, duration: 300 });
+    else if (was && map.current) {
+      map.current.easeTo({ padding: withInset(scene, map.current, NO_PADDING), duration: 300 });
+    }
   }, [scene, selected]);
+
+  // The picked agent: its branch is lit in the frame loop. The camera fits the agent with its
+  // superior and its subordinates once per pick, as soon as the swarm has it, unless a vehicle
+  // owns the camera. A new reading for the same agent does not fly again, and a hand on the map
+  // stops the flight (MapLibre's own). Under reduced motion MapLibre jumps instead.
+  const aimed = useRef<string | null>(null);
+  const fitted = useRef(false);
+  useEffect(() => {
+    scene.agent = selectedAgent;
+    scene.dirty = true;
+    const instance = map.current;
+    if (selected || !selectedAgent) {
+      // Nothing picked after an agent's fit: the padding goes back to the base, as for a vehicle.
+      if (!selected && fitted.current && instance) {
+        instance.easeTo({ padding: withInset(scene, instance, NO_PADDING), duration: 300 });
+      }
+      fitted.current = false;
+      aimed.current = selectedAgent;
+      return;
+    }
+    if (aimed.current === selectedAgent || !instance || !swarm) return;
+    const bounds = agentBounds(swarm, selectedAgent);
+    if (!bounds) return;
+    aimed.current = selectedAgent;
+    fitted.current = true;
+    setSection(null);
+    instance.fitBounds(bounds, {
+      padding: withInset(scene, instance, agentPadding(instance)),
+      // The padding stays on the map, so later moves keep the branch clear of the panels.
+      absolutePadding: true,
+      maxZoom: 15,
+      pitch: 50,
+      duration: FOCUS_MS,
+    });
+  }, [scene, selectedAgent, selected, swarm]);
+
+  // A side panel opened or closed at the right: the view eases to center in the room left. A
+  // flight in progress lands first (it was aimed with the old room), then the view eases.
+  useEffect(() => {
+    scene.inset = insetRight;
+    const instance = map.current;
+    if (!instance) return;
+    const shift = () => {
+      if (scene.insetApplied === scene.inset) return;
+      const now = instance.getPadding();
+      const right = Math.max(0, (now.right ?? 0) + (scene.inset - scene.insetApplied) * rootRem());
+      scene.insetApplied = scene.inset;
+      const padding = { ...now, right };
+      if (scene.following) {
+        // The follow's jumps would cut the ease short: it pauses, and resumes when the ease lands.
+        scene.following = false;
+        scene.flyToken += 1;
+        instance.easeTo({ padding, duration: INSET_MS }, { followToken: scene.flyToken });
+      } else {
+        instance.easeTo({ padding, duration: INSET_MS });
+      }
+    };
+    if (instance.isMoving() && !scene.following) {
+      instance.once("moveend", shift);
+      return () => {
+        instance.off("moveend", shift);
+      };
+    }
+    shift();
+  }, [scene, insetRight]);
 
   // A searched place. MapLibre jumps instead of flying under prefers-reduced-motion.
   useEffect(() => {
@@ -788,7 +968,8 @@ export function TrafficMap({
       instance.flyTo({
         center: [focus.lng, focus.lat],
         zoom: focus.zoom ?? 15,
-        pitch: 55,
+        pitch: focus.pitch ?? 55,
+        ...(focus.bearing === undefined ? null : { bearing: focus.bearing }),
         duration: FOCUS_MS,
         // Off-center into the free area, without setting a padding that would outlive this move.
         offset: measured

@@ -19,4 +19,12 @@ export type MapLayerId = (typeof MAP_LAYERS)[number];
  */
 export type MapFocus =
   | { kind: "bounds"; west: number; south: number; east: number; north: number }
-  | { kind: "point"; lng: number; lat: number; zoom?: number };
+  | {
+      kind: "point";
+      lng: number;
+      lat: number;
+      zoom?: number;
+      /** Degrees. Without them the camera keeps its heading and tilts to the map's usual pitch. */
+      pitch?: number;
+      bearing?: number;
+    };
