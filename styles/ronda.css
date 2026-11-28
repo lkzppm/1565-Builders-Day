@@ -6,7 +6,16 @@
     --swarm-critico: var(--danger);
     --swarm-atencao: var(--warning);
     --swarm-ok: var(--success);
+    /* The card's tallest, as .vehicle-panel caps it (styles/vehicle-panel.css): the map's height
+       less the chrome above and below it. */
+    --ronda-room: calc(100dvh - var(--chrome-top, 5rem) - var(--chrome-bottom, 1rem) - 6rem);
     padding-top: 0.875rem;
+  }
+
+  @media (max-width: 72rem) {
+    .ronda {
+      --ronda-room: calc(100dvh - var(--chrome-top, 5rem) - var(--chrome-bottom, 1rem) - 9.5rem);
+    }
   }
 
   .ronda-body {
@@ -124,6 +133,16 @@
     flex-direction: column;
     flex: 1;
     min-width: 0;
+  }
+
+  /* What a problem says scrolls by itself, so the actions under it never leave the card: the
+     card's room less its head and timer above and the actions, the decision row and a footer of up to two lines below (15.5rem). */
+  .ronda-scroll {
+    min-height: 0;
+    max-height: max(7rem, calc(var(--ronda-room) - 15.5rem));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
   }
 
   .ronda-kind {
@@ -255,9 +274,46 @@
   .ronda-actions {
     display: flex;
     flex-wrap: wrap;
+    flex: none;
     gap: 0.375rem;
     margin-top: auto;
     padding-top: 1rem;
+  }
+
+  /* The operator's answer: asked in one line, then the record of who decided and when. */
+  .ronda-decision {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.375rem;
+    margin-top: 0.625rem;
+    padding-top: 0.625rem;
+    border-top: 1px solid var(--line);
+  }
+
+  /* Compact buttons: both rows fit the card's width with room to spare, clear of its right edge. */
+  .ronda-actions .btn,
+  .ronda-decision .btn {
+    --btn-h: 1.875rem;
+    --btn-px: 0.75rem;
+    --btn-fs: 0.8125rem;
+    flex: none;
+  }
+
+  /* The text keeps its own width, so the buttons sit right after it, clear of the card's right edge. */
+  .ronda-decision-text {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-right: 0.25rem;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    color: var(--fg-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ronda-decision[data-decision] .ronda-decision-text {
+    font-weight: 600;
+    color: var(--fg);
   }
 
   .ronda-footer {

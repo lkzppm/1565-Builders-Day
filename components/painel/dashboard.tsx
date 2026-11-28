@@ -13,6 +13,7 @@ import { PanelDock } from "./dock/panel-dock";
 import { Inspector } from "./inspector/inspector";
 import { CityPulse } from "./reports/city-pulse";
 import { ProblemTour } from "./ronda/problem-tour";
+import { useDecisions } from "./ronda/use-decisions";
 import { useTour } from "./ronda/use-tour";
 import {
   DOCK_CLOSED,
@@ -48,6 +49,7 @@ export function Dashboard() {
   const [touring, setTouring] = useState(false);
   const problems = useMemo(() => cityProblems(swarm, snapshot), [swarm, snapshot]);
   const tour = useTour(problems, touring);
+  const { decisions, decide } = useDecisions();
   const problemsButton = useRef<HTMLButtonElement>(null);
   const wide = useSyncExternalStore(
     subscribeWide,
@@ -158,6 +160,8 @@ export function Dashboard() {
           onClose={closeTour}
           onInspect={inspect}
           onAsk={ask}
+          decisions={decisions}
+          onDecide={(problem, decision) => decide(problem.id, problem.title, decision)}
         />
       </TrafficMap>
       <PanelDock
