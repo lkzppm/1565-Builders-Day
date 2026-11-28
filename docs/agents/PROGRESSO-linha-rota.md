@@ -1,14 +1,14 @@
 # Progresso: agentes de Linha e Rota (Tiago)
 
-Atualizado em **28/11, 13h55**. Entrega: 17h30.
+Atualizado em **28/11, 13h57**. Entrega: 17h30.
 
 ## Painel (leia só isto para saber onde estamos)
 
 | Item | Pronto? |
 | --- | --- |
 | Persona da Linha de **ônibus** | sim, versão mínima |
-| Persona da Rota | **não** |
-| Persona da Linha de **metrô** | **não** |
+| Persona da Rota | sim, **só o texto** (`skills/revisor-rota`), sem conexão |
+| Persona da Linha de **metrô** | sim, **só o texto** (`skills/revisor-linha-metro`), sem conexão |
 | Motor dos agentes (`engine/agentes/linha.ts`) | sim, para a Linha de ônibus; testado com modelo simulado |
 | IA real chamada | **não** (sem `ANTHROPIC_API_KEY`) |
 | Encaixe com os dados de Pedro | sim, em cópia de teste; as branches dele ainda não estão na `dev` |
