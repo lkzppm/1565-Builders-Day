@@ -1,0 +1,534 @@
+/*
+ * The hero's title sequence (components/landing/rioway-title.tsx). Tokens only.
+ *
+ * Timeline, from page load (the lead is the pin; everything else hooks onto its impact):
+ *   150 ms   the pin drops in, stretched, accelerating (t-drop, t-squash)
+ *   560 ms   impact: it squashes on its tip, a ring spreads on the ground (t-ring)
+ *   600 ms   letters rise out of their masks, R first, gaps shrinking (t-rise), each overshooting
+ *   720 ms   the pin rebounds a little and lands again; the wave inside starts to flow (t-flow)
+ *   900 ms   a route draws from the pin under the word (t-route) ...
+ *  1380 ms   ... and ends at a stop that pops in (t-stop); the tagline and lede follow (.enter)
+ * Then idle: the wave flows and the pin breathes on unrelated periods; the component now and
+ * then plays a small beat (tilt, bob, hop) and a tap plays the hop, whose landing ripples
+ * through the letters. Transform and opacity only. Reduced motion: no animation at all.
+ */
+@layer components {
+  .title-seq {
+    /* A fall accelerates: the one curve here not in tokens.css, used only for drops. */
+    --ease-fall: cubic-bezier(0.55, 0, 0.85, 0.35);
+    display: flex;
+    align-items: flex-end;
+    gap: 0.05em;
+    /* The pin's drawing has 0.11em of side bearing: on narrow screens the title's visible edge
+     * meets the copy's; on wide ones it hangs out into the page margin (below). */
+    margin-left: -0.11em;
+    font-size: clamp(3.5rem, 21vw, 7rem);
+    line-height: 1;
+  }
+
+  .t-mascot {
+    /* Above the route under the word, so the pin's shadow falls on the line, not under it. */
+    position: relative;
+    z-index: 1;
+    flex-shrink: 0;
+    width: 0.95em;
+    /* Puts the pin's ground (y 30.6 of 34 in its drawing) on the route under the word. */
+    margin-bottom: -0.061em;
+    padding: 0;
+    border: 0;
+    border-radius: 0.12em;
+    background: none;
+    color: var(--accent);
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .t-mark {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  .t-pin {
+    fill: currentColor;
+  }
+
+  .t-hills,
+  .t-wave {
+    fill: none;
+    stroke: var(--primary-fg);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .t-hills {
+    stroke-width: 2.1;
+  }
+
+  .t-wave {
+    stroke-width: 1.7;
+    opacity: 0.6;
+  }
+
+  .t-wave-back {
+    stroke-width: 1.2;
+    opacity: 0.3;
+  }
+
+  /* The swell: the wave's height rises and falls around its own mean line. */
+  .t-swell {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .t-shadow {
+    fill: var(--fg);
+    opacity: 0.16;
+  }
+
+  .t-ring {
+    fill: none;
+    stroke: var(--accent-2);
+    stroke-width: 0.6;
+    opacity: 0;
+  }
+
+  .t-body,
+  .t-breath {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+  }
+
+  .t-shadow,
+  .t-ring {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .t-word {
+    margin: 0;
+    font-size: 1em;
+    font-weight: 680;
+    letter-spacing: -0.045em;
+    line-height: 1;
+  }
+
+  .t-letters {
+    position: relative;
+    display: inline-flex;
+    padding-bottom: 0.12em;
+  }
+
+  /* Each letter rises inside its own mask; the padding leaves room for the overshoot and the
+   * descender of the y, the negative margin keeps the spacing of the word. */
+  .t-mask {
+    display: inline-block;
+    overflow: hidden;
+    padding: 0.12em 0.03em 0.24em;
+    margin: -0.12em -0.03em -0.24em;
+  }
+
+  .t-letter {
+    display: inline-block;
+  }
+
+  .t-rio {
+    color: var(--fg);
+  }
+
+  .t-way {
+    color: var(--accent);
+  }
+
+  /* The route leaves from under the pin and runs beneath the word to a stop. */
+  .t-route {
+    position: absolute;
+    left: -0.5em;
+    right: 0.06em;
+    bottom: 0.015em;
+    height: 0.05em;
+  }
+
+  .t-route-line {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: var(--accent-2);
+    transform-origin: left center;
+  }
+
+  .t-route-stop {
+    position: absolute;
+    right: -0.06em;
+    top: 50%;
+    width: 0.15em;
+    height: 0.15em;
+    margin-top: -0.075em;
+    border: 0.035em solid var(--accent-2);
+    border-radius: 50%;
+    background: var(--bg);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* Entrance --------------------------------------------------------------------------- */
+    .title-seq[data-enter] .t-drop {
+      animation: t-drop 900ms 150ms both;
+    }
+    .title-seq[data-enter] .t-body {
+      animation: t-squash 900ms 150ms both;
+    }
+    .title-seq[data-enter] .t-shadow {
+      animation: t-shadow 900ms 150ms both;
+    }
+    .title-seq[data-enter] .t-ring {
+      animation: t-ring 700ms var(--ease-out) 560ms both;
+    }
+    .title-seq[data-enter] .t-letter {
+      animation:
+        t-rise 680ms var(--ease-back) calc(600ms + var(--d)) both,
+        t-fade 240ms var(--ease-out) calc(600ms + var(--d)) both;
+    }
+    .title-seq[data-enter] .t-route-line {
+      animation: t-route 620ms var(--ease-out) 900ms both;
+    }
+    .title-seq[data-enter] .t-route-stop {
+      animation: t-stop 340ms var(--ease-back) 1380ms both;
+    }
+
+    /* Idle: two loops on periods that never line up. */
+    /* Three periods with no common beat: the front swell, the back one against it, the heave. */
+    .t-wave {
+      animation: t-flow 3.4s linear 720ms infinite;
+    }
+    .t-wave-back {
+      animation: t-flow-back 5.3s linear 720ms infinite;
+    }
+    .t-swell {
+      animation: t-swell 2.3s var(--ease-in-out) 720ms infinite alternate;
+    }
+    .t-swell-back {
+      animation-duration: 3.1s;
+      animation-direction: alternate-reverse;
+    }
+    .t-breath {
+      animation: t-breath 4.6s var(--ease-in-out) 1.7s infinite alternate;
+    }
+
+    /* Beats (data-beat, set by the component) ------------------------------------------ */
+    .title-seq[data-beat="hop"] .t-drop {
+      animation: t-hop-drop 640ms both;
+    }
+    .title-seq[data-beat="hop"] .t-body {
+      animation: t-hop-body 640ms both;
+    }
+    .title-seq[data-beat="hop"] .t-shadow {
+      animation: t-hop-shadow 640ms both;
+    }
+    .title-seq[data-beat="hop"] .t-ring {
+      animation: t-ring 600ms var(--ease-out) 520ms both;
+    }
+    .title-seq[data-beat="hop"] .t-letter {
+      animation: t-ripple 420ms var(--ease-out) calc(520ms + var(--k) * 45ms) both;
+    }
+    .title-seq[data-beat="tilt"] .t-body {
+      animation: t-tilt 900ms var(--ease-in-out) both;
+    }
+    .title-seq[data-beat="bob"] .t-drop {
+      animation: t-bob 800ms both;
+    }
+    .title-seq[data-beat="bob"] .t-body {
+      animation: t-bob-body 800ms both;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .title-seq {
+      /* Out into the page margin, by at most a little over half of it. */
+      margin-left: max(
+        -0.6em,
+        calc(-0.55 * (max(0px, (100vw - 72rem) / 2) + clamp(1.25rem, 4vw, 2.5rem)))
+      );
+    }
+  }
+
+  .hero-tagline {
+    max-width: 22ch;
+    color: var(--fg);
+    font-size: clamp(1.375rem, 2.4vw, 1.875rem);
+    font-weight: 620;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  .t-mascot:focus-visible {
+    outline-offset: 0.06em;
+  }
+}
+
+@keyframes t-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-30px);
+    animation-timing-function: var(--ease-fall);
+  }
+  12% {
+    opacity: 1;
+  }
+  46% {
+    transform: translateY(0);
+    animation-timing-function: var(--ease-out);
+  }
+  63% {
+    transform: translateY(-3.2px);
+    animation-timing-function: var(--ease-fall);
+  }
+  78%,
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes t-squash {
+  0% {
+    transform: scale(0.86, 1.16);
+  }
+  42% {
+    transform: scale(0.9, 1.12);
+    animation-timing-function: var(--ease-out);
+  }
+  49% {
+    transform: scale(1.2, 0.78);
+    animation-timing-function: var(--ease-out);
+  }
+  61% {
+    transform: scale(0.95, 1.07);
+  }
+  70% {
+    transform: scale(0.99, 1.02);
+  }
+  80% {
+    transform: scale(1.08, 0.92);
+    animation-timing-function: var(--ease-out);
+  }
+  90% {
+    transform: scale(0.99, 1.01);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes t-shadow {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+    animation-timing-function: var(--ease-fall);
+  }
+  46% {
+    opacity: 0.24;
+    transform: scale(1.18);
+  }
+  63% {
+    opacity: 0.12;
+    transform: scale(0.82);
+  }
+  78% {
+    opacity: 0.2;
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 0.16;
+    transform: none;
+  }
+}
+
+@keyframes t-ring {
+  from {
+    opacity: 0.8;
+    transform: scale(0.5);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+
+@keyframes t-rise {
+  from {
+    transform: translateY(105%);
+  }
+}
+
+@keyframes t-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes t-route {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes t-stop {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+}
+
+/* One full wavelength each (6.4 and 4.8 units of the drawing), so the last frame is the first. */
+@keyframes t-flow {
+  to {
+    transform: translateX(-6.4px);
+  }
+}
+
+@keyframes t-flow-back {
+  to {
+    transform: translateX(4.8px);
+  }
+}
+
+@keyframes t-swell {
+  from {
+    transform: scaleY(0.6);
+  }
+  to {
+    transform: scaleY(1.3);
+  }
+}
+
+@keyframes t-breath {
+  to {
+    transform: scale(1.02, 0.985);
+  }
+}
+
+/* The hop: crouch, spring up stretched, fall, land squashed, settle. */
+@keyframes t-hop-drop {
+  0%,
+  14% {
+    transform: translateY(0.4px);
+    animation-timing-function: var(--ease-out);
+  }
+  48% {
+    transform: translateY(-9px);
+    animation-timing-function: var(--ease-fall);
+  }
+  80%,
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes t-hop-body {
+  0% {
+    transform: none;
+  }
+  14% {
+    transform: scale(1.13, 0.85);
+    animation-timing-function: var(--ease-out);
+  }
+  28% {
+    transform: scale(0.91, 1.11);
+  }
+  48% {
+    transform: scale(0.98, 1.03);
+  }
+  76% {
+    transform: scale(0.93, 1.08);
+    animation-timing-function: var(--ease-out);
+  }
+  84% {
+    transform: scale(1.17, 0.82);
+    animation-timing-function: var(--ease-out);
+  }
+  93% {
+    transform: scale(0.98, 1.02);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes t-hop-shadow {
+  0%,
+  14% {
+    opacity: 0.18;
+    transform: scale(1.06);
+  }
+  48% {
+    opacity: 0.07;
+    transform: scale(0.55);
+  }
+  80% {
+    opacity: 0.22;
+    transform: scale(1.12);
+  }
+  100% {
+    opacity: 0.16;
+    transform: none;
+  }
+}
+
+@keyframes t-ripple {
+  0%,
+  100% {
+    transform: none;
+  }
+  35% {
+    transform: translateY(-0.07em);
+  }
+}
+
+/* A small wobble on the tip, like a pin dropped on a map settling. */
+@keyframes t-tilt {
+  0%,
+  100% {
+    transform: none;
+  }
+  28% {
+    transform: rotate(-7deg);
+  }
+  58% {
+    transform: rotate(4deg);
+  }
+  80% {
+    transform: rotate(-1.5deg);
+  }
+}
+
+@keyframes t-bob {
+  0%,
+  100% {
+    transform: none;
+  }
+  40% {
+    transform: translateY(-3px);
+    animation-timing-function: var(--ease-fall);
+  }
+  70% {
+    transform: none;
+  }
+}
+
+@keyframes t-bob-body {
+  0%,
+  66% {
+    transform: none;
+  }
+  74% {
+    transform: scale(1.06, 0.94);
+  }
+  86% {
+    transform: scale(0.99, 1.01);
+  }
+}

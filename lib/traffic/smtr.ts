@@ -5,7 +5,9 @@ import type { Vehicle, VehicleMode } from "./types";
 // route id -> [line number, terminals]
 const ROUTES: Record<string, string[]> = routes;
 
-// SMTR's keyless GTFS-Realtime VehiclePositions feeds (CC BY 4.0, tagged beta in the catalog).
+// SMTR's keyless GTFS-Realtime VehiclePositions feeds (tagged beta in the catalog). The organizers'
+// brief says the API description carries no license term and asks for the citation in
+// smtr-attribution.ts.
 // Measured on 2026-11-28: ~1,500 buses and ~180 BRT vehicles, speed in m/s, fixes up to a few
 // minutes old. Catalog rate limit: 5 requests/s and 60/min, so callers go through the cache in
 // app/api/traffic. The browser can't call these directly (no CORS).

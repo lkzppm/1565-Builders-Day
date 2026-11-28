@@ -64,6 +64,18 @@ export const PALETTE = {
   personC: "var(--accent)",
   sky: mix("var(--accent)", 14, LIGHT),
   ground: "var(--bg-sunken)",
+  // The sun takes the warning token's warm hue, paled toward the light; read in the light theme.
+  sunHalo: "var(--warning)",
+  sunRay: mix("var(--warning)", 50, LIGHT),
+  sunDisc: mix("var(--warning)", 66, LIGHT),
+  // The moon is the lightest color with a trace of the same warmth; read in the dark theme.
+  moonHalo: mix("var(--accent)", 55, LIGHT),
+  moonShade: mix("var(--fg)", 16, "var(--bg-raised)"),
+  moonDisc: mix("var(--warning)", 16, LIGHT),
+  moonCrater: mix("var(--fg-muted)", 32, mix("var(--warning)", 16, LIGHT)),
+  star: mix("var(--warning)", 10, LIGHT),
+  /** The key light by night: cooler, toward the accent. */
+  moonLight: mix("var(--accent)", 38, LIGHT),
 } as const;
 
 export type PaletteKey = keyof typeof PALETTE;

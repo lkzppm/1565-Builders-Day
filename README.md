@@ -45,7 +45,7 @@ A lógica do projeto (dados, mapa, agente, painéis) foi escrita no evento, a pa
 - **Skills de frontend para agentes de código** em `.claude/skills`, de terceiros (licenças na própria pasta).
 - **Bibliotecas:** Next.js, React, ui-sdk, Motion, vgpu, Tailwind, MapLibre GL, deck.gl, three.js, SDK da Anthropic, zod, gtfs-realtime-bindings, Biome, Vitest.
 - **Dados:** feeds GTFS-Realtime e GTFS estático da SMTR (`lib/traffic/routes.json` é gerado a partir dele), e mapa do OpenStreetMap via OpenFreeMap. O acervo fornecido pela organização (`mobilidade/` no repositório do evento) ainda não é usado pelo app.
-- **Imagens e marcas:** fotos do COR, do BRT TransOeste e do Terminal Gentileza (Wikimedia Commons, CC BY-SA 4.0, CC BY-SA 3.0 e domínio público) e a logomarca da Prefeitura do Rio (CC BY 3.0 BR), com autor, licença e edições em `public/CREDITS.md` e no site em "Créditos das imagens". A paleta de cores segue o manual de marca da Prefeitura do Rio. A marca do RioWay foi desenhada pelo time no dia.
+- **Imagens e marcas:** a logomarca da Prefeitura do Rio (Wikimedia Commons, CC BY 3.0 BR), com autor, licença e edições em `public/CREDITS.md`, ligado no rodapé do site em "Créditos e licenças". A paleta de cores segue o manual de marca da Prefeitura do Rio. A marca do RioWay e as figuras animadas da página inicial foram desenhadas em código pelo time no dia.
 - **Modelo:** Claude Opus 5.5, pela API da Anthropic.
 
 ## Deploy
@@ -58,7 +58,7 @@ _Link a preencher._
 
 **Real**
 
-- Posições e velocidades: feeds da SMTR (`dados.mobilidade.rio`), sem chave, CC BY 4.0, lidos a cada 15 a 20 segundos.
+- Posições e velocidades: feeds da SMTR (`dados.mobilidade.rio`), sem chave, lidos a cada 15 a 20 segundos. A descrição da API não traz termo de licença; a fonte é citada como a organização pede: "SMTR, Prefeitura do Rio de Janeiro".
 - Nomes das linhas: GTFS estático da SMTR.
 - Os agentes: chamadas reais ao modelo, ferramentas reais sobre os dados ao vivo. O revisor é uma segunda execução do modelo, com prompt e ferramentas próprios, não uma regra fixa.
 

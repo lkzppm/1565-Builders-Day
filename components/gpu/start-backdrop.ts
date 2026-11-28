@@ -1,15 +1,21 @@
 import { effect, frame, init, type ShaderSource, surface } from "vgpu";
+import type { BackdropCamera, CameraFeed } from "./camera-feed";
 import { type BackdropColors, type Rgba, readBackdropColors } from "./read-colors";
 import aurora from "./shaders/aurora.wgsl";
 import cells from "./shaders/cells.wgsl";
+import city from "./shaders/city.wgsl";
 import halftone from "./shaders/halftone.wgsl";
 
+/** The general-purpose backdrops (the /kit gallery lists these). */
 export const BACKDROPS = ["halftone", "cells", "aurora"] as const;
 export type BackdropVariant = (typeof BACKDROPS)[number];
+/** Every shader, including "city": the landing hero's, which continues a 3D scene (camera feed). */
+export type ShaderVariant = BackdropVariant | "city";
 
-const SHADERS: Record<BackdropVariant, ShaderSource> = { halftone, cells, aurora };
-// CSS pixels between grid cells (aurora has no grid, but shares the uniform shape).
-const PITCH: Record<BackdropVariant, number> = { halftone: 16, cells: 26, aurora: 1 };
+const SHADERS: Record<ShaderVariant, ShaderSource> = { halftone, cells, aurora, city };
+// CSS pixels between grid cells (aurora and city have no grid, but share the uniform shape).
+const PITCH: Record<ShaderVariant, number> = { halftone: 16, cells: 26, aurora: 1, city: 1 };
+const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 // Where the clock starts, so the first frame already has waves in it.
 const START = 14;
 const SWAP_MS = 180;
@@ -24,21 +30,27 @@ function step(s: Spring, target: number, [w, z]: readonly [number, number], dt: 
   s.x += s.v * dt;
 }
 
+const skyOf = ({ sky }: BackdropCamera) =>
+  sky ? [...sky.at, Math.max(0, Math.min(1, sky.strength))] : [0, 0, 0, 0];
+const haloOf = ({ sky }: BackdropCamera) => (sky ? [...sky.color, 0] : [0, 0, 0, 0]);
+
 function ease(from: Rgba, to: Rgba, k: number) {
   for (let i = 0; i < 4; i++) from[i] += (to[i] - from[i]) * k;
 }
 
 export type BackdropOptions = {
-  variant: BackdropVariant;
+  variant: ShaderVariant;
   // One resting frame: no animation, no pointer response (prefers-reduced-motion).
   still: boolean;
   interactive: boolean;
   onFirstFrame: () => void;
   onFailure: (error: unknown) => void;
+  /** The camera of a scene drawn over the backdrop, for shaders that continue it (city). */
+  camera?: CameraFeed;
 };
 
 export type BackdropHandle = {
-  setVariant: (variant: BackdropVariant) => void;
+  setVariant: (variant: ShaderVariant) => void;
   dispose: () => void;
 };
 
@@ -82,14 +94,24 @@ export function startBackdrop(
     let wanted: BackdropColors = readBackdropColors(host);
     const shown = {
       accent: [...wanted.accent] as Rgba,
+      accent2: [...wanted.accent2] as Rgba,
       paper: [...wanted.paper] as Rgba,
       ink: [...wanted.ink] as Rgba,
     };
+    // The camera-bound layer fades in when the scene's camera arrives and out when it goes.
+    const feed = options.camera;
+    let lens: BackdropCamera = {
+      inverse: IDENTITY,
+      eye: [0, 0, 0],
+      ahead: [0, 0, -1],
+      fog: [1, 2],
+    };
+    let seen = 0;
     let size: [number, number] = [target.size[0], target.size[1]];
     let dpr = target.dpr;
 
-    const effects = new Map<BackdropVariant, ReturnType<typeof effect>>();
-    const effectFor = (v: BackdropVariant) => {
+    const effects = new Map<ShaderVariant, ReturnType<typeof effect>>();
+    const effectFor = (v: ShaderVariant) => {
       let fx = effects.get(v);
       if (!fx) {
         fx = effect(gpu, SHADERS[v], {
@@ -105,6 +127,13 @@ export function startBackdrop(
               accent: shown.accent,
               paper: shown.paper,
               ink: shown.ink,
+              accent2: shown.accent2,
+              view: Array.from(lens.inverse),
+              eye: [...lens.eye, seen],
+              ahead: [...lens.ahead, 0],
+              fog: [...lens.fog, 0, 0],
+              sky: skyOf(lens),
+              halo: haloOf(lens),
             },
           },
         });
@@ -151,6 +180,12 @@ export function startBackdrop(
       ease(shown.accent, wanted.accent, k);
       ease(shown.paper, wanted.paper, k);
       ease(shown.ink, wanted.ink, k);
+      ease(shown.accent2, wanted.accent2, k);
+      const camera = feed?.read() ?? null;
+      if (camera) lens = camera;
+      // Over ~0.6 s while animating; at once for a still frame.
+      seen += ((camera ? 1 : 0) - seen) * (animating() ? 1 - Math.exp(-dt * 5) : 1);
+      if (Math.abs(seen - (camera ? 1 : 0)) < 0.002) seen = camera ? 1 : 0;
       if (animating()) {
         time += dt;
         step(follow.x, aim[0], FOLLOW, dt);
@@ -167,6 +202,13 @@ export function startBackdrop(
           accent: shown.accent,
           paper: shown.paper,
           ink: shown.ink,
+          accent2: shown.accent2,
+          view: Array.from(lens.inverse),
+          eye: [...lens.eye, seen],
+          ahead: [...lens.ahead, 0],
+          fog: [...lens.fog, 0, 0],
+          sky: skyOf(lens),
+          halo: haloOf(lens),
         },
       });
       frame(gpu, (f) => f.pass(target, fx));
@@ -203,6 +245,8 @@ export function startBackdrop(
       colorsDirty = true;
       request();
     };
+    if (feed) cleanups.push(feed.subscribe(() => request()));
+
     const themeObserver = new MutationObserver(recolor);
     themeObserver.observe(document.documentElement, { attributeFilter: ["data-theme", "style"] });
     cleanups.push(() => themeObserver.disconnect());
