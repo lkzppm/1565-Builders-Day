@@ -68,6 +68,18 @@ export function mergeRuns(runs: Run[], gtfs: Gtfs, gap = 300): Run[] {
   return out;
 }
 
+/** Por que o veículo não entra na regra dos pedidos oficiais ("" = elegível): registro <= 300 s, com traçado, a <= 60 m dele. */
+const motivoDe = (idade: number, shape: string, last: TrackPt): Estado["motivo"] =>
+  idade > 300 ? "sinal_velho" : !shape ? "sem_tracado" : last.off > 60 || last.off < 0 ? "fora_do_tracado" : "";
+
+/** O mesmo trecho visto de um instante anterior a est.T: só os registros que já estavam disponíveis nele. null se não havia nenhum. */
+export function estadoAntes(est: Estado, T: number): Estado | null {
+  const pts = est.pts.filter((q) => q.t < T && q.m < T);
+  if (!pts.length) return null;
+  const last = pts[pts.length - 1], idade = T - last.t, motivo = motivoDe(idade, est.shape, last);
+  return { ...est, T, pts, last, pos: est.shape ? last.dist : -1, idade, elegivel: !motivo, motivo };
+}
+
 function allBefore(pts: TrackPt[], T: number) { for (const q of pts) if (!(q.m < T)) return false; return true; }
 
 /** Estados candidatos em T (um por trecho com registro disponível nos últimos 90 s antes do mais recente), do mais recente ao mais antigo. */
@@ -89,7 +101,7 @@ export function estadosEm(runs: Run[], T: number): Estado[] {
     const last = pts[pts.length - 1];
     if (last.t < tmax - 90) continue;
     const idade = T - last.t;
-    const motivo = idade > 300 ? "sinal_velho" : !run.shape ? "sem_tracado" : last.off > 60 || last.off < 0 ? "fora_do_tracado" : "";
+    const motivo = motivoDe(idade, run.shape, last);
     out.push({ v: run.v, shape: run.shape, servico: run.servico, sentido: run.sentido, T, pts, last, pos: run.shape ? last.dist : -1, idade, elegivel: !motivo, motivo, prevRuns: Math.max(0, shaped - (run.shape ? 1 : 0)), t0 });
   }
   out.sort((a, b) => b.last.t - a.last.t || (b.shape ? 1 : 0) - (a.shape ? 1 : 0));

@@ -3,7 +3,7 @@
 // CLI: node engine/onibus/agent.ts <trilha, ex.: principal-a> <T ISO> [id_veiculo]
 import { iso, toX, toY, ts, type Gtfs, type Run, type Shape } from "../core.ts";
 import type { Estado as EstadoRel, Eta, Evento, Relatorio } from "../types.ts";
-import { CACHE, calcVeiculo, defaultCtx, estadoEm, predictAll, vehiclesOf, type Ctx, type Estado } from "./predict.ts";
+import { CACHE, calcVeiculo, defaultCtx, estadoAntes, estadoEm, predictAll, vehiclesOf, type Ctx, type Estado, type Veic } from "./predict.ts";
 import { condAt, newDayObs, observeRun, type Cond, type DayObs } from "./segments.ts";
 
 export const DETECTOR = "regras-onibus-v1";
@@ -66,10 +66,46 @@ export interface SaidaOnibus { relatorio: Relatorio; etas: Eta[]; estado: Estado
 /** Relatório do veículo em T a partir dos seus trechos (só usa registros disponíveis em T). null se não há registro. */
 export function relatorioOnibus(runs: Run[], T: number, ctx: Ctx = defaultCtx()): SaidaOnibus | null {
   const est = estadoEm(runs, T, true);
-  return est ? relatorioDeEstado(est, ctx) : null;
+  // com todos os trechos, a primeira detecção segue o veículo mesmo quando o trecho escolhido troca de um tick para o outro
+  return est ? relatorioDeEstado(est, ctx, (t) => estadoEm(runs, t, true)) : null;
 }
 
-export function relatorioDeEstado(est: Estado, ctx: Ctx = defaultCtx()): SaidaOnibus {
+export const TICK_S = 60;
+
+/** id do candidato a evento: veículo + tipo + tick em que a regra disparou pela primeira vez. Não muda enquanto a regra segue disparando. */
+export const idEvento = (v: string, tipo: Evento["tipo"], primeira: number) => ["onibus", v, tipo, iso(primeira)].join(":");
+
+/**
+ * Primeiro tick da sequência contínua em que a regra dispara, andando para trás de passo em passo a partir de T (que já disparou).
+ * dispara(t) responde só com o que estava disponível em t. O laço para em um dia de ticks para nunca prender o relatório.
+ */
+export function primeiraDeteccao(T: number, dispara: (t: number) => boolean, passo = TICK_S): number {
+  let t = T;
+  for (let i = 0; i < 86400 / passo && dispara(t - passo); i++) t -= passo;
+  return t;
+}
+
+/** Sequência final de registros a mais de foraM do traçado. null se o último registro está no traçado. */
+export function desvioDe(est: Estado, L = LIMIARES): { n: number; desde: number; dur: number; maxOff: number; desloc: number; sustentado: boolean } | null {
+  let n = 0, desde = est.last.t, maxOff = 0;
+  for (let i = est.pts.length - 1; i >= 0 && est.pts[i].off > L.foraM; i--) { n++; desde = est.pts[i].t; if (est.pts[i].off > maxOff) maxOff = est.pts[i].off; }
+  if (!n) return null;
+  const dur = est.last.t - desde;
+  const a = est.pts[est.pts.length - n], b = est.last;
+  const desloc = Math.hypot((a.lat - b.lat) * 110540, (a.lon - b.lon) * 102540);
+  // sustentado: registros e tempo suficientes, com o veículo andando e o sinal ainda chegando
+  return { n, desde, dur, maxOff, desloc, sustentado: n >= L.foraMinRegistros && dur >= L.foraMinS && desloc > 150 && est.idade <= L.sinalPerdidoS };
+}
+
+/** Tempo parado, distância ao extremo mais próximo e o que a parada é (tipo null: não está parado ou não é elegível). null sem traçado ou posição. */
+export function paradaDe(est: Estado, ctx: Ctx, veic: Veic | null = calcVeiculo(est, ctx, 1)): { parado: number; distExtremo: number; tipo: Parada | null } | null {
+  if (!veic) return null;
+  const distExtremo = distAoExtremo(ctx.gtfs, est.servico, veic.shp, est.last.lat, est.last.lon);
+  return { parado: veic.parado, distExtremo, tipo: est.elegivel ? classificarParada(veic.parado, distExtremo) : null };
+}
+
+/** antes(t): o estado que o relatório do veículo usou no tick t. Sem ele, vale o mesmo trecho visto de t. */
+export function relatorioDeEstado(est: Estado, ctx: Ctx = defaultCtx(), antes: (t: number) => Estado | null = (t) => estadoAntes(est, t)): SaidaOnibus {
   const T = est.T, tick = iso(T), L = LIMIARES;
   const shp = est.shape ? ctx.gtfs.shapes.get(est.shape) : undefined;
   const veic = shp && est.pos >= 0 ? calcVeiculo(est, ctx) : null;
@@ -77,39 +113,37 @@ export function relatorioDeEstado(est: Estado, ctx: Ctx = defaultCtx()): SaidaOn
   const prox = veic && veic.i0 < veic.shp.stops.length ? veic.shp.stops[veic.i0] : null;
   const eventos: Evento[] = [];
   const anomalias: string[] = [];
-  const ev = (tipo: Evento["tipo"], descricao: string, evidencia: string, confianca: number) => eventos.push({
-    id_evento: ["onibus", est.v, tipo, tick].join(":"), detectado_em: tick, tipo, servico: est.servico, id_veiculo: est.v, stop_id: prox?.id ?? "",
-    descricao, evidencia, confianca: Math.round(confianca * 100) / 100, modelo_detector: DETECTOR });
+  // dispara(e): a mesma regra aplicada ao estado de um tick anterior, para achar a primeira detecção
+  const ev = (tipo: Evento["tipo"], dispara: (e: Estado) => boolean, descricao: string, evidencia: string, confianca: number) => {
+    const primeira = primeiraDeteccao(T, (t) => { const e = antes(t); return e !== null && dispara(e); });
+    eventos.push({
+      id_evento: idEvento(est.v, tipo, primeira), detectado_em: tick, tipo, servico: est.servico, id_veiculo: est.v, stop_id: prox?.id ?? "",
+      descricao, evidencia: `${evidencia}; regra dispara desde o tick ${iso(primeira)}`, confianca: Math.round(confianca * 100) / 100, modelo_detector: DETECTOR });
+  };
 
   if (est.idade > L.sinalVelhoS) anomalias.push(est.idade > L.sinalPerdidoS ? "sinal_perdido" : "sinal_velho");
   if (!shp) anomalias.push("sem_tracado");
 
   // fora do traçado sustentado: os últimos registros todos a mais de 60 m, por pelo menos 2 min, com o veículo andando
-  if (shp) {
-    let n = 0, desde = est.last.t, maxOff = 0;
-    for (let i = est.pts.length - 1; i >= 0 && est.pts[i].off > L.foraM; i--) { n++; desde = est.pts[i].t; if (est.pts[i].off > maxOff) maxOff = est.pts[i].off; }
-    if (n > 0) {
-      const dur = est.last.t - desde;
-      const a = est.pts[est.pts.length - n], b = est.last;
-      const desloc = Math.hypot((a.lat - b.lat) * 110540, (a.lon - b.lon) * 102540);
-      if (n >= L.foraMinRegistros && dur >= L.foraMinS && desloc > 150 && est.idade <= L.sinalPerdidoS) {
-        anomalias.push("fora_do_tracado");
-        ev("desvio", `Veículo ${est.v} (${est.servico}) fora do traçado há ${Math.round(dur / 60)} min`,
-          `${n} registros seguidos a mais de ${L.foraM} m do traçado ${est.shape} desde ${iso(desde)}; afastamento máximo ${Math.round(maxOff)} m; deslocou ${Math.round(desloc)} m no período`,
-          0.4 + (maxOff > 300 ? 0.2 : 0) + (dur >= 300 ? 0.1 : 0));
-      } else anomalias.push("fora_do_tracado_recente");
-    }
-  }
+  const desvio = shp ? desvioDe(est) : null;
+  if (desvio?.sustentado) {
+    anomalias.push("fora_do_tracado");
+    ev("desvio", (e) => desvioDe(e)?.sustentado === true, `Veículo ${est.v} (${est.servico}) fora do traçado há ${Math.round(desvio.dur / 60)} min`,
+      `${desvio.n} registros seguidos a mais de ${L.foraM} m do traçado ${est.shape} desde ${iso(desvio.desde)}; afastamento máximo ${Math.round(desvio.maxOff)} m; deslocou ${Math.round(desvio.desloc)} m no período`,
+      0.4 + (desvio.maxOff > 300 ? 0.2 : 0) + (desvio.dur >= 300 ? 0.1 : 0));
+  } else if (desvio) anomalias.push("fora_do_tracado_recente");
+
   // parado: só vira candidato a atraso longe de qualquer terminal do serviço e dentro do teto de tempo
-  const distExtremo = veic ? distAoExtremo(ctx.gtfs, est.servico, veic.shp, est.last.lat, est.last.lon) : null;
-  const parada = veic && distExtremo !== null && est.elegivel ? classificarParada(veic.parado, distExtremo) : null;
-  if (veic && distExtremo !== null && parada === "fora_de_terminal") {
+  const parada = paradaDe(est, ctx, veic);
+  if (veic && parada?.tipo === "fora_de_terminal") {
     const len = veic.shp.d[veic.shp.d.length - 1];
+    // o tempo parado não depende da condição do dia, e a de agora não existia nos ticks anteriores
+    const semCond: Ctx = { ...ctx, cond: null };
     anomalias.push("parado_fora_de_terminal");
-    ev("atraso", `Veículo ${est.v} (${est.servico}) parado há ${Math.round(veic.parado / 60)} min fora de terminal`,
-      `posição no traçado variou menos de 30 m por ${Math.round(veic.parado)} s (até ${iso(est.last.t)}); a ${Math.round(est.pos)} m do início e ${Math.round(len - est.pos)} m do fim do traçado ${est.shape}, e a ${Math.round(distExtremo)} m do extremo mais próximo dos traçados do serviço; registros continuam chegando (idade ${Math.round(est.idade)} s)`,
-      0.5 + (veic.parado >= 600 ? 0.2 : 0));
-  } else if (parada) anomalias.push("parado_" + parada);
+    ev("atraso", (e) => paradaDe(e, semCond)?.tipo === "fora_de_terminal", `Veículo ${est.v} (${est.servico}) parado há ${Math.round(parada.parado / 60)} min fora de terminal`,
+      `posição no traçado variou menos de 30 m por ${Math.round(parada.parado)} s (até ${iso(est.last.t)}); a ${Math.round(est.pos)} m do início e ${Math.round(len - est.pos)} m do fim do traçado ${est.shape}, e a ${Math.round(parada.distExtremo)} m do extremo mais próximo dos traçados do serviço; registros continuam chegando (idade ${Math.round(est.idade)} s)`,
+      0.5 + (parada.parado >= 600 ? 0.2 : 0));
+  } else if (parada?.tipo) anomalias.push(`parado_${parada.tipo}`);
 
   const rv = veic && veic.ownRatio > 0 ? Math.round(veic.ownRatio * 100) / 100 : null;
   const estado = estadoDoVeiculo(rv, anomalias, eventos);
@@ -119,7 +153,7 @@ export function relatorioDeEstado(est: Estado, ctx: Ctx = defaultCtx()): SaidaOn
   if (!shp) resumo = `${est.servico || "sem linha"}: veículo sem traçado informado, sem previsão`;
   else if (anomalias.includes("sinal_perdido")) resumo = `${est.servico}: sem registro há ${Math.round(est.idade / 60)} min`;
   else if (eventos.length) resumo = eventos[0].descricao;
-  else if (veic && distExtremo !== null && parada === "fora_de_operacao") resumo = `${est.servico}: parado há ${Math.round(veic.parado / 60)} min a ${Math.round(distExtremo)} m do extremo de traçado mais próximo; passou do teto de ${Math.round(L.paradoMaxS / 60)} min, não conta como atraso`;
+  else if (parada?.tipo === "fora_de_operacao") resumo = `${est.servico}: parado há ${Math.round(parada.parado / 60)} min a ${Math.round(parada.distExtremo)} m do extremo de traçado mais próximo; passou do teto de ${Math.round(L.paradoMaxS / 60)} min, não conta como atraso`;
   else {
     const ritmo = rv === null ? "" : rv >= 1.1 ? `, ${Math.round((rv - 1) * 100)}% mais lento que o típico` : rv <= 0.9 ? `, ${Math.round((1 - rv) * 100)}% mais rápido que o típico` : ", no ritmo típico";
     resumo = prox ? `${est.servico} sentido ${shp.headsign}, a ${Math.round(prox.dist - est.pos)} m do ponto ${nome}${ritmo}` : `${est.servico} sentido ${shp.headsign}, no fim do traçado`;
@@ -129,7 +163,7 @@ export function relatorioDeEstado(est: Estado, ctx: Ctx = defaultCtx()): SaidaOn
     metricas: {
       servico: est.servico, shape_id: est.shape || null, s_m: est.pos >= 0 ? Math.round(est.pos) : null, dist_m: est.last.off >= 0 ? est.last.off : null,
       idade_s: Math.round(est.idade), r_v: rv, vel_ms: veic && veic.v180 >= 0 ? Math.round(veic.v180 * 10) / 10 : null, parado_s: veic ? Math.round(veic.parado) : null,
-      dist_extremo_m: distExtremo === null ? null : Math.round(distExtremo),
+      dist_extremo_m: parada ? Math.round(parada.distExtremo) : null,
       proximo_stop_id: prox?.id ?? null, eta_proximo: etas.length ? iso(etas[0].chegada) : null, n_etas: etas.length, fonte_eta: etas.length ? etas[0].metodo : null,
       lat: est.last.lat, lon: est.last.lon, anomalias: anomalias.join(",") || null,
     },
