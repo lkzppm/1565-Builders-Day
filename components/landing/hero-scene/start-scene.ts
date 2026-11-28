@@ -34,7 +34,7 @@ import {
 import { stepNight } from "./celestial";
 import { cruise, stopAndGo } from "./motion";
 import { type Palette, readPalette } from "./palette";
-import { makeSky } from "./sky";
+import { makeSky, SKY_NARROW } from "./sky";
 import { heroView } from "./view";
 
 export type SceneOptions = {
@@ -75,6 +75,11 @@ const FOV = 26;
 const TARGET = new Vector3(0, -1.4, -1.2);
 const YAW = 0.3;
 const PITCH = 0.32;
+// On narrow screens the diorama is centred this far above the bottom edge, as a share of the width.
+const NARROW_BAND = 0.38;
+// And the sun or moon is centred this many pixels below the top, plus a share of the width: the
+// header's height, so it clears it.
+const NARROW_SKY_TOP = 64;
 // The key light comes from the sun's side by day and, cooler and dimmer, from the moon's by night.
 const KEY_DAY = new Vector3(9, 22, 16);
 const KEY_NIGHT = new Vector3(14, 19, 9);
@@ -216,11 +221,34 @@ function drawScene(
     const vfov = (FOV * Math.PI) / 180;
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect);
     const wide = aspect > 1.2;
-    sky.place(wide);
     const room = wide ? 0.56 : 1.08;
     distance = Math.max(16.5 / Math.tan((hfov * room) / 2), 7 / Math.tan(vfov / 2));
-    if (wide) camera.setViewOffset(w, h, -w * 0.19, -h * 0.05, w, h);
-    else camera.setViewOffset(w, h, 0, -h * 0.2, w, h);
+    if (wide) {
+      sky.place(true);
+      camera.setViewOffset(w, h, -w * 0.19, -h * 0.05, w, h);
+    } else {
+      // Narrow: the diorama stands on the hero's bottom edge, in a band whose height follows the
+      // width, which the page keeps clear under the copy (.hero in styles/site.css). The sun or
+      // moon hangs a fixed way down from the top, in the gap the page leaves above the title.
+      const down = Math.max(h * 0.2, h / 2 - w * NARROW_BAND);
+      camera.setViewOffset(w, h, 0, -down, w, h);
+      const [dx, dy, dz] = [
+        SKY_NARROW.x - TARGET.x,
+        SKY_NARROW.y - TARGET.y,
+        SKY_NARROW.z - TARGET.z,
+      ];
+      const [sinP, cosP, sinY, cosY] = [
+        Math.sin(PITCH),
+        Math.cos(PITCH),
+        Math.sin(YAW),
+        Math.cos(YAW),
+      ];
+      const depth = distance - (dx * cosP * sinY + dy * sinP + dz * cosP * cosY);
+      const unitsPerPixel = (2 * depth * Math.tan(vfov / 2)) / h;
+      const up = -dx * sinP * sinY + dy * cosP - dz * sinP * cosY;
+      const skyTop = NARROW_SKY_TOP + w * 0.18;
+      sky.place(false, ((h / 2 + down - skyTop) * unitsPerPixel - up) / cosP);
+    }
     camera.updateProjectionMatrix();
     return true;
   };
