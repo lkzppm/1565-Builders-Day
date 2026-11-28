@@ -60,6 +60,7 @@ https://rioway.vercel.app
 **Real**
 
 - Posições e velocidades: feeds da SMTR (`dados.mobilidade.rio`), sem chave, lidos a cada 15 a 20 segundos. A descrição da API não traz termo de licença; a fonte é citada como a organização pede: "SMTR, Prefeitura do Rio de Janeiro".
+- Velocidade de cada veículo: medida pela distância percorrida entre leituras do GPS, numa janela de até dois minutos (`lib/traffic/track-speed.ts`), e não pela velocidade instantânea do feed, que marca 0 em todo ponto e sinal. Na primeira leitura depois que o servidor sobe ainda não há leitura anterior, e vale a instantânea.
 - Nomes e trajetos das linhas: GTFS estático da SMTR. O trajeto é o planejado, não o percorrido.
 - Os agentes: chamadas reais ao modelo, ferramentas reais sobre os dados ao vivo. O revisor é uma segunda execução do modelo, com prompt e ferramentas próprios, não uma regra fixa.
 
