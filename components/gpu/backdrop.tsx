@@ -1,20 +1,26 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { type BackdropHandle, type BackdropVariant, startBackdrop } from "./start-backdrop";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { CameraFeed } from "./camera-feed";
+import { type BackdropHandle, type ShaderVariant, startBackdrop } from "./start-backdrop";
 
 type State = "pending" | "live" | "fallback";
 
 // A WebGPU backdrop for the section around it: put it first inside a positioned element (the
 // pointer is read from that element). The canvas fades in after its first frame; without WebGPU,
-// or if the device is lost, a CSS dot grid shows instead. One still frame under reduced motion.
+// or if the device is lost, a CSS dot grid shows instead, or `fallback` when given. One still
+// frame under reduced motion. `camera` feeds a scene's camera to shaders that continue it (city).
 export function GpuBackdrop({
   variant = "halftone",
   interactive = true,
+  camera,
+  fallback,
   className,
 }: {
-  variant?: BackdropVariant;
+  variant?: ShaderVariant;
   interactive?: boolean;
+  camera?: CameraFeed;
+  fallback?: ReactNode;
   className?: string;
 }) {
   const host = useRef<HTMLDivElement>(null);
@@ -35,6 +41,7 @@ export function GpuBackdrop({
       variant: initial.current,
       still: matchMedia("(prefers-reduced-motion: reduce)").matches,
       interactive,
+      camera,
       onFirstFrame: () => setState("live"),
       onFailure: (error) => {
         console.warn("[backdrop] falling back to CSS:", error);
@@ -46,7 +53,7 @@ export function GpuBackdrop({
       h.dispose();
       handle.current = null;
     };
-  }, [interactive]);
+  }, [interactive, camera]);
 
   useEffect(() => {
     handle.current?.setVariant(variant);
@@ -60,7 +67,16 @@ export function GpuBackdrop({
       data-variant={variant}
       className={`backdrop ${className ?? ""}`}
     >
-      <div className="backdrop-fallback" />
+      {fallback === undefined ? (
+        <div className="backdrop-fallback" />
+      ) : (
+        <div
+          className="absolute inset-0 transition-opacity duration-[600ms] ease-(--ease-out) motion-reduce:transition-none"
+          style={{ opacity: state === "fallback" ? 1 : 0 }}
+        >
+          {fallback}
+        </div>
+      )}
       <canvas ref={canvas} className="backdrop-canvas" />
     </div>
   );

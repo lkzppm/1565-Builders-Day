@@ -3,6 +3,7 @@ import {
   Fog,
   HemisphereLight,
   type Material,
+  Matrix4,
   Mesh,
   PCFShadowMap,
   PerspectiveCamera,
@@ -31,6 +32,7 @@ import {
 } from "./build";
 import { cruise, stopAndGo } from "./motion";
 import { type Palette, readPalette } from "./palette";
+import { heroView } from "./view";
 
 export type SceneOptions = {
   /** One still frame, no loop, no parallax (prefers-reduced-motion). */
@@ -199,10 +201,26 @@ export function startHeroScene(
   let first = true;
   const animating = () => !still && visible && !document.hidden && !lost && !disposed;
 
+  // The camera as the hero's backdrop reads it (view.ts), so the map behind continues this world.
+  const inverse = new Matrix4();
+  const ahead = new Vector3();
+  const publish = () => {
+    inverse.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
+    camera.getWorldDirection(ahead);
+    const { x, y, z } = camera.position;
+    heroView.publish({
+      inverse: inverse.elements,
+      eye: [x, y, z],
+      ahead: [ahead.x, ahead.y, ahead.z],
+      fog: [fog.near, fog.far],
+    });
+  };
+
   const render = () => {
     place(still ? stillAt : clock);
     placeCamera(still ? 0 : clock);
     renderer.render(scene, camera);
+    publish();
     if (first) {
       first = false;
       options.onFirstFrame();
@@ -286,6 +304,7 @@ export function startHeroScene(
     lost = true;
     cancelAnimationFrame(raf);
     raf = 0;
+    heroView.publish(null);
     options.onFailure(new Error("WebGL context lost"));
   };
   const onRestored = () => {
@@ -318,6 +337,7 @@ export function startHeroScene(
       if (disposed) return;
       disposed = true;
       cancelAnimationFrame(raf);
+      heroView.publish(null);
       for (const fn of cleanups.reverse()) fn();
       const materials = new Set<Material>();
       const textures = new Set<Texture>();

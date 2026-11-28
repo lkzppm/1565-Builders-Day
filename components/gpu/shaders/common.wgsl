@@ -12,6 +12,13 @@ export struct Params {
   accent: vec4f,
   paper: vec4f, // the page
   ink: vec4f, // the text
+  accent2: vec4f,
+  // A 3D camera the backdrop continues (city.wgsl): clip space to world, column-major, WebGL clip
+  // depth (-1..1). Identity when there is none.
+  view: mat4x4f,
+  eye: vec4f, // camera position; w: 0..1, how much of the camera-bound layer shows
+  ahead: vec4f, // camera forward (unit); w unused
+  fog: vec4f, // the scene's linear fog over view depth: near, far; zw unused
 }
 
 export fn sd_round_box(p: vec2f, half: f32, r: f32) -> f32 {
