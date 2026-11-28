@@ -18,10 +18,12 @@ _Custo em tempo e dinheiro: a preencher com os números do desafio._
 
 - **`/painel` (aba Prefeitura), para o servidor que opera o serviço:** a frota ao vivo no mapa 3D, o enxame de agentes desenhado sobre ele (um personagem por veículo, linha, corredor e região, cada um reportando ao seu superior) e dois agentes de alocação: o analista consulta os dados, encontra onde a operação está travando, marca os pontos no mapa e toma decisões com a evidência que as sustenta; o revisor refaz as consultas de cada decisão e só deixa registrar a que confere. O operador acompanha e audita.
 - **`/mapa` (aba Civil), para o cidadão:** dois modos, trocados num seletor sobre a busca. Em "Rotas", duas barras, "De" e "Para", aceitam bairro, estação de metrô, ponto de referência ou endereço. Em "Linhas e veículos", uma barra só acha a linha ou o veículo pelo número. O mapa voa até o resultado e liga as camadas que ele pede. Com a localização do aparelho, ou uma origem escrita ou marcada no mapa, a tela mostra as linhas que passam perto e em quantos minutos chega o próximo veículo, e traça até três caminhos de A a B, com o ônibus a pegar acompanhado pelo GPS. Clicar num ônibus ou num trem abre o cartão dele. No celular (telas com menos de 960 px de largura) o seletor e as barras ficam no topo e todo o resto vive numa folha inferior de três alturas (recolhida, meia e cheia): o mapa continua utilizável com a folha recolhida ou na metade, "Minha localização" acompanha a borda dela, e as camadas, os trechos da cidade e a legenda ficam no fim da folha.
+- **Dados reais da cidade:** a aba "Alocação" dos relatórios da Prefeitura cruza a população de cada bairro (Censo 2022) com a frota em operação e mostra onde faltam e onde sobram ônibus; a aba Civil tem um modo "Simulação", que reexibe o GPS real de um sábado com o relógio simulado na tela.
 
 ## Arquitetura e abordagem
 
 - **Dados:** os feeds GTFS-Realtime da SMTR são lidos no servidor (`lib/traffic`), normalizados e agregados numa grade de 400 m. `/api/traffic` entrega a leitura ao navegador com cache de 15 segundos.
+- **Dados reais no Supabase:** `scripts/ingest-supabase.mjs` lê o portal de dados abertos da Prefeitura ([data.rio](https://datariov2-pcrj.hub.arcgis.com), pelos serviços ArcGIS) e o acervo de GPS do desafio, e grava no Supabase (`supabase/migrations`): Censo 2022 por bairro (166 bairros, 6,2 milhões de moradores), 7.612 pontos de parada do SPPO, 950 itinerários de ônibus, 37 garagens, a frota observada por bairro e 90 quadros de GPS para a simulação. O app lê por PostgREST com a chave anônima, que só lê (RLS em todas as tabelas). `/api/alocacao` cai para a cópia em `lib/alocacao/bairros.json` se o banco não responder.
 - **Agentes:** dois papéis sobre o Claude Opus 5.5 e o Tool Runner do SDK da Anthropic (`lib/agent`, rota em `app/api/agent/route.ts`). O **analista** escolhe sozinho quais ferramentas chamar e em que ordem, e decide. O **revisor** recebe cada decisão sem o raciocínio do analista, refaz as consultas com as quatro ferramentas de leitura e devolve um parecer: confirmada, com ressalva ou reprovada. Cada chamada dos dois aparece no painel enquanto acontece.
 - **Sem disputa entre agentes:** cada papel tem a palavra final sobre uma coisa só (`lib/agent/roles.ts`). Os dados valem mais que a opinião de qualquer agente e o parecer do revisor vale mais que a decisão do analista. Os dois leem a mesma leitura da frota, fixada no início da análise, para não divergirem por causa de dados que mudaram no meio. Uma decisão reprovada pode voltar corrigida uma vez, e cada análise tem um teto de oito revisões.
 - **Sistema autônomo:** não há etapa de aprovação humana; o revisor é a conferência. Decisão reprovada não é registrada, mas fica na trilha com o motivo. As outras ficam na aba "Decisões", com a evidência e o parecer, para o operador auditar. O envio à operação é simulado.
@@ -30,14 +32,15 @@ _Custo em tempo e dinheiro: a preencher com os números do desafio._
 - **Busca e caminho no navegador:** `lib/search` indexa as linhas do GTFS, as linhas e estações do metrô, 45 bairros e 26 pontos de referência. `lib/cidadao` calcula as chegadas perto do passageiro e o caminho de A a B, direto ou com uma troca, sobre o trajeto planejado das linhas e a leitura ao vivo, com o contrato do planejador do motor (`engine/rota/plan.ts`), como descreve `spec/07-celular.md`. A posição do passageiro não sai do aparelho.
 - **IA na construção:** o código foi escrito com o Claude Code, com revisão do time.
 
-| Ferramenta            | O que faz                                                                 |
-| --------------------- | ------------------------------------------------------------------------- |
-| `panorama_da_cidade`  | Veículos, velocidade média e parcela lenta na cidade, por modo e por zona |
-| `pontos_de_lentidao`  | Quadras de 400 m onde vários veículos estão lentos ao mesmo tempo         |
-| `situacao_das_linhas` | Ranking das linhas: mais lentas, mais veículos, mais comboios             |
-| `detalhe_da_linha`    | Cada veículo de uma linha: onde está, sentido, velocidade                 |
-| `mostrar_no_mapa`     | Marca lugares no mapa 3D do operador e leva a câmera até eles             |
-| `propor_acao`         | Envia uma decisão ao revisor e, se ele não reprovar, registra no painel   |
+| Ferramenta             | O que faz                                                                              |
+| ---------------------- | -------------------------------------------------------------------------------------- |
+| `panorama_da_cidade`   | Veículos, velocidade média e parcela lenta na cidade, por modo e por zona              |
+| `pontos_de_lentidao`   | Quadras de 400 m onde vários veículos estão lentos ao mesmo tempo                      |
+| `situacao_das_linhas`  | Ranking das linhas: mais lentas, mais veículos, mais comboios                          |
+| `detalhe_da_linha`     | Cada veículo de uma linha: onde está, sentido, velocidade                              |
+| `alocacao_de_recursos` | Parte da população e da frota por região, bairros com menos oferta e como redistribuir |
+| `mostrar_no_mapa`      | Marca lugares no mapa 3D do operador e leva a câmera até eles                          |
+| `propor_acao`          | Envia uma decisão ao revisor e, se ele não reprovar, registra no painel                |
 
 ## O que veio pronto
 
@@ -66,9 +69,12 @@ https://rioway.vercel.app
 - A busca de endereço: as sugestões aparecem enquanto o passageiro digita, vindas do Photon (busca da komoot sobre o OpenStreetMap) e, quando há número de porta, do localizador de endereços da Prefeitura (SIURB), que acha o número na base oficial e vem primeiro na lista. O Nominatim, do OpenStreetMap, só é consultado ao apertar Enter, quando os dois não acham nada. O que é digitado vai a esses serviços pela rota do próprio app (`/api/lugares`), nunca direto do navegador; o servidor guarda as respostas em cache e espaça as consultas a cada serviço.
 - A posição do passageiro, quando ele a concede: lida pelo navegador e usada só no aparelho, para as chegadas perto dele e para o caminho.
 - Os agentes: chamadas reais ao modelo, ferramentas reais sobre os dados ao vivo. O revisor é uma segunda execução do modelo, com prompt e ferramentas próprios, não uma regra fixa.
+- População, pontos de parada, itinerários e garagens: dados abertos da Prefeitura (data.rio), carregados no Supabase. A análise de alocação compara a parte da população de cada região e bairro com a parte da frota em operação: ao vivo quando o feed da SMTR responde, e pela média do GPS de sábado, 21/11/2026 (acervo do desafio) quando não responde. O painel diz qual das duas está na tela.
 
 **Simulado ou limitado**
 
+- **O modo "Simulação" da aba Civil é um replay, não tempo real.** Ele reexibe em laço 30 minutos do GPS real da SMTR de sábado, 21/11/2026 (10h30 às 11h, acervo do desafio), em quadros de 20 segundos, com um aviso fixo e o relógio simulado na tela. As chegadas e os caminhos são calculados sobre essas posições. Abre também por `/mapa?sim=1`.
+- **A alocação de recursos mede moradores, não passageiros.** A demanda é a população residente do Censo 2022; não há dado de embarques por bairro. O Centro, para onde a cidade inteira viaja, aparece com sobra por construção, e o painel diz isso. A sugestão de mover ônibus entre regiões é uma conta sobre esses números e não despacha nada.
 - **Uma decisão do analista não despacha nada.** Ela fica registrada só na tela; não há integração com sistemas do COR, da SMTR ou dos consórcios.
 - **A previsão de chegada em `/previsao` é um replay, não tempo real.** A página percorre, com relógio simulado, os 90 minutos de sábado, 21/11/2026, dos cinco exemplos do desafio: as previsões são do motor (`engine/onibus`), calculadas só com o GPS anterior a cada instante por um modelo treinado nos sábados 07/11 e 14/11, e as chegadas reais são o gabarito dos exemplos (arquivos gerados por `node engine/onibus/replay-previsao.ts`).
 - **O metrô é estimativa, não GPS.** Não encontramos feed aberto em tempo real do MetrôRio. Os trens das linhas 1, 2 e 4 são posicionados pela grade horária e pelos intervalos publicados, sobre o traçado do OpenStreetMap, e aparecem rotulados como "posição estimada pela grade horária" no mapa, na legenda e na busca. Eles não entram nos dados que o analista lê.
@@ -93,6 +99,8 @@ pnpm dev                     # http://localhost:3000
 | `pnpm dev`   | Servidor de desenvolvimento               |
 | `pnpm check` | Biome, TypeScript, Vitest, validação WGSL |
 | `pnpm build` | Build de produção                         |
+
+`SUPABASE_URL` e `SUPABASE_ANON_KEY` ligam os dados reais: sem elas, a alocação de recursos usa a cópia em `lib/alocacao/bairros.json` e a simulação da aba Civil fica indisponível. Para recarregar o banco: `SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/ingest-supabase.mjs <pasta mobilidade do repositório do desafio>`.
 
 No deploy, defina `GEOCODER_USER_AGENT` com um nome que identifique o app: a política de uso do Nominatim pede isso na busca de endereço.
 

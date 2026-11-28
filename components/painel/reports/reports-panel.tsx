@@ -4,6 +4,7 @@ import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { type CSSProperties, type ReactNode, useId, useMemo, useState } from "react";
 import type { TrafficStatus } from "@/components/map/use-traffic";
+import type { MapHighlight } from "@/lib/agent/events";
 import {
   formatClock,
   formatCount,
@@ -30,6 +31,7 @@ import {
 import { indexSwarm, LEVEL_NAME } from "@/lib/swarm/tree";
 import type { Swarm } from "@/lib/swarm/types";
 import { SLOW_KMH, type TrafficSnapshot } from "@/lib/traffic/types";
+import { AlocacaoPanel } from "../alocacao-panel";
 import type { Selection } from "../selection";
 import { LevelGlyph, StateChip } from "../swarm-bits";
 import { BandLegend, EASE_OUT, type Point, SpeedBar, StatTile, Ticker } from "./bits";
@@ -44,6 +46,8 @@ export type ReportsPanelProps = {
   full: boolean;
   /** Pick an agent or a vehicle: the map goes to it and the inspector opens. */
   onSelect: (next: Selection) => void;
+  /** A bairro picked in the allocation analysis: a pin on the map. */
+  onHighlights?: (highlights: MapHighlight[]) => void;
 };
 
 /** Rows listed at most in the lines and corridors tables, worst first. */
@@ -82,17 +86,23 @@ export function ReportsPanel(props: ReportsPanelProps) {
               <ReportsContent {...props} swarm={swarm} snapshot={snapshot} />
             </motion.div>
           ) : status.state === "error" ? (
-            <motion.p
+            <motion.div
               key="error"
-              className="rp-error"
-              role="alert"
+              className="rp-content"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.18, ease: EASE_OUT }}
             >
-              Sem dados da SMTR agora: o GPS dos ônibus não respondeu ({status.message}).
-            </motion.p>
+              <p className="rp-error" role="alert">
+                Sem dados da SMTR agora: o GPS dos ônibus não respondeu ({status.message}).
+              </p>
+              {/* The allocation analysis does not need the live feed: it falls back to the
+                  recorded Saturday and says so. */}
+              <div className="rp-alocacao rp-scroll">
+                <AlocacaoPanel snapshot={null} onHighlights={props.onHighlights ?? noHighlights} />
+              </div>
+            </motion.div>
           ) : (
             <motion.div
               key="loading"
@@ -115,6 +125,7 @@ function ReportsContent({
   status,
   full,
   onSelect,
+  onHighlights,
 }: ReportsPanelProps & { swarm: Swarm; snapshot: TrafficSnapshot }) {
   const [tab, setTab] = useState<ReportsTab>("geral");
   const city = useMemo(() => cityMetrics(snapshot), [snapshot]);
@@ -370,13 +381,20 @@ function ReportsContent({
     <Feed swarm={swarm} index={index} counts={agents.messages} onPick={pick} style={rise(4)} />
   );
   const honesty = <p className="rp-honesty">{authorshipNote(agents.authors)}</p>;
+  // Fleet against population, from the city's open data (lib/alocacao): its own data, not the swarm's.
+  const allocation = (
+    <div className="rp-alocacao rp-scroll">
+      <AlocacaoPanel snapshot={snapshot} onHighlights={onHighlights ?? noHighlights} />
+    </div>
+  );
   const live = (
     <p className="sr-only" aria-live="polite">
       {announcement(agents)}
     </p>
   );
 
-  // Full screen: an operations console that fits the frame. The tiles across the top, then four
+  // Full screen: an operations console that fits the frame (the allocation analysis stays in the
+  // side panel's tabs: the console's grid is the swarm's). The tiles across the top, then four
   // columns of cards; a long list scrolls inside its own card, the page never does.
   if (full) {
     return (
@@ -423,6 +441,7 @@ function ReportsContent({
           <TabsTab value="regioes">Regiões</TabsTab>
           <TabsTab value="linhas">Linhas</TabsTab>
           <TabsTab value="mensagens">Mensagens</TabsTab>
+          <TabsTab value="alocacao">Alocação</TabsTab>
         </TabsList>
         <TabsPanel value="geral" keepMounted className="rp-pane" data-pane="geral">
           {now}
@@ -440,13 +459,18 @@ function ReportsContent({
         <TabsPanel value="mensagens" keepMounted className="rp-pane">
           {feed}
         </TabsPanel>
+        <TabsPanel value="alocacao" className="rp-pane">
+          {allocation}
+        </TabsPanel>
       </Tabs>
       {live}
     </>
   );
 }
 
-type ReportsTab = "geral" | "regioes" | "linhas" | "mensagens";
+type ReportsTab = "geral" | "regioes" | "linhas" | "mensagens" | "alocacao";
+
+const noHighlights = () => {};
 
 /** The arrival order of a card, for the once-per-opening stagger in styles/relatorios.css. */
 const rise = (step: number) => ({ "--rise": step }) as CSSProperties;
