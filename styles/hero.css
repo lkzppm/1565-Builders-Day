@@ -22,7 +22,8 @@
     /* The pin's drawing has 0.11em of side bearing: on narrow screens the title's visible edge
      * meets the copy's; on wide ones it hangs out into the page margin (below). */
     margin-left: -0.11em;
-    font-size: clamp(3.5rem, 21vw, 7rem);
+    /* The height cap keeps the word off the diorama on a phone held sideways. */
+    font-size: clamp(3rem, min(19.5vw, 22svh), 7rem);
     line-height: 1;
   }
 

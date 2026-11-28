@@ -1,4 +1,5 @@
-/* The 3D traffic map (components/map). Map and layer colors are read from tokens in map-style.ts. */
+/* The 3D traffic map (components/map): canvas, its own controls, stats, legend, pins. Map and layer
+   colors are read from tokens in map-style.ts. */
 @layer components {
   .traffic-map {
     position: relative;
@@ -19,42 +20,122 @@
     height: 100%;
   }
 
-  /* Everything drawn over the map: a column on the left that lets clicks through its gaps. */
-  .traffic-overlay {
+  /* The map's own controls: one compact row at the bottom center, wrapping on small screens.
+     MapLibre's zoom and compass stay bottom right. */
+  /* Above MapLibre's attribution line, which spans the bottom until the map is first moved. */
+  .map-dock {
     position: absolute;
     z-index: 2;
-    inset: 5rem auto 1rem 1rem;
+    bottom: 2.25rem;
+    left: 50%;
     display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 1rem;
-    width: min(27rem, calc(100% - 2rem));
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    width: max-content;
+    max-width: calc(100% - 7rem);
+    transform: translateX(-50%);
     pointer-events: none;
   }
 
-  .traffic-overlay > * {
+  .map-dock > * {
     pointer-events: auto;
   }
 
-  .traffic-sections {
-    padding: 0.75rem;
+  .traffic-sections,
+  .map-layers {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.25rem 0.25rem 0.75rem;
     border: 1px solid var(--line);
-    border-radius: var(--radius);
+    border-radius: 999px;
+  }
+
+  .traffic-sections [data-slot="field-label"],
+  .map-dock-label {
+    color: var(--fg-muted);
+    font-size: 0.75rem;
+    font-weight: 550;
+    white-space: nowrap;
+  }
+
+  .traffic-sections [data-slot="segmented-control"] {
+    border-radius: 999px;
   }
 
   .traffic-sections [data-slot="segmented-control-item"] {
-    padding-inline: 0.5rem;
-    font-size: 0.875rem;
+    padding-inline: 0.625rem;
+    font-size: 0.8125rem;
   }
 
-  .traffic-panel {
+  .map-layers [data-slot="toggle-group"] {
     display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    min-height: 0;
-    padding: 1rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
+    gap: 0.25rem;
+  }
+
+  .map-layers [data-slot="toggle"] {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 2rem;
+    padding-inline: 0.625rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--fg-muted);
+    font-size: 0.8125rem;
+    font-weight: 550;
+    transition:
+      background-color 160ms var(--ease-out),
+      color 160ms var(--ease-out);
+  }
+
+  /* A swatch per layer: what it draws on the map. */
+  .map-layers [data-slot="toggle"]::before {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--swatch);
+    content: "";
+    opacity: 0.35;
+    transition: opacity 160ms var(--ease-out);
+  }
+
+  .map-layers [data-layer="onibus"] {
+    --swatch: var(--success);
+  }
+
+  .map-layers [data-layer="metro"] {
+    --swatch: var(--metro-1);
+  }
+
+  .map-layers [data-layer="agentes"] {
+    --swatch: var(--accent);
+  }
+
+  .map-layers [data-slot="toggle"][data-pressed] {
+    background: color-mix(in oklab, var(--accent) 16%, transparent);
+    color: var(--fg);
+  }
+
+  .map-layers [data-slot="toggle"][data-pressed]::before {
+    opacity: 1;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .map-layers [data-slot="toggle"]:hover {
+      color: var(--fg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .map-layers [data-slot="toggle"],
+    .map-layers [data-slot="toggle"]::before {
+      transition: none;
+    }
   }
 
   .traffic-stats {
@@ -97,15 +178,45 @@
   }
 
   .traffic-legend [data-band="slow"] {
-    --band: var(--danger);
+    --band: var(--band-slow);
   }
 
   .traffic-legend [data-band="medium"] {
-    --band: var(--warning);
+    --band: var(--band-medium);
   }
 
   .traffic-legend [data-band="free"] {
-    --band: var(--success);
+    --band: var(--band-free);
+  }
+
+  .traffic-legend [data-line="onibus"] {
+    --band: var(--bus-line);
+  }
+
+  .traffic-legend [data-line="brt"] {
+    --band: var(--brt-line);
+  }
+
+  .traffic-legend [data-line="L1"] {
+    --band: var(--metro-1);
+  }
+
+  .traffic-legend [data-line="L2"] {
+    --band: var(--metro-2);
+  }
+
+  .traffic-legend [data-line="L4"] {
+    --band: var(--metro-4);
+  }
+
+  /* Track-colored bars for the metro, round dots for speed: two different things. */
+  .metro-legend [data-line]::before {
+    height: 0.25rem;
+    border-radius: 0.125rem;
+  }
+
+  .traffic-legend .metro-legend-note::before {
+    display: none;
   }
 
   .traffic-status {
@@ -129,227 +240,41 @@
     white-space: nowrap;
   }
 
-  .citizen-summary {
-    color: var(--fg-muted);
-    font-size: 0.875rem;
-  }
-
-  .citizen-summary strong {
-    color: var(--fg);
-    font-size: 1.125rem;
-  }
-
-  .citizen-vehicles {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    min-height: 0;
-    max-height: 14rem;
-    overflow-y: auto;
-  }
-
-  /* The prefeitura dashboard: map beside the agent. */
-  .dashboard {
-    display: grid;
-    flex: 1;
-    grid-template-columns: minmax(0, 1fr) minmax(22rem, 28rem);
-    min-height: min(52rem, 100dvh);
-  }
-
+  /* On a phone the dock is one row that scrolls sideways, clear of the zoom control at its right;
+     the labels stay for screen readers only. On the Prefeitura screen it sits above the analyst's
+     peek bar (styles/painel.css). */
   @media (max-width: 60rem) {
-    .dashboard {
-      grid-template-columns: minmax(0, 1fr);
+    .map-dock {
+      right: 3.5rem;
+      left: 0.5rem;
+      flex-wrap: nowrap;
+      justify-content: flex-start;
+      width: auto;
+      max-width: none;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+      transform: none;
+      pointer-events: auto;
     }
-  }
 
-  .agent-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    max-height: 100dvh;
-    padding: 5rem 1rem 1rem;
-    border-left: 1px solid var(--line);
-    background: var(--bg);
-  }
+    .map-dock > * {
+      flex: none;
+      padding-left: 0.25rem;
+    }
 
-  .agent-head {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.625rem;
-  }
+    .map-dock [data-slot="field-label"],
+    .map-dock-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
 
-  .agent-head h2 {
-    font-weight: 650;
-  }
-
-  .agent-head p,
-  .agent-empty p {
-    color: var(--fg-muted);
-    font-size: 0.875rem;
-  }
-
-  .agent-log {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 1rem;
-    min-height: 8rem;
-    overflow-y: auto;
-  }
-
-  .agent-empty {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1rem;
-  }
-
-  .agent-question {
-    align-self: flex-end;
-    padding: 0.5rem 0.75rem;
-    border-radius: 0.75rem;
-    background: var(--bg-sunken);
-    font-size: 0.875rem;
-  }
-
-  .agent-turn {
-    display: flex;
-    flex-direction: column;
-    gap: 0.625rem;
-  }
-
-  .agent-steps {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    font-size: 0.875rem;
-  }
-
-  .agent-steps [data-kind="text"] {
-    white-space: pre-wrap;
-  }
-
-  .agent-steps [data-kind="thinking"] {
-    padding-left: 0.75rem;
-    border-left: 2px solid var(--line);
-    color: var(--fg-muted);
-    font-size: 0.8125rem;
-    white-space: pre-wrap;
-  }
-
-  .agent-steps [data-kind="tool"] {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.25rem 0.5rem;
-    padding: 0.375rem 0.625rem;
-    border: 1px solid var(--line);
-    border-radius: 0.5rem;
-    background: var(--bg-raised);
-  }
-
-  .agent-tool {
-    font-weight: 600;
-  }
-
-  .agent-steps [data-kind="tool"][data-done="false"] .agent-tool {
-    color: var(--accent);
-  }
-
-  .agent-result {
-    color: var(--fg-muted);
-    font-size: 0.8125rem;
-  }
-
-  .agent-error {
-    color: var(--danger);
-    font-size: 0.875rem;
-  }
-
-  .agent-working {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    color: var(--fg-muted);
-    font-size: 0.8125rem;
-  }
-
-  .agent-proposals {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    max-height: 45%;
-    overflow-y: auto;
-  }
-
-  .agent-proposals h3 {
-    font-size: 0.875rem;
-    font-weight: 650;
-  }
-
-  .agent-proposals ul {
-    display: flex;
-    flex-direction: column;
-    gap: 0.625rem;
-  }
-
-  .proposal {
-    display: flex;
-    flex-direction: column;
-    gap: 0.375rem;
-    padding: 0.75rem;
-    border: 1px solid var(--line);
-    border-radius: 0.75rem;
-    background: var(--bg-raised);
-    font-size: 0.875rem;
-  }
-
-  .proposal[data-decision="recusada"] {
-    opacity: 0.55;
-  }
-
-  .proposal[data-decision="aprovada"] {
-    border-color: var(--success);
-  }
-
-  .proposal h4 {
-    font-weight: 650;
-  }
-
-  .proposal-meta {
-    display: flex;
-    gap: 0.75rem;
-    color: var(--fg-muted);
-    font-size: 0.75rem;
-  }
-
-  .proposal-meta [data-priority="alta"] {
-    color: var(--danger);
-    font-weight: 650;
-  }
-
-  .proposal-where,
-  .proposal-evidence {
-    color: var(--fg-muted);
-    font-size: 0.8125rem;
-  }
-
-  .proposal-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-    margin-top: 0.25rem;
-  }
-
-  .proposal-decision {
-    font-size: 0.8125rem;
-    font-weight: 600;
-  }
-
-  .agent-form {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
+    .dashboard .map-dock {
+      bottom: 7.75rem;
+    }
   }
 }

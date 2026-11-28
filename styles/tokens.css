@@ -86,6 +86,25 @@
   --ui-radius: 0.625rem;
   --ui-font-sans: var(--font-sans);
   --ui-font-mono: var(--font-mono);
+
+  /* metro lines */
+  /* MetrôRio's line colors as OpenStreetMap tags its route relations (scripts/build-metro.mjs):
+     #E77405 Linha 1, #028F34 Linha 2, #FFCC29 Linha 4. Darker on paper so the yellow still reads,
+     lighter on the navy ground. The 3D map draws track, stations and trains with them. */
+  --metro-1: light-dark(oklch(0.62 0.17 50), oklch(0.72 0.17 52));
+  --metro-2: light-dark(oklch(0.52 0.14 150), oklch(0.7 0.16 150));
+  --metro-4: light-dark(oklch(0.7 0.15 85), oklch(0.87 0.16 92));
+
+  /* map: speed bands and bus lines */
+  /* The speed bands on the map are small marks on a busy ground, so they run at more chroma than
+     danger, warning and success, which also color text. The bus network is a quiet cool line under
+     the vehicles; BRT corridors and a picked line step up from it. */
+  --band-slow: light-dark(oklch(0.58 0.25 27), oklch(0.68 0.26 26));
+  --band-medium: light-dark(oklch(0.74 0.19 68), oklch(0.88 0.2 92));
+  --band-free: light-dark(oklch(0.62 0.23 147), oklch(0.87 0.28 148));
+  --bus-line: light-dark(oklch(0.5 0.12 265), oklch(0.72 0.11 262));
+  --brt-line: light-dark(oklch(0.5 0.2 300), oklch(0.74 0.17 300));
+  --bus-line-picked: light-dark(oklch(0.52 0.2 255), oklch(0.82 0.16 215));
 }
 
 :root[data-theme="light"] {

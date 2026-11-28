@@ -127,6 +127,13 @@
     transition: color 150ms ease;
   }
 
+  /* The narrowest phones: tighter links, so the theme switch stays on screen. */
+  @media (max-width: 23.5rem) {
+    .nav-link {
+      padding: 0 0.4375rem;
+    }
+  }
+
   .nav-link:hover,
   .nav-link[aria-current="page"] {
     color: var(--fg);
@@ -306,6 +313,24 @@
 
   .hero .lede {
     color: var(--fg);
+  }
+
+  /* Phones and upright tablets: the copy stacks at the top and the diorama gets the band under it. The band's height
+   * follows the width, like the scene's own narrow framing (NARROW_BAND in hero-scene/start-scene.ts). */
+  @media (max-width: 39.99rem), (max-width: 56rem) and (orientation: portrait) {
+    .hero {
+      align-items: flex-start;
+      min-height: 0;
+      padding-bottom: 66vw;
+    }
+    .hero-scrim {
+      background: linear-gradient(
+        to bottom,
+        color-mix(in oklab, var(--bg) 70%, transparent) 0%,
+        color-mix(in oklab, var(--bg) 82%, transparent) calc(100% - 80vw),
+        transparent calc(100% - 58vw)
+      );
+    }
   }
 
   /* The Prefeitura's logo sits on a light plate in both themes: its wordmark is navy. */

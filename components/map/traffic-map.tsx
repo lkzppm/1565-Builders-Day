@@ -8,6 +8,7 @@ import {
   SegmentedControlIndicator,
   SegmentedControlItem,
 } from "@ui-sdk/react/segmented-control";
+import { Toggle, ToggleGroup } from "@ui-sdk/react/toggle";
 import {
   LngLatBounds,
   Map as MapLibreMap,
@@ -15,13 +16,20 @@ import {
   NavigationControl,
   setWorkerUrl,
 } from "maplibre-gl";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { MapHighlight } from "@/lib/agent/events";
+import type { Swarm } from "@/lib/swarm/types";
+import { type BusLinePath, loadBusLines } from "@/lib/traffic/bus-lines";
 import { SECTIONS, type SectionId } from "@/lib/traffic/sections";
-import { SMTR_ATTRIBUTION } from "@/lib/traffic/smtr-attribution";
-import type { TrafficSnapshot } from "@/lib/traffic/types";
+import { METRO_ATTRIBUTION, SMTR_ATTRIBUTION } from "@/lib/traffic/smtr-attribution";
+import type { TrafficCell, TrafficSnapshot } from "@/lib/traffic/types";
+import { useRetained } from "@/lib/use-retained";
+import { MAP_LAYERS, type MapFrame, type MapLayerId } from "./frame";
 import { buildMapStyle, type MapColors, readMapColors } from "./map-style";
+import { MetroFrame } from "./metro-frame";
+import { swarmLayers, swarmTooltip } from "./swarm/swarm-layers";
 import { trafficLayers, trafficTooltip } from "./traffic-layers";
+import { metersPerPixel, VehicleMotion } from "./vehicle-motion";
 
 type Props = {
   snapshot: TrafficSnapshot | null;
@@ -30,8 +38,48 @@ type Props = {
   /** Labeled pins; the camera moves to fit them whenever they change. */
   highlights?: MapHighlight[];
   initialSection?: SectionId;
+  /** The agent tree to draw (components/map/swarm). Without it the "agentes" layer is not offered. */
+  swarm?: Swarm | null;
+  /** The layers that start switched on. Default: all of them. */
+  defaultLayers?: readonly MapLayerId[];
   /** Panels drawn over the map. */
   children?: ReactNode;
+};
+
+const LAYER_LABELS: Record<MapLayerId, string> = {
+  onibus: "Ônibus",
+  metro: "Metrô",
+  agentes: "Agentes",
+};
+
+// A bus glides from where it is drawn to its newest fix over one polling period
+// (components/map/use-traffic.ts), so it reaches the fix as the next reading lands.
+const GLIDE_MS = 20_000;
+// The shortest a model is drawn on screen, in CSS pixels, and how far a model may be blown up to
+// get there: past that, models would cover whole blocks.
+const BUS_MIN_PX = 16;
+const CAR_MIN_PX = 12;
+const MAX_SCALE = 8;
+const CAR_MIN_WIDTH_PX = 6;
+
+/** What the frame loop reads. Mutable on purpose: React state would re-render 60 times a second. */
+type Scene = {
+  motion: VehicleMotion;
+  metro: MetroFrame;
+  colors: MapColors | null;
+  colorVersion: number;
+  dataVersion: number;
+  frame: number;
+  line: string | null;
+  layers: Set<MapLayerId>;
+  swarm: Swarm | null | undefined;
+  cells: TrafficCell[];
+  busLines: BusLinePath[] | null;
+  reduced: boolean;
+  /** Wall clock the trains are placed at under reduced motion: moved on each reading only. */
+  metroClock: number;
+  dirty: boolean;
+  lastZoom: number;
 };
 
 export function TrafficMap({
@@ -39,22 +87,53 @@ export function TrafficMap({
   line = null,
   highlights,
   initialSection = "centro",
+  swarm,
+  defaultLayers,
   children,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const overlay = useRef<MapboxOverlay | null>(null);
   const [section, setSection] = useState<SectionId | null>(initialSection);
-  const [colors, setColors] = useState<MapColors | null>(null);
+  const [layers, setLayers] = useState<MapLayerId[]>(() => [...(defaultLayers ?? MAP_LAYERS)]);
   const start = useRef(initialSection);
+  const layersLabel = useId();
+  const [scene] = useState<Scene>(() => ({
+    motion: new VehicleMotion(),
+    metro: new MetroFrame(),
+    colors: null,
+    colorVersion: 0,
+    dataVersion: 0,
+    frame: 0,
+    line: null,
+    layers: new Set(defaultLayers ?? MAP_LAYERS),
+    swarm: undefined,
+    cells: [],
+    busLines: null,
+    reduced: false,
+    // Set in the effects: a render must not read the clock (Cache Components prerenders it).
+    metroClock: 0,
+    dirty: true,
+    lastZoom: Number.NaN,
+  }));
+  const offerAgents = swarm !== undefined;
 
-  // The map: created once, restyled when the theme flips.
-  useEffect(() => {
+  // The highlights the camera last moved to, so showing the route again does not fly again.
+  const flown = useRef<MapHighlight[] | undefined>(undefined);
+
+  // The map: created once and kept while its route is hidden (lib/use-retained.ts), so coming
+  // back shows it as it was left instead of loading style, tiles and layers again. Restyled when
+  // the theme flips, including while it was hidden. Its frame loop lives here too, and stops
+  // while the route is hidden.
+  useRetained(() => {
     const element = host.current;
-    if (!element) return;
+    if (!element) return { show() {}, hide() {}, dispose() {} };
     setWorkerUrl("/maplibre/maplibre-gl-worker.mjs"); // scripts/copy-map-worker.mjs
     const first = readMapColors(element);
-    setColors(first);
+    let painted = first;
+    scene.colors = first;
+    scene.colorVersion += 1;
+    scene.dirty = true;
     const view = SECTIONS.find((item) => item.id === start.current) ?? SECTIONS[0];
     const instance = new MapLibreMap({
       container: element,
@@ -70,46 +149,210 @@ export function TrafficMap({
         [-42.7, -22.4],
       ],
       locale: { "Map.Title": "Mapa 3D do trânsito do Rio de Janeiro" },
-      attributionControl: { customAttribution: SMTR_ATTRIBUTION, compact: true },
+      attributionControl: {
+        customAttribution: [SMTR_ATTRIBUTION, METRO_ATTRIBUTION],
+        compact: true,
+      },
     });
     instance.addControl(new NavigationControl({ visualizePitch: true }), "bottom-right");
-    const deck = new MapboxOverlay({ layers: [], getTooltip: trafficTooltip });
+    const deck = new MapboxOverlay({
+      layers: [],
+      getTooltip: (info) =>
+        info.layer?.id.startsWith("swarm-") ? swarmTooltip(info) : trafficTooltip(info),
+    });
     instance.addControl(deck);
     map.current = instance;
     overlay.current = deck;
 
     const restyle = () => {
       const next = readMapColors(element);
+      if (JSON.stringify(next) === JSON.stringify(painted)) return;
+      painted = next;
       instance.setStyle(buildMapStyle(next));
-      setColors(next);
+      scene.colors = next;
+      scene.colorVersion += 1;
+      scene.dirty = true;
     };
     const theme = new MutationObserver(restyle);
-    theme.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme", "style"],
-    });
     const scheme = matchMedia("(prefers-color-scheme: light)");
-    scheme.addEventListener("change", restyle);
 
-    return () => {
-      theme.disconnect();
-      scheme.removeEventListener("change", restyle);
-      instance.remove();
-      map.current = null;
-      overlay.current = null;
+    const motionQuery = matchMedia("(prefers-reduced-motion: reduce)");
+    const readMotion = () => {
+      scene.reduced = motionQuery.matches;
+      scene.metroClock = Date.now();
+      scene.dirty = true;
     };
-  }, []);
+
+    // One loop for every animated layer. It rebuilds the deck layers only when something moved:
+    // a bus still gliding, the trains (always running unless motion is reduced), the agents, a
+    // zoom change (models are scaled by zoom) or new data.
+    let raf = 0;
+    let costSum = 0;
+    let costFrames = 0;
+    let lastTick = 0;
+    let gapSum = 0;
+    const frame: MapFrame = {
+      timeMs: 0,
+      zoom: 0,
+      bearing: 0,
+      pitch: 0,
+      reducedMotion: false,
+      colors: first,
+      vehiclePosition: (id) =>
+        (scene.layers.has("onibus") ? scene.motion.position(id) : undefined) ??
+        (scene.layers.has("metro") ? scene.metro.position(id) : undefined),
+    };
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      const colors = scene.colors;
+      if (!colors) return;
+      const zoom = instance.getZoom();
+      const gliding = scene.motion.step(now);
+      const agents = Boolean(scene.swarm) && scene.layers.has("agentes");
+      const running = !scene.reduced && (scene.layers.has("metro") || agents);
+      if (!scene.dirty && !gliding && !running && zoom === scene.lastZoom) return;
+      const began = performance.now();
+      scene.dirty = false;
+      scene.lastZoom = zoom;
+      scene.frame += 1;
+      const mpp = metersPerPixel(zoom, instance.getCenter().lat);
+      const vehicleScale = Math.min(MAX_SCALE, Math.max(1, (BUS_MIN_PX * mpp) / 12));
+      const carScale = Math.min(3, Math.max(1, (CAR_MIN_PX * mpp) / 22));
+      const carWidth = Math.min(4, Math.max(1, (CAR_MIN_WIDTH_PX * mpp) / (3.1 * carScale)));
+      if (scene.layers.has("metro")) {
+        // Metro lines are "L1", "L2", "L4": a bus line picked hides every train.
+        scene.metro.update(scene.reduced ? scene.metroClock : Date.now(), carScale, scene.line);
+      }
+      const layers = trafficLayers({
+        colors,
+        colorVersion: scene.colorVersion,
+        dataVersion: scene.dataVersion,
+        frame: scene.frame,
+        zoom,
+        line: scene.line,
+        layers: scene.layers,
+        cells: scene.cells,
+        busLines: scene.busLines,
+        motion: scene.motion,
+        metro: scene.metro,
+        vehicleScale,
+        carScale,
+        carWidth,
+      });
+      if (scene.swarm && agents) {
+        frame.timeMs = now;
+        frame.zoom = zoom;
+        frame.bearing = instance.getBearing();
+        frame.pitch = instance.getPitch();
+        frame.reducedMotion = scene.reduced;
+        frame.colors = colors;
+        layers.push(...swarmLayers(scene.swarm, frame));
+      }
+      deck.setProps({ layers });
+      // Measured cost of building the layers, and the real frame interval, for the dev tools:
+      // `document.querySelector(".traffic-map").dataset`.
+      costSum += performance.now() - began;
+      gapSum += lastTick ? now - lastTick : 0;
+      lastTick = now;
+      costFrames += 1;
+      if (costFrames === 120) {
+        const root = element.closest<HTMLElement>(".traffic-map");
+        if (root) {
+          root.dataset.frameCostMs = (costSum / costFrames).toFixed(2);
+          root.dataset.frameIntervalMs = (gapSum / (costFrames - 1)).toFixed(1);
+        }
+        costSum = 0;
+        gapSum = 0;
+        costFrames = 0;
+        lastTick = 0;
+      }
+    };
+    const onVisibility = () => {
+      cancelAnimationFrame(raf);
+      lastTick = 0;
+      if (!document.hidden) {
+        scene.dirty = true;
+        raf = requestAnimationFrame(tick);
+      }
+    };
+    return {
+      show() {
+        restyle();
+        theme.observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ["data-theme", "style"],
+        });
+        scheme.addEventListener("change", restyle);
+        readMotion();
+        motionQuery.addEventListener("change", readMotion);
+        document.addEventListener("visibilitychange", onVisibility);
+        onVisibility();
+      },
+      // Hidden, MapLibre stops drawing by itself; its ResizeObserver redraws at the right size
+      // on the way back. The frame loop is ours to stop.
+      hide() {
+        cancelAnimationFrame(raf);
+        lastTick = 0;
+        document.removeEventListener("visibilitychange", onVisibility);
+        motionQuery.removeEventListener("change", readMotion);
+        theme.disconnect();
+        scheme.removeEventListener("change", restyle);
+      },
+      dispose() {
+        instance.remove();
+        if (map.current === instance) map.current = null;
+        if (overlay.current === deck) overlay.current = null;
+        flown.current = undefined;
+      },
+    };
+  });
+
+  // A new reading, or another line picked: buses glide toward their new fixes.
+  useEffect(() => {
+    scene.line = line;
+    scene.metroClock = Date.now();
+    if (snapshot) {
+      // Estimated trains are drawn from the timetable by the map itself (MetroFrame), and never
+      // count as traffic: only GPS fixes glide and feed the columns.
+      const live = snapshot.vehicles.filter(
+        (vehicle) => !vehicle.estimated && (line === null || vehicle.line === line),
+      );
+      scene.motion.update(live, performance.now(), scene.reduced ? 0 : GLIDE_MS);
+      scene.cells = line ? [] : snapshot.cells.filter((cell) => cell.vehicles >= 2);
+      scene.dataVersion += 1;
+    }
+    scene.dirty = true;
+  }, [scene, snapshot, line]);
+
+  // The planned paths of the bus lines: static, fetched once per session. Without them the map
+  // still works, so a failed fetch is left silent.
+  useEffect(() => {
+    let cancelled = false;
+    loadBusLines().then(
+      (lines) => {
+        if (cancelled) return;
+        scene.busLines = lines;
+        scene.dirty = true;
+      },
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [scene]);
 
   useEffect(() => {
-    if (snapshot && colors) {
-      overlay.current?.setProps({ layers: trafficLayers(snapshot, colors, line) });
-    }
-  }, [snapshot, colors, line]);
+    scene.layers = new Set(layers);
+    scene.swarm = swarm;
+    scene.dirty = true;
+  }, [scene, layers, swarm]);
 
   // Pins. MapLibre skips camera animation under prefers-reduced-motion and jumps instead.
   useEffect(() => {
     const instance = map.current;
     if (!instance || !highlights?.length) return;
+    const moved = flown.current !== highlights;
+    flown.current = highlights;
     const markers = highlights.map((highlight) => {
       const element = document.createElement("div");
       element.className = "map-pin";
@@ -118,13 +361,15 @@ export function TrafficMap({
         .setLngLat([highlight.lng, highlight.lat])
         .addTo(instance);
     });
-    setSection(null);
-    if (highlights.length === 1) {
-      instance.flyTo({ center: [highlights[0].lng, highlights[0].lat], zoom: 15, pitch: 55 });
-    } else {
-      const bounds = new LngLatBounds();
-      for (const highlight of highlights) bounds.extend([highlight.lng, highlight.lat]);
-      instance.fitBounds(bounds, { padding: 120, maxZoom: 15, pitch: 45 });
+    if (moved) {
+      setSection(null);
+      if (highlights.length === 1) {
+        instance.flyTo({ center: [highlights[0].lng, highlights[0].lat], zoom: 15, pitch: 55 });
+      } else {
+        const bounds = new LngLatBounds();
+        for (const highlight of highlights) bounds.extend([highlight.lng, highlight.lat]);
+        instance.fitBounds(bounds, { padding: 120, maxZoom: 15, pitch: 45 });
+      }
     }
     return () => {
       for (const marker of markers) marker.remove();
@@ -144,13 +389,15 @@ export function TrafficMap({
     });
   };
 
+  const offered = MAP_LAYERS.filter((id) => id !== "agentes" || offerAgents);
+
   return (
     <div className="traffic-map">
       <div className="traffic-map-canvas">
         <div ref={host} />
       </div>
-      <div className="traffic-overlay">
-        {children}
+      <div className="traffic-overlay">{children}</div>
+      <div className="map-dock">
         <Field className="traffic-sections material">
           <FieldLabel>Trecho da cidade</FieldLabel>
           <SegmentedControl
@@ -165,6 +412,29 @@ export function TrafficMap({
             ))}
           </SegmentedControl>
         </Field>
+        <div className="map-layers material">
+          <span id={layersLabel} className="map-dock-label">
+            Camadas
+          </span>
+          <ToggleGroup
+            multiple
+            aria-labelledby={layersLabel}
+            value={layers.filter((id) => offered.includes(id))}
+            onValueChange={(next) =>
+              // Agents not offered keep their saved state for when the swarm arrives.
+              setLayers([
+                ...(next as MapLayerId[]),
+                ...layers.filter((id) => !offered.includes(id)),
+              ])
+            }
+          >
+            {offered.map((id) => (
+              <Toggle key={id} value={id} data-layer={id}>
+                {LAYER_LABELS[id]}
+              </Toggle>
+            ))}
+          </ToggleGroup>
+        </div>
       </div>
     </div>
   );

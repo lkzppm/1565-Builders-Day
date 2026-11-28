@@ -55,24 +55,28 @@ Bus agent: Caio. Line and route reviewers: Tiago. Before touching `engine/linha/
 - **Merge commits, never squash or rebase-merge**: the judges review the commit history, so every commit keeps its author and its real time.
 - Commit messages: `type(scope): what changed`, lowercase, imperative.
 
+**CI and deploy.** GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request into `dev` or `main` and on pushes to both: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm shaders` (on a software Vulkan driver) and `pnpm build`, on Node 26. A red run blocks the merge. Production deploys only from `main`, through Vercel's Git integration (project `rioway`, https://rioway.vercel.app); `vercel.json` and the project's Ignored Build Step turn off deployments for every other branch and pull request, so `dev` is never deployed. Biome does not check formatting in `engine/` and `docs/`, and in `engine/` it also skips `noAssignInExpressions`, `useIterableCallbackReturn` and import sorting; every other lint rule still runs there.
+
 ## Where things are
 
-| Path                                | What                                                                                |
-| ----------------------------------- | ----------------------------------------------------------------------------------- |
-| `spec/`                             | Hackathon context, agent playbook, problem intake                                   |
-| `app/page.tsx`, `app/kit/page.tsx`  | Landing and the component gallery                                                   |
-| `components/ui/`                    | Button, theme switch, header/nav/footer, page transition, toaster, pill tabs, icons |
-| `components/motion/`                | Reveal, Stagger, CountUp, Spotlight                                                 |
-| `components/gpu/`                   | `<GpuBackdrop variant="halftone" \| "cells" \| "aurora">` and its vgpu renderer     |
-| `components/map/`, `app/mapa/`      | The 3D traffic map at `/mapa`: MapLibre GL (OSM buildings) + deck.gl layers         |
-| `lib/traffic/`, `app/api/traffic/`  | Live bus/BRT positions from SMTR, normalized and gridded; `getTrafficSnapshot()`    |
-| `lib/agent/`, `app/api/agent/`      | The allocation agent: prompt, tools, streaming Tool Runner route                    |
-| `components/painel/`, `app/painel/` | Prefeitura dashboard: map + agent panel with proposals to approve                   |
-| `components/cidadao/`               | Citizen view at `/mapa`: pick a line, follow a vehicle                              |
-| `components/kit/`                   | Demos for /kit, HueTuner, StackRow                                                  |
-| `styles/`                           | tokens, motion, site chrome, buttons, ui-sdk part styles                            |
-| `lib/site.ts`                       | Project name, description, nav links                                                |
-| `lib/theme.ts`                      | Theme store and the circular reveal                                                 |
+| Path                                  | What                                                                                |
+| ------------------------------------- | ----------------------------------------------------------------------------------- |
+| `spec/`                               | Hackathon context, agent playbook, problem intake                                   |
+| `app/page.tsx`, `app/kit/page.tsx`    | Landing and the component gallery                                                   |
+| `components/ui/`                      | Button, theme switch, header/nav/footer, page transition, toaster, pill tabs, icons |
+| `components/motion/`                  | Reveal, Stagger, CountUp, Spotlight                                                 |
+| `components/gpu/`                     | `<GpuBackdrop variant="halftone" \| "cells" \| "aurora">` and its vgpu renderer     |
+| `components/map/`, `app/mapa/`        | The 3D traffic map: MapLibre GL + deck.gl layers, 3D vehicle models, layer toggle   |
+| `components/map/models/`              | Mesh kit and the low-poly vehicle and agent character meshes (`/kit/modelos`)       |
+| `lib/swarm/`, `components/map/swarm/` | The agent tree built by rules from each reading, drawn as 3D characters             |
+| `lib/traffic/`, `app/api/traffic/`    | Live bus/BRT positions from SMTR; estimated metro trains; bus line paths            |
+| `lib/agent/`, `app/api/agent/`        | Allocation agents: analyst and reviewer roles, prompts, tools, streaming route      |
+| `components/painel/`, `app/painel/`   | Prefeitura screen: full-screen map, swarm column, floating analyst with decisions   |
+| `components/cidadao/`                 | Civil screen at `/mapa`: search a line, see its path, follow a vehicle              |
+| `components/kit/`                     | Demos for /kit, HueTuner, StackRow                                                  |
+| `styles/`                             | tokens, motion, site chrome, buttons, ui-sdk part styles                            |
+| `lib/site.ts`                         | Project name, description, nav links                                                |
+| `lib/theme.ts`                        | Theme store and the circular reveal                                                 |
 
 ## Skills (.claude/skills)
 

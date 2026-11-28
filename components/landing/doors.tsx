@@ -4,7 +4,9 @@ import { enter, Flag, loop, Stop, Vehicle } from "./glyphs";
 import { Stage } from "./stage";
 
 // Two people, two doors: the operator at the CCO and the passenger at the stop, each with a small
-// scene and the link to the screen that exists for them today.
+// scene and the link to the screen that exists for them today. The operator's alert drops in on
+// a spring and its flag pops a beat later; the passenger's bus brakes into the stop (its body
+// dives and rocks), the passenger perks up, and the bus squats and pulls away out of the frame.
 
 function OperatorScene() {
   return (
@@ -22,7 +24,9 @@ function OperatorScene() {
       <rect x={84} y={118} width={72} height={6} rx={3} className="v-pole" />
       <g className="lp lp-alert" style={loop(5.4, -1.2)}>
         <rect x={42} y={22} width={156} height={24} rx={7} className="chip-fill" />
-        <Flag x={56} y={34} r={7} />
+        <g className="lp lp-alert-flag">
+          <Flag x={56} y={34} r={7} />
+        </g>
         <rect x={70} y={31} width={70} height={6} rx={3} className="fill-fg" opacity={0.7} />
         <rect x={156} y={27} width={34} height={14} rx={7} className="fill-accent" />
       </g>
@@ -45,7 +49,7 @@ function OperatorScene() {
 
 function PassengerScene() {
   return (
-    <svg viewBox="0 0 240 132" className="block h-auto w-full" aria-hidden="true">
+    <svg viewBox="0 0 240 132" className="block h-auto w-full overflow-visible" aria-hidden="true">
       <line
         x1={8}
         y1={104}
@@ -68,9 +72,19 @@ function PassengerScene() {
         opacity={0.75}
       />
       <Stop x={186} y={104} r={6} next />
-      <circle cx={208} cy={70} r={7} className="fill-fg" />
-      <rect x={201} y={79} width={14} height={20} rx={6} className="fill-fg" />
-      <Vehicle x={112} y={99} w={92} className="lp lp-arrive" style={loop(6, -1.5)} />
+      <g className="lp lp-perk" style={loop(6, -1.5)}>
+        <circle cx={208} cy={70} r={7} className="fill-fg" />
+        <rect x={201} y={79} width={14} height={20} rx={6} className="fill-fg" />
+      </g>
+      {/* The scene's box clips the bus as it drives in and out past its edges. */}
+      <Vehicle
+        x={112}
+        y={99}
+        w={92}
+        className="lp lp-arrive"
+        body="lp lp-arrive-body"
+        style={loop(6, -1.5)}
+      />
     </svg>
   );
 }
@@ -100,7 +114,7 @@ export function Doors() {
   return (
     <Stage className="grid gap-4 md:grid-cols-2">
       {DOORS.map((d, k) => (
-        <div key={d.href} className="en en-rise" style={enter(k * 0.1)}>
+        <div key={d.href} className="en en-lift" style={enter(k * 0.1)}>
           <Spotlight className="flex h-full flex-col gap-5 p-6">
             <div className="door-scene">{d.scene}</div>
             <div className="flex flex-col gap-1.5">
