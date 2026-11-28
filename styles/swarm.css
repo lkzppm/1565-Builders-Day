@@ -79,6 +79,23 @@
     color: var(--fg-muted);
   }
 
+  /* The same blue as the character on the map, so the list doubles as its legend. */
+  .swarm-glyph[data-level="veiculo"] {
+    color: var(--agent-veiculo);
+  }
+
+  .swarm-glyph[data-level="linha"] {
+    color: var(--agent-linha);
+  }
+
+  .swarm-glyph[data-level="rota"] {
+    color: var(--agent-rota);
+  }
+
+  .swarm-glyph[data-level="regional"] {
+    color: var(--agent-regional);
+  }
+
   .swarm-glyph [data-fill] {
     fill: currentColor;
     stroke: none;

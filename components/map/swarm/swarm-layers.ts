@@ -15,10 +15,10 @@ import { characterMesh } from "../models/character-meshes";
 import { toDeckMesh } from "../models/mesh-kit";
 import type { Rgb } from "../read-tokens";
 
-// The agent tree drawn over the live map: one character per agent, floating at a height that
-// says its rank (vehicle helpers ride their vehicle, regional chiefs float highest), a thin link
-// up to each superior, and the messages of this tick travelling along those links: a report
-// rises, a query or a directive comes down.
+// The agent tree drawn over the live map: one character per agent, in the blue of its rank and
+// floating at a height that says it (vehicle helpers ride their vehicle, regional chiefs float
+// highest), a thin link up to each superior, and the messages of this tick travelling along those
+// links: a report rises, a query or a directive comes down.
 //
 // Sizes and heights are set in screen pixels and turned into meters for the current zoom, so the
 // tree reads the same from city-wide to a few blocks; the heights never drop below a floor in
@@ -185,13 +185,20 @@ function bump(node: Node, timeMs: number): number {
   return peak;
 }
 
+/** The blue of each rank (styles/tokens.css): the speed bands belong to the vehicles. */
+const LEVEL_COLOR: Record<SwarmLevel, keyof MapColors> = {
+  veiculo: "agentVeiculo",
+  linha: "agentLinha",
+  rota: "agentRota",
+  regional: "agentRegional",
+};
+
+/** An alarmed agent's state, as a speed-band color: it tints the link up to its superior. */
+const stateColor = (agent: SwarmAgent, colors: MapColors): Rgb =>
+  agent.state === "critico" ? colors.slow : colors.medium;
+
 function tint(agent: SwarmAgent, colors: MapColors): [number, number, number, number] {
-  const base: Rgb =
-    agent.state === "critico"
-      ? colors.slow
-      : agent.state === "atencao"
-        ? colors.medium
-        : colors.free;
+  const base: Rgb = colors[LEVEL_COLOR[agent.level]];
   if (agent.awake) return [base[0], base[1], base[2], 255];
   // Sleeping agents sink toward the surface color, in either theme.
   const mix = 0.5;
@@ -297,7 +304,7 @@ export function swarmLayers(swarm: Swarm, frame: MapFrame): Layer[] {
       // City-wide the links are a faint web; close in an alarmed link takes its state color.
       getColor: (link) =>
         link.child.agent.awake && link.child.agent.state !== "ok"
-          ? ([...tint(link.child.agent, colors).slice(0, 3), tier === "far" ? 80 : 130] as [
+          ? ([...stateColor(link.child.agent, colors), tier === "far" ? 80 : 130] as [
               number,
               number,
               number,

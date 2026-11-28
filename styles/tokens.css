@@ -115,6 +115,16 @@
   --region-zona-norte: light-dark(oklch(0.64 0.12 70), oklch(0.8 0.11 75));
   --region-barra: light-dark(oklch(0.55 0.16 290), oklch(0.72 0.14 290));
   --region-zona-oeste: light-dark(oklch(0.6 0.12 145), oklch(0.78 0.12 145));
+
+  /* map: the agent swarm */
+  /* One blue per rank, so an agent never reads as a vehicle (those wear the speed bands) and the
+     ranks tell apart though they share one character: the steps run from a pale cyan for the
+     vehicle helpers to the deepest blue for the regional chiefs, far apart in lightness and
+     spread over the hues between the Prefeitura's cyan and its navy. */
+  --agent-veiculo: light-dark(oklch(0.78 0.14 208), oklch(0.93 0.07 200));
+  --agent-linha: light-dark(oklch(0.64 0.18 242), oklch(0.82 0.14 218));
+  --agent-rota: light-dark(oklch(0.48 0.26 264), oklch(0.63 0.22 258));
+  --agent-regional: light-dark(oklch(0.25 0.12 268), oklch(0.47 0.27 272));
 }
 
 :root[data-theme="light"] {
