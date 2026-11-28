@@ -593,6 +593,19 @@
     font-size: 0.8125rem;
     font-weight: 650;
     white-space: nowrap;
+    /* A label, not a control: a click goes through to the map (marking a spot, picking a bus). */
+    pointer-events: none;
+  }
+
+  /* Where to get on and off: smaller and calmer than the destination, which stays the one that
+     glows. */
+  .map-pin[data-tone="quiet"] {
+    padding: 0.125rem 0.5rem;
+    border-width: 1px;
+    border-color: var(--line-strong);
+    box-shadow: var(--shadow-pop);
+    font-size: 0.75rem;
+    font-weight: 600;
   }
 
   /* On a phone the dock is one row that scrolls sideways, clear of the zoom control at its right;
@@ -647,6 +660,19 @@
 
 .traffic-map[data-chrome="floating"] .maplibregl-ctrl-bottom-right .maplibregl-ctrl {
   margin: 0;
+}
+
+/* The screen's own corner controls (TrafficMap's 'corner'): a column, right-aligned with the zoom
+   group under it. Empty, it takes no room. */
+.map-corner-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.map-corner-slot:empty {
+  display: none;
 }
 
 .traffic-map[data-chrome="floating"] .maplibregl-ctrl-group {

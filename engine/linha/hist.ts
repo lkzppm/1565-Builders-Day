@@ -2,8 +2,9 @@
 // Uso: node engine/linha/hist.ts            (um arquivo por vez, em streaming)
 import { mkdirSync, writeFileSync } from "node:fs";
 import { loadGtfs, readTracks } from "../core.ts";
-import { mediana, passagensDoTrecho, TERMINAL_M } from "./base.ts";
+import { DESVIO_FAIXA_M, mediana, passagensDoTrecho, TERMINAL_M } from "./base.ts";
 import type { Hist } from "./base.ts";
+import { detectarDesvio } from "./detect.ts";
 
 const ROOT = new URL("../../", import.meta.url).pathname;
 const DIAS = ["hist-2026-11-07", "hist-2026-11-14", "hist-2026-11-21"];
@@ -13,12 +14,21 @@ async function main() {
   const cnt = new Map<string, number[]>();
   const hw = new Map<string, number[][]>();
   const seg = new Map<string, number[][]>();
+  /** traçado -> faixa ao longo do traçado -> dias em que algum veículo saiu do itinerário ali */
+  const desv = new Map<string, Map<number, Set<string>>>();
   for (const dia of DIAS) {
     const times = new Map<string, number[][]>();
     let rid = 0;
     for await (const run of readTracks(ROOT + "data/cache/tracks-" + dia + ".jsonl")) {
       const shp = run.shape ? gtfs.shapes.get(run.shape) : undefined;
       if (!shp || run.pts.length < 2) continue;
+      // mesma regra do detector, sem perfil histórico: onde os veículos saem do traçado em cada sábado
+      if (run.pts.length >= 4) for (const e of detectarDesvio(run, shp, { gtfs, hist: {} }, dia)) {
+        let m = desv.get(shp.id); if (!m) desv.set(shp.id, (m = new Map()));
+        const f = Math.floor((e.ref_m ?? 0) / DESVIO_FAIXA_M);
+        let d = m.get(f); if (!d) m.set(f, (d = new Set()));
+        d.add(dia);
+      }
       const ps = passagensDoTrecho(run, shp, rid++);
       if (!ps.length) continue;
       const n = shp.stops.length;
@@ -51,6 +61,8 @@ async function main() {
     for (let i = 1; i < st.length; i++) if (segMed[i] !== null) { soma += segMed[i]!; cob += st[i].dist - st[i - 1].dist; }
     const total = dN - d0;
     out[sid] = { refIdx: ref, nPass: c[ref], hwMed: ints.length >= 5 ? Math.round(mediana(ints)) : null, seg: segMed, segN: sg.map((a) => a.length), tempoSentido: total > 0 && cob >= 0.5 * total ? Math.round((soma * total) / cob) : null };
+    const hab = [...(desv.get(sid) ?? [])].filter(([, dias]) => dias.size >= 2).map(([f]) => f).sort((a, b) => a - b);
+    if (hab.length) out[sid].desvioHab = hab;
   }
   mkdirSync(ROOT + "data/cache/linha", { recursive: true });
   writeFileSync(ROOT + "data/cache/linha/hist.json", JSON.stringify(out));

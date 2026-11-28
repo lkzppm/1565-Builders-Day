@@ -1,7 +1,7 @@
 // Ingestão: transforma trechos (Run) em DadosLinha por servico. Streaming: os pontos brutos não ficam na memória.
-import { readTracks } from "../core.ts";
+import { readTracks, toX, toY } from "../core.ts";
 import type { Run } from "../core.ts";
-import { knowTick, passagensDoTrecho } from "./base.ts";
+import { knowTick, passagensDoTrecho, semAtrasados } from "./base.ts";
 import type { Ctx } from "./base.ts";
 import { detectarAtraso, detectarDesvio, detectarParado } from "./detect.ts";
 import type { DadosLinha } from "./detect.ts";
@@ -12,15 +12,19 @@ export function novaLinha(servico: string, fonte: string): DadosLinha {
 
 let RID = 0;
 /** Acrescenta um trecho de veículo à linha (os trechos de um veículo devem vir em ordem de tempo, como em tracks-*.jsonl). */
-export function adicionarTrecho(linha: DadosLinha, run: Run, ctx: Ctx): void {
-  if (!run.pts.length) return;
+export function adicionarTrecho(linha: DadosLinha, trecho: Run, ctx: Ctx): void {
+  if (!trecho.pts.length) return;
+  // causalidade estrita: registro que chega depois de outro mais novo fica de fora (ver semAtrasados)
+  for (const p of trecho.pts) if (p.m > (linha.mMax ?? -Infinity)) linha.mMax = p.m;
+  const pts = semAtrasados(trecho.pts);
+  const run = pts === trecho.pts ? trecho : { ...trecho, pts };
   let vl = linha.veics.get(run.v);
-  if (!vl) linha.veics.set(run.v, (vl = { v: run.v, t: [], k: [], dist: [], sh: [] }));
+  if (!vl) linha.veics.set(run.v, (vl = { v: run.v, t: [], k: [], dist: [], sh: [], x: [], y: [] }));
   const shp = run.shape ? ctx.gtfs.shapes.get(run.shape) : undefined;
   let si = -1;
   if (shp) { si = linha.shapes.indexOf(run.shape); if (si < 0) si = linha.shapes.push(run.shape) - 1; }
   for (const p of run.pts) {
-    vl.t.push(p.t); vl.k.push(knowTick(p.t, p.m)); vl.dist.push(shp && p.off >= 0 && p.off <= 60 ? p.dist : -1); vl.sh.push(si);
+    vl.t.push(p.t); vl.k.push(knowTick(p.t, p.m)); vl.dist.push(shp && p.off >= 0 && p.off <= 60 ? p.dist : -1); vl.sh.push(si); vl.x.push(toX(p.lon)); vl.y.push(toY(p.lat));
     if (p.t < linha.tMin) linha.tMin = p.t;
     if (p.t > linha.tMax) linha.tMax = p.t;
   }

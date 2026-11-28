@@ -13,23 +13,34 @@ export type SearchState = {
   focus: MapFocus | null;
   /** The layers the person had before the first pick, put back on clear. */
   saved: MapLayerId[] | null;
+  /**
+   * Route mode, the default: the origin bar sits over the search bar, which becomes "Para". It does
+   * not touch the layers: while a trip is drawn the map itself keeps only the trip's lines.
+   */
+  route: boolean;
 };
 
 export type SearchAction =
   | { type: "pick"; result: SearchResult }
   | { type: "clear" }
-  | { type: "layers"; layers: MapLayerId[] };
+  | { type: "layers"; layers: MapLayerId[] }
+  | { type: "focus"; focus: MapFocus }
+  | { type: "route"; on: boolean };
 
 export const INITIAL_LAYERS: MapLayerId[] = ["onibus", "brt", "metro", "trajetos"];
 
-export function initialSearchState(layers: MapLayerId[] = INITIAL_LAYERS): SearchState {
-  return { layers: [...layers], picked: null, line: null, focus: null, saved: null };
+export function initialSearchState(
+  layers: MapLayerId[] = INITIAL_LAYERS,
+  route = true,
+): SearchState {
+  return { layers: [...layers], picked: null, line: null, focus: null, saved: null, route };
 }
 
 export function searchReducer(state: SearchState, action: SearchAction): SearchState {
   switch (action.type) {
     case "pick":
       return {
+        ...state,
         layers: [...action.result.layers],
         picked: action.result,
         line: action.result.line,
@@ -50,6 +61,10 @@ export function searchReducer(state: SearchState, action: SearchAction): SearchS
     case "layers":
       // Toggling by hand while a result is shown is respected, and the saved set is kept for clear.
       return { ...state, layers: [...action.layers] };
+    case "focus":
+      return { ...state, focus: { ...action.focus } };
+    case "route":
+      return action.on === state.route ? state : { ...state, route: action.on };
   }
 }
 

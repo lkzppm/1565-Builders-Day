@@ -14,7 +14,8 @@ import { bounds, cylinder, lathe, type MapMesh, merge, roundedBox, transform } f
 // the dome is a step darker so head and body stay two parts when they overlap on screen, and the
 // eyes stay dark at 0.1 whatever the tint. Dark eyes on a tinted head keep the whole figure the
 // rank color, which is what has to read at 10 px; a dark face plate would turn the head black
-// from the front.
+// from the front. On the dark blues of the upper ranks dark eyes vanish, so the layer draws
+// characterEyes() over them in white.
 
 const HEAD = 1;
 const DOME = 0.78;
@@ -63,32 +64,38 @@ function antenna(top: number): MapMesh {
   );
 }
 
-function character(): MapMesh {
-  const [, depth, height] = HEAD_SIZE;
-  const headCenter = DOME_HEIGHT + GAP + height / 2;
-  const front = depth / 2;
-  // The eyes stand a little out of the face, so no two faces share a plane and nothing flickers.
+const HEAD_CENTER = DOME_HEIGHT + GAP + HEAD_SIZE[2] / 2;
+
+/** The two eyes on the face. They stand a little out of it, so no two faces share a plane. */
+function eyes(shade: number, radius = EYE_RADIUS, length = 0.03): MapMesh {
   const eye = (x: number) =>
-    cylinder(EYE_RADIUS, 0.03, {
+    cylinder(radius, length, {
       axis: "y",
       segments: 8,
-      at: [x, front, headCenter],
-      shade: EYE,
+      at: [x, HEAD_SIZE[1] / 2, HEAD_CENTER],
+      shade,
     });
+  return merge(eye(EYE_SPREAD), eye(-EYE_SPREAD));
+}
+
+function character(): MapMesh {
   return merge(
     dome(),
-    roundedBox(HEAD_SIZE, HEAD_CORNER, { at: [0, 0, headCenter], shade: HEAD }),
-    eye(EYE_SPREAD),
-    eye(-EYE_SPREAD),
-    antenna(headCenter + height / 2),
+    roundedBox(HEAD_SIZE, HEAD_CORNER, { at: [0, 0, HEAD_CENTER], shade: HEAD }),
+    eyes(EYE),
+    antenna(HEAD_CENTER + HEAD_SIZE[2] / 2),
   );
 }
 
-/** Scaled and moved so the model is exactly one unit tall and stands on z = 0. */
-function stand(mesh: MapMesh): MapMesh {
-  const { min, max } = bounds(mesh);
+/** The scale and lift that make the character exactly one unit tall, standing on z = 0. */
+function standing(): { scale: number; translate: [number, number, number] } {
+  const { min, max } = bounds(character());
   const scale = 1 / (max[2] - min[2]);
-  return transform(mesh, { scale, translate: [0, 0, -min[2] * scale] });
+  return { scale, translate: [0, 0, -min[2] * scale] };
+}
+
+function stand(mesh: MapMesh): MapMesh {
+  return transform(mesh, standing());
 }
 
 const cache = new Map<SwarmLevel, MapMesh>();
@@ -104,4 +111,15 @@ export function characterMesh(level: SwarmLevel): MapMesh {
     cache.set(level, mesh);
   }
   return mesh;
+}
+
+let eyesCache: MapMesh | null = null;
+
+/**
+ * The character's eyes alone, placed as on characterMesh() and a touch larger, so a layer drawn
+ * with the same pose covers the dark eyes. Shade 1: they take the layer's color in full.
+ */
+export function characterEyes(): MapMesh {
+  eyesCache ??= stand(eyes(1, EYE_RADIUS * 1.1, 0.05));
+  return eyesCache;
 }

@@ -77,4 +77,26 @@ describe("searchReducer", () => {
     expect(state.layers).toEqual(["metro"]);
     expect(searchReducer(state, { type: "clear" }).layers).toEqual(["metro"]);
   });
+
+  it("starts in route mode, and route mode keeps through picks and clears without touching layers", () => {
+    const start = initialSearchState(["onibus", "lentidao"]);
+    expect(start.route).toBe(true);
+    const picked = searchReducer(start, { type: "pick", result: place });
+    expect(picked.route).toBe(true);
+    expect(picked.layers).toEqual(place.layers);
+    const closed = searchReducer(picked, { type: "route", on: false });
+    expect(closed.route).toBe(false);
+    expect(closed.layers).toEqual(place.layers);
+    expect(closed.picked?.id).toBe(place.id);
+    const cleared = searchReducer(closed, { type: "clear" });
+    expect(cleared.layers).toEqual(["onibus", "lentidao"]);
+    expect(searchReducer(cleared, { type: "route", on: true }).route).toBe(true);
+  });
+
+  it("hands the map a new focus object for a trip's bounds", () => {
+    const focus = { kind: "point", lng: -43.19, lat: -22.9, zoom: 15 } as const;
+    const state = searchReducer(initialSearchState(), { type: "focus", focus });
+    expect(state.focus).toEqual(focus);
+    expect(state.focus).not.toBe(focus);
+  });
 });

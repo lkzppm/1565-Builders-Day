@@ -1,23 +1,111 @@
 "use client";
 
-import { useEffect, useMemo, useReducer, useState } from "react";
+import { AnimatePresence } from "motion/react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { MapLegend } from "@/components/map/map-legend";
 import { TrafficMap } from "@/components/map/traffic-map";
 import { useTraffic } from "@/components/map/use-traffic";
 import { VehiclePanel } from "@/components/map/vehicle-panel";
+import type { Lugar } from "@/lib/cidadao/lugares";
+import { nearby } from "@/lib/cidadao/nearby";
+import { planLight } from "@/lib/cidadao/plan";
+import type { Opcao, Perna, Place } from "@/lib/cidadao/types";
 import { buildSearchIndex, type SearchResult } from "@/lib/search";
 import { type BusLinePath, loadBusLines } from "@/lib/traffic/bus-lines";
 import { nearestPlace } from "@/lib/traffic/places";
+import type { TrafficSnapshot } from "@/lib/traffic/types";
+import type { MapFocus } from "@/lib/traffic/view";
+import { placeOfAddress } from "./address-search";
 import { CitizenSearch } from "./citizen-search";
-import { initialSearchState, searchReducer } from "./search-state";
+import { LocateControl, PickHint } from "./locate-control";
+import { NearbyList } from "./nearby-list";
+import { Refresh } from "./presence";
+import { NearbyCard, type Placement, RouteCard } from "./route-card";
+import { honestyText, optionId } from "./route-format";
+import { focusCenter, initialSearchState, searchReducer } from "./search-state";
+import { OriginBar, originProblem, SwapButton } from "./trip-fields";
+import { TripOptions } from "./trip-options";
+import { insideRio, useLocation, useSettledPlace } from "./use-location";
 
-/** For someone at a bus stop: find a line, a station or a place, and see what runs there now. */
+const NEARBY_LIMIT = 6;
+
+// From 64rem the trip options leave the bottom stack for a panel at the left, clear of the route.
+const WIDE = "(min-width: 64rem)";
+const subscribeWide = (onChange: () => void) => {
+  const query = window.matchMedia(WIDE);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+};
+const isWide = () => window.matchMedia(WIDE).matches;
+
+type LngLatPoint = [number, number];
+
+function boundsOf(points: LngLatPoint[]): MapFocus | null {
+  if (points.length === 0) return null;
+  const lngs = points.map((p) => p[0]);
+  const lats = points.map((p) => p[1]);
+  return {
+    kind: "bounds",
+    west: Math.min(...lngs),
+    east: Math.max(...lngs),
+    south: Math.min(...lats),
+    north: Math.max(...lats),
+  };
+}
+
+/** The camera's frame for a whole trip: every drawn point, and both ends. */
+function tripBounds(from: Place, to: Place, opcao: Opcao | null): MapFocus {
+  const points: LngLatPoint[] = [
+    [from.lng, from.lat],
+    [to.lng, to.lat],
+  ];
+  for (const perna of opcao?.pernas ?? []) points.push(...(perna.tracado ?? []));
+  return boundsOf(points) as MapFocus;
+}
+
+const isPlace = (result: SearchResult | null) =>
+  result !== null && (result.kind === "lugar" || result.kind === "estacao");
+
+/** For someone at a bus stop: from where they are to where they go, and what runs there now. */
 export function CitizenView() {
   const { snapshot, status } = useTraffic();
+  // Route mode is the default: the two bars, "De" and "Para", are what the person sees first.
   const [state, dispatch] = useReducer(searchReducer, undefined, () => initialSearchState());
-  // The vehicle the map rings and follows, and the right-hand panel describes.
+  // The vehicle the map rings and follows, and the vehicle card describes.
   const [selected, setSelected] = useState<string | null>(null);
   const [busLines, setBusLines] = useState<BusLinePath[] | null>(null);
+  const wide = useSyncExternalStore(subscribeWide, isWide, () => false);
+
+  // The reading before the current one: it gives each vehicle's real speed along its path.
+  const [readings, setReadings] = useState<{
+    current: TrafficSnapshot | null;
+    previous: TrafficSnapshot | null;
+  }>({ current: snapshot, previous: null });
+  if (readings.current !== snapshot) setReadings({ current: snapshot, previous: readings.current });
+  const previous = readings.current === snapshot ? readings.previous : readings.current;
+  // Every estimate counts from the reading's own time, never from the clock during render.
+  const now = snapshot?.fetchedAt ?? 0;
+
+  const { location, imprecise, live, locate } = useLocation();
+  // A place typed or marked on the map: it holds until changed or until "Minha localização".
+  const [informed, setInformed] = useState<Place | null>(null);
+  // A destination that is not the picked result: an address, a point on the map, a swap.
+  const [toOverride, setToOverride] = useState<Place | null>(null);
+  const [picking, setPicking] = useState<"from" | "to" | null>(null);
+  const [pickOutside, setPickOutside] = useState(false);
+  const [tripId, setTripId] = useState<string | null>(null);
+  const [nearbyClosed, setNearbyClosed] = useState(false);
+  const [originFocus, setOriginFocus] = useState(0);
+  // Counts swaps: the two bars trade places on screen each time it changes.
+  const [swaps, setSwaps] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -30,10 +118,66 @@ export function CitizenView() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!picking) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPicking(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [picking]);
+
   const index = useMemo(() => buildSearchIndex({ snapshot, busLines }), [snapshot, busLines]);
   // Refreshed by id on every reading so the vehicle count follows; kept as picked if it drops out.
   const picked = state.picked ? (index.byId(state.picked.id) ?? state.picked) : null;
   const line = state.line;
+  // The picked result's own card shows in the single-bar mode only: in route mode the bars hold
+  // places, and the place picked in "Para" is the trip's destination.
+  const showResult = picked !== null && !state.route;
+
+  const from = useSettledPlace(informed ?? live);
+  const pickedPlace = useMemo<Place | null>(() => {
+    if (!state.picked || !isPlace(state.picked)) return null;
+    const center = focusCenter(state.picked.focus);
+    return { ...center, label: state.picked.title, source: "typed", at: 0 };
+  }, [state.picked]);
+  const to = state.route ? (toOverride ?? pickedPlace) : null;
+
+  const data = useMemo(() => ({ snapshot, previous, busLines }), [snapshot, previous, busLines]);
+  const plano = useMemo(
+    () => (from && to && busLines ? planLight(from, to, now, data) : null),
+    [from, to, now, data, busLines],
+  );
+  const opcoes = plano?.opcoes ?? [];
+  const chosenIndex = Math.max(
+    0,
+    opcoes.findIndex((opcao: Opcao, i: number) => optionId(opcao, i) === tripId),
+  );
+  const trip = opcoes[chosenIndex] ?? null;
+
+  // Route mode only: it answers "what passes where I am", next to the bar that says where that is.
+  const showNearby =
+    state.route &&
+    from !== null &&
+    to === null &&
+    !showResult &&
+    !nearbyClosed &&
+    busLines !== null;
+  const chegadas = useMemo(
+    () => (showNearby && from ? nearby(from, now, data).slice(0, NEARBY_LIMIT) : []),
+    [showNearby, from, now, data],
+  );
+
+  // The camera frames the whole trip when the option or either end changes, not on every reading.
+  const frameKey =
+    from && to
+      ? `${trip ? optionId(trip, chosenIndex) : "-"}|${from.lng},${from.lat}|${to.lng},${to.lat}`
+      : null;
+  const [framed, setFramed] = useState<string | null>(null);
+  if (frameKey !== framed) {
+    setFramed(frameKey);
+    if (frameKey && from && to) dispatch({ type: "focus", focus: tripBounds(from, to, trip) });
+  }
 
   const vehicles = useMemo(
     () =>
@@ -50,9 +194,154 @@ export function CitizenView() {
     [snapshot, line],
   );
 
+  // "Linhas e veículos" finds a vehicle by the number painted on it.
+  const findVehicles = useCallback(
+    (query: string, max: number) => {
+      const needle = query.toLowerCase();
+      const hits = [];
+      for (const vehicle of snapshot?.vehicles ?? []) {
+        // From its first character: "474" is a line, not every vehicle with 474 in its number.
+        if (vehicle.estimated || !vehicle.id.toLowerCase().startsWith(needle)) continue;
+        hits.push({ id: vehicle.id, line: vehicle.line, lineName: vehicle.lineName });
+        if (hits.length === max) break;
+      }
+      return hits;
+    },
+    [snapshot],
+  );
+
   function pick(result: SearchResult, keepSelected = false) {
     if (!keepSelected) setSelected(null);
+    setToOverride(null);
+    setTripId(null);
     dispatch({ type: "pick", result });
+    // A destination with no origin yet: the question that is left is "De".
+    if (state.route && isPlace(result) && !from) setOriginFocus((n) => n + 1);
+  }
+
+  function setDestination(place: Place) {
+    setSelected(null);
+    setTripId(null);
+    setToOverride(place);
+    dispatch({ type: "clear" });
+    dispatch({ type: "route", on: true });
+    dispatch({ type: "focus", focus: { kind: "point", lng: place.lng, lat: place.lat, zoom: 15 } });
+    if (!from) setOriginFocus((n) => n + 1);
+  }
+
+  async function locateMe() {
+    const next = await locate();
+    if (next.state !== "live") return next;
+    // The GPS wins over a place informed by hand once the person asks for it.
+    setInformed(null);
+    if (toOverride?.source === "gps") setToOverride(next.place);
+    return next;
+  }
+
+  function startPicking(target: "from" | "to") {
+    setPickOutside(false);
+    setPicking(target);
+  }
+
+  // "Rotas" on the mode switch, or "Como chegar" on a place: the two bars.
+  function startRoute(focusOrigin = true) {
+    if (state.picked && !isPlace(state.picked)) dispatch({ type: "clear" });
+    setTripId(null);
+    dispatch({ type: "route", on: true });
+    if (focusOrigin && !from) setOriginFocus((n) => n + 1);
+  }
+
+  function closeRoute() {
+    setToOverride(null);
+    setPicking(null);
+    setTripId(null);
+    // Search mode opens clean. Left picked, the trip's destination would come back as a result
+    // card in the middle of the screen while the origin bar is still leaving.
+    dispatch({ type: "clear" });
+    dispatch({ type: "route", on: false });
+  }
+
+  function swap() {
+    if (!from || !to) return;
+    // A GPS origin sent to "Para" comes back as the live position when swapped again.
+    setInformed(
+      to.source === "gps" ? null : { ...to, source: to.source === "map" ? "map" : "typed" },
+    );
+    setToOverride(from);
+    setTripId(null);
+    setSwaps((n) => n + 1);
+  }
+
+  function showOption(opcao: Opcao) {
+    // A new object on every press, the chosen option included: the camera goes back to it.
+    if (from && to) dispatch({ type: "focus", focus: tripBounds(from, to, opcao) });
+  }
+
+  function showLeg(perna: Perna) {
+    const focus = boundsOf(perna.tracado ?? []);
+    if (focus) dispatch({ type: "focus", focus });
+  }
+
+  const problem = state.route && !from ? originProblem(location, imprecise) : null;
+  const placement: Placement = wide ? "side" : "stack";
+
+  // Shown only when there is something to read: options, why there are none, a location failure.
+  let panel: ReactNode = null;
+  if (state.route && from && to && plano) {
+    panel = (
+      <RouteCard
+        key="caminhos"
+        placement={placement}
+        informed={from.source !== "gps"}
+        honesty={honestyText(trip)}
+      >
+        {/* Re-planned for new ends (a swap, another origin): the options come in afresh. */}
+        <Refresh
+          key={`${from.label}@${from.lng},${from.lat}>${to.label}@${to.lng},${to.lat}`}
+          className="route-refresh"
+        >
+          <TripOptions
+            plano={plano}
+            selectedId={trip ? optionId(trip, chosenIndex) : null}
+            loading={false}
+            onSelect={setTripId}
+            onShowOption={showOption}
+            onShowLeg={showLeg}
+            onFollow={setSelected}
+          />
+        </Refresh>
+      </RouteCard>
+    );
+  } else if (problem && !showResult) {
+    panel = (
+      <RouteCard
+        key="localizacao"
+        placement={placement}
+        informed={false}
+        honesty="Sua localização não sai do aparelho."
+      >
+        <p className="trip-empty">{problem}</p>
+      </RouteCard>
+    );
+  } else if (showNearby) {
+    panel = (
+      <NearbyCard
+        key="perto"
+        placement={placement}
+        informed={from?.source !== "gps"}
+        onClose={() => setNearbyClosed(true)}
+      >
+        <Refresh key={from ? `${from.lng},${from.lat}` : "-"}>
+          <NearbyList
+            chegadas={chegadas}
+            now={now}
+            selected={selected}
+            terminals={(linha) => index.byId(`linha:${linha}`)?.subtitle ?? null}
+            onFollow={setSelected}
+          />
+        </Refresh>
+      </NearbyCard>
+    );
   }
 
   return (
@@ -65,17 +354,97 @@ export function CitizenView() {
       focus={state.focus}
       selected={selected}
       onSelect={setSelected}
+      origin={from}
+      destination={to}
+      trip={state.route ? trip : null}
+      picking={picking !== null}
+      onMapClick={
+        picking
+          ? (at) => {
+              if (!insideRio(at)) {
+                setPickOutside(true);
+                return;
+              }
+              const place: Place = { ...at, label: "Ponto no mapa", source: "map", at: now };
+              if (picking === "from") setInformed(place);
+              else setDestination(place);
+              setNearbyClosed(false);
+              setPicking(null);
+            }
+          : undefined
+      }
+      corner={
+        <LocateControl
+          location={location}
+          imprecise={imprecise}
+          active={from?.source === "gps"}
+          onLocate={async () => {
+            const next = await locateMe();
+            if (next.state === "live") {
+              setNearbyClosed(false);
+              dispatch({
+                type: "focus",
+                focus: { kind: "point", lng: next.place.lng, lat: next.place.lat, zoom: 15 },
+              });
+            }
+            return next;
+          }}
+          onMark={() => startPicking("from")}
+        />
+      }
     >
       <CitizenSearch
         index={index}
         picked={picked}
         follow={{ vehicles, selected, onSelect: setSelected }}
         onPick={(result) => pick(result)}
+        onPickAddress={(lugar: Lugar) => setDestination(placeOfAddress(lugar))}
+        onPickOnMap={() => startPicking("to")}
         onClear={() => {
           setSelected(null);
+          setToOverride(null);
+          setTripId(null);
           dispatch({ type: "clear" });
         }}
+        onRoute={isPlace(picked) ? () => startRoute() : undefined}
+        routing={state.route}
+        // From the switch, focus stays on the switch: its arrow keys move between the two modes.
+        onRouting={(on) => (on ? startRoute(false) : closeRoute())}
+        findVehicles={findVehicles}
+        onPickVehicle={setSelected}
+        showResult={showResult}
+        card={wide ? null : panel}
+        route={{
+          destinationLabel: toOverride?.label ?? null,
+          originBar: (limit) => (
+            <OriginBar
+              active={state.route}
+              index={index}
+              from={from}
+              location={location}
+              imprecise={imprecise}
+              limit={limit}
+              focusRequest={originFocus}
+              onFrom={(place) => {
+                setInformed(place);
+                setTripId(null);
+              }}
+              onUseLocation={() => void locateMe()}
+              onPickOnMap={() => startPicking("from")}
+              onClear={() => {
+                setInformed(null);
+                setTripId(null);
+              }}
+            />
+          ),
+          swap: <SwapButton active={state.route} disabled={!from || !to} onSwap={swap} />,
+          swaps,
+        }}
       />
+      <AnimatePresence initial={false}>{wide ? panel : null}</AnimatePresence>
+      {picking ? (
+        <PickHint target={picking} outside={pickOutside} onCancel={() => setPicking(null)} />
+      ) : null}
       <MapLegend snapshot={snapshot} status={status} />
       <VehiclePanel
         vehicleId={selected}
@@ -83,8 +452,11 @@ export function CitizenView() {
         onClose={() => setSelected(null)}
         onShowLine={(value) => {
           const result = index.byId(`linha:${value}`) ?? index.byId(`metro:${value}`);
-          // "Ver a linha" shows the vehicle's whole line and keeps the vehicle selected.
-          if (result) pick(result, true);
+          if (!result) return;
+          // "Ver a linha" shows the vehicle's whole line and keeps the vehicle selected. A line
+          // belongs to the single-bar mode, so a trip being planned is put away first.
+          if (state.route) closeRoute();
+          pick(result, true);
         }}
       />
     </TrafficMap>

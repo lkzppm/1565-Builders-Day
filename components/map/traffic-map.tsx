@@ -26,6 +26,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import {
   BotIcon,
   BrtIcon,
@@ -36,6 +37,7 @@ import {
   RouteIcon,
 } from "@/components/ui/icons";
 import type { MapHighlight } from "@/lib/agent/events";
+import type { Opcao, Place } from "@/lib/cidadao/types";
 import { indexSwarm } from "@/lib/swarm/tree";
 import type { Swarm } from "@/lib/swarm/types";
 import { type BusLinePath, loadBusLines } from "@/lib/traffic/bus-lines";
@@ -49,6 +51,7 @@ import { buildMapStyle, type MapColors, readMapColors } from "./map-style";
 import { MetroFrame } from "./metro-frame";
 import { pickedAgentId, swarmLayers, swarmTooltip } from "./swarm/swarm-layers";
 import { pickedVehicleId, trafficLayers, trafficTooltip } from "./traffic-layers";
+import { tripLayerCache } from "./trip-layers";
 import { metersPerPixel, VehicleMotion } from "./vehicle-motion";
 
 type Props = {
@@ -85,8 +88,23 @@ type Props = {
    * in what is left. 0 or absent: the whole map.
    */
   insetRight?: number;
+  /** The person's position: a dot, with its accuracy ring when the browser gave one. */
+  origin?: Place | null;
+  /** Where the person is going: a pin with its label. */
+  destination?: Place | null;
+  /**
+   * The trip option to draw. While it is set only its lines' vehicles are drawn (it overrides
+   * `line`), and the network and the congestion columns step back. It does not move the camera.
+   */
+  trip?: Opcao | null;
+  /** A click on the map itself, not on a vehicle. A drag is not a click. */
+  onMapClick?: (at: LngLat) => void;
+  /** Marking a spot by hand: a crosshair, and a click on a vehicle counts as a map click. */
+  picking?: boolean;
   /** Panels drawn over the map. */
   children?: ReactNode;
+  /** The screen's own controls, stacked above the map's zoom buttons at the bottom right. */
+  corner?: ReactNode;
 };
 
 const LAYER_LABELS: Record<MapLayerId, string> = {
@@ -200,12 +218,68 @@ function withInset(scene: Scene, instance: MapLibreMap, padding: Padding): Paddi
   return { ...padding, left, right };
 }
 
+const remPx = () => Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+
 /** Room for the vehicle panel: at the left on a wide screen, the bottom half on a phone. */
-function sidePadding(instance: MapLibreMap) {
+function sidePadding(instance: MapLibreMap): Padding {
   const host = instance.getContainer();
   if (host.clientWidth < 640) return { ...NO_PADDING, bottom: host.clientHeight / 2 };
-  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  return { ...NO_PADDING, left: SIDE_REM * rem };
+  return { ...NO_PADDING, left: SIDE_REM * remPx() };
+}
+
+/** Today's room for a searched place: the section switch, the layer rail and the search bar. */
+function focusPadding(instance: MapLibreMap): Padding {
+  const rem = remPx();
+  const host = instance.getContainer();
+  const phone = host.clientWidth < 640;
+  const room = phone ? FOCUS_PADDING.phone : FOCUS_PADDING.wide;
+  return {
+    top: room.top * rem,
+    bottom: phone ? host.clientHeight / 2 : room.bottom * rem,
+    left: room.left * rem,
+    right: room.right * rem,
+  };
+}
+
+// A camera fit that leaves less than this share of the map free is worse than the fixed room.
+const MIN_FREE = 0.4;
+
+/**
+ * The room the screen's panels take, measured when the camera moves: from the top of the highest
+ * element marked data-map-pad="bottom" down, and up to the right edge of the widest one marked
+ * "left". Top and right keep `base`, and so does a side with nothing marked; `atLeastBase` keeps
+ * base as a floor (the vehicle card may still be fading in when the camera leaves). Hidden, empty or transparent elements do not count. Null
+ * when nothing marked is showing, or when what is left free would be too small to read.
+ */
+function measuredPadding(
+  instance: MapLibreMap,
+  base: Padding,
+  atLeastBase = false,
+): Padding | null {
+  const host = instance.getContainer();
+  const root = host.closest(".traffic-map") ?? host;
+  const box = host.getBoundingClientRect();
+  const gap = remPx();
+  let bottom = 0;
+  let left = 0;
+  for (const element of root.querySelectorAll<HTMLElement>("[data-map-pad]")) {
+    const rect = element.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) continue;
+    if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    if (element.dataset.mapPad === "bottom") bottom = Math.max(bottom, box.bottom - rect.top + gap);
+    else if (element.dataset.mapPad === "left") left = Math.max(left, rect.right - box.left + gap);
+  }
+  if (!bottom && !left) return null;
+  const next = {
+    top: base.top,
+    right: base.right,
+    bottom: atLeastBase ? Math.max(bottom, base.bottom) : bottom || base.bottom,
+    left: atLeastBase ? Math.max(left, base.left) : left || base.left,
+  };
+  const freeWidth = box.width - next.left - next.right;
+  const freeHeight = box.height - next.top - next.bottom;
+  if (freeWidth < box.width * MIN_FREE || freeHeight < box.height * MIN_FREE) return null;
+  return next;
 }
 
 // A bus glides from where it is drawn to its newest fix over one polling period
@@ -249,7 +323,27 @@ type Scene = {
   /** The side panel's room at the right, in rem (`insetRight`), and how much of it the padding has. */
   inset: number;
   insetApplied: number;
+  origin: Place | null;
+  destination: Place | null;
+  trip: Opcao | null;
+  /** The metro lines the trip rides: only their trains run while it is drawn. */
+  tripMetro: ReadonlySet<string>;
+  picking: boolean;
 };
+
+type LngLat = { lng: number; lat: number };
+
+/**
+ * The layers actually drawn. With a trip, its modes are on whatever the toggles say (it is what
+ * was asked for), the other modes (the metro too: the planner rides buses and BRT only) are off,
+ * and the network and the congestion step back.
+ */
+function drawnLayers(layers: readonly MapLayerId[], trip: Opcao | null): Set<MapLayerId> {
+  if (!trip) return new Set(layers);
+  const drawn = new Set<MapLayerId>(layers.filter((id) => id === "regioes" || id === "agentes"));
+  for (const perna of trip.pernas) if (perna.tipo === "onibus") drawn.add(perna.modo ?? "onibus");
+  return drawn;
+}
 
 export function TrafficMap({
   snapshot,
@@ -267,12 +361,19 @@ export function TrafficMap({
   selectedAgent = null,
   onSelectAgent,
   insetRight = 0,
+  origin = null,
+  destination = null,
+  trip = null,
+  onMapClick,
+  picking = false,
   children,
+  corner,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const overlay = useRef<MapboxOverlay | null>(null);
   const [section, setSection] = useState<SectionId | null>(initialSection);
+  const [cornerSlot, setCornerSlot] = useState<HTMLElement | null>(null);
   const [ownLayers, setOwnLayers] = useState<MapLayerId[]>(() => [
     ...(defaultLayers ?? DEFAULT_LAYERS),
   ]);
@@ -308,6 +409,11 @@ export function TrafficMap({
     agent: null,
     inset: insetRight,
     insetApplied: 0,
+    origin: null,
+    destination: null,
+    trip: null,
+    tripMetro: new Set(),
+    picking: false,
   }));
   const offerAgents = swarm !== undefined;
 
@@ -322,6 +428,10 @@ export function TrafficMap({
   useEffect(() => {
     selectAgent.current = onSelectAgent;
   }, [onSelectAgent]);
+  const mapClick = useRef(onMapClick);
+  useEffect(() => {
+    mapClick.current = onMapClick;
+  }, [onMapClick]);
 
   // The map: created once and kept while its route is hidden (lib/use-retained.ts), so coming
   // back shows it as it was left instead of loading style, tiles and layers again. Restyled when
@@ -357,6 +467,12 @@ export function TrafficMap({
       },
     });
     instance.addControl(new NavigationControl({ visualizePitch: true }), "bottom-right");
+    // A slot above the zoom buttons for the screen's own controls. MapLibre stacks it with its
+    // own, so it keeps their alignment and gap at every width (bottom controls stack upward).
+    const slot = document.createElement("div");
+    slot.className = "maplibregl-ctrl map-corner-slot";
+    instance.addControl({ onAdd: () => slot, onRemove: () => slot.remove() }, "bottom-right");
+    setCornerSlot(slot);
     if (chromeAtStart.current === "floating") {
       // MapLibre opens the attribution on wide maps; floating chrome keeps the map clear and leaves
       // its (i) button to open it.
@@ -368,21 +484,33 @@ export function TrafficMap({
       instance.once("load", collapse);
     }
     let cursor = "";
+    const tripOf = tripLayerCache();
     const deck = new MapboxOverlay({
       layers: [],
+      // deck.gl calls this for every click on the map, picked or not; MapLibre does not count a
+      // drag as a click.
       onClick: (info) => {
         // An agent drawn over a vehicle wins: deck hands over the topmost object anyway.
-        const agentId = selectAgent.current ? pickedAgentId(info) : null;
+        const agentId = !scene.picking && selectAgent.current ? pickedAgentId(info) : null;
         if (agentId) {
           selectAgent.current?.(agentId);
           return;
         }
-        const id = pickedVehicleId(info);
-        if (id) select.current?.(id);
+        const id = scene.picking ? null : pickedVehicleId(info);
+        if (id) {
+          select.current?.(id);
+          return;
+        }
+        if (!mapClick.current) return;
+        const at = info.coordinate ?? instance.unproject([info.x, info.y]).toArray();
+        mapClick.current({ lng: at[0], lat: at[1] });
       },
       onHover: (info) => {
-        const next =
-          pickedVehicleId(info) || (selectAgent.current && pickedAgentId(info)) ? "pointer" : "";
+        const next = scene.picking
+          ? "crosshair"
+          : pickedVehicleId(info) || (selectAgent.current && pickedAgentId(info))
+            ? "pointer"
+            : "";
         if (next === cursor) return;
         cursor = next;
         instance.getCanvas().style.cursor = next;
@@ -471,7 +599,11 @@ export function TrafficMap({
       const carWidth = Math.min(4, Math.max(1, (CAR_MIN_WIDTH_PX * mpp) / (3.1 * carScale)));
       if (scene.layers.has("metro")) {
         // Metro lines are "L1", "L2", "L4": a bus line picked hides every train.
-        scene.metro.update(scene.reduced ? scene.metroClock : Date.now(), carScale, scene.line);
+        scene.metro.update(
+          scene.reduced ? scene.metroClock : Date.now(),
+          carScale,
+          scene.trip ? scene.tripMetro : scene.line,
+        );
       }
       if (scene.selected) {
         const at = findPicked(scene.selected);
@@ -485,7 +617,11 @@ export function TrafficMap({
               zoom: Math.max(zoom, 15.5),
               pitch: 60,
               duration: 1200,
-              padding: withInset(scene, instance, sidePadding(instance)),
+              padding: withInset(
+                scene,
+                instance,
+                measuredPadding(instance, sidePadding(instance), true) ?? sidePadding(instance),
+              ),
             },
             { followToken: scene.flyToken },
           );
@@ -499,6 +635,14 @@ export function TrafficMap({
           instance.jumpTo(followCamera);
         }
       }
+      const trip = tripOf({
+        origin: scene.origin,
+        destination: scene.destination,
+        trip: scene.trip,
+        colors,
+        colorVersion: scene.colorVersion,
+        zoom,
+      });
       const layers = trafficLayers({
         colors,
         colorVersion: scene.colorVersion,
@@ -515,6 +659,9 @@ export function TrafficMap({
         vehicleScale,
         carScale,
         carWidth,
+        trip: scene.trip !== null,
+        beneath: trip.beneath,
+        above: trip.above,
       });
       if (scene.swarm && agents) {
         frame.timeMs = now;
@@ -586,21 +733,29 @@ export function TrafficMap({
   });
 
   // A new reading, or another line picked: buses glide toward their new fixes.
+  // A trip, too: only its lines' vehicles are kept.
   useEffect(() => {
-    scene.line = line;
+    const only = trip ? new Set(trip.linhas) : line === null ? null : new Set([line]);
+    scene.line = trip ? null : line;
+    scene.trip = trip;
+    scene.tripMetro = new Set(
+      trip?.pernas.flatMap((perna) =>
+        perna.modo === "metro" && perna.servico ? [perna.servico] : [],
+      ),
+    );
     scene.metroClock = Date.now();
     if (snapshot) {
       // Estimated trains are drawn from the timetable by the map itself (MetroFrame), and never
       // count as traffic: only GPS fixes glide and feed the columns.
       const live = snapshot.vehicles.filter(
-        (vehicle) => !vehicle.estimated && (line === null || vehicle.line === line),
+        (vehicle) => !vehicle.estimated && (only === null || only.has(vehicle.line ?? "")),
       );
       scene.motion.update(live, performance.now(), scene.reduced ? 0 : GLIDE_MS);
-      scene.cells = line ? [] : snapshot.cells.filter((cell) => cell.vehicles >= 2);
+      scene.cells = only ? [] : snapshot.cells.filter((cell) => cell.vehicles >= 2);
       scene.dataVersion += 1;
     }
     scene.dirty = true;
-  }, [scene, snapshot, line]);
+  }, [scene, snapshot, line, trip]);
 
   // The planned paths of the bus lines: static, fetched once per session. Without them the map
   // still works, so a failed fetch is left silent.
@@ -620,10 +775,65 @@ export function TrafficMap({
   }, [scene]);
 
   useEffect(() => {
-    scene.layers = new Set(layers);
+    scene.layers = drawnLayers(layers, trip);
     scene.swarm = swarm;
     scene.dirty = true;
-  }, [scene, layers, swarm]);
+  }, [scene, layers, swarm, trip]);
+
+  useEffect(() => {
+    scene.origin = origin;
+    scene.destination = destination;
+    scene.dirty = true;
+  }, [scene, origin, destination]);
+
+  useEffect(() => {
+    scene.picking = picking;
+    const canvas = map.current?.getCanvas();
+    if (canvas) canvas.style.cursor = picking ? "crosshair" : "";
+  }, [scene, picking]);
+
+  // The trip's labels: where it ends, and where to get on and off each line. A transfer is one
+  // pin, not two that overlap.
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance) return;
+    const pins: { at: [number, number]; label: string; quiet: boolean }[] = [];
+    const rides = (trip?.pernas ?? []).flatMap((perna) =>
+      perna.tipo === "onibus" && perna.tracado && perna.tracado.length >= 2
+        ? [{ line: perna.servico ?? "", metro: perna.modo === "metro", path: perna.tracado }]
+        : [],
+    );
+    rides.forEach((ride, index) => {
+      // With a transfer each pin names its line: two "Embarque" would not say which bus. A metro
+      // line is always named: "Linha 1" is how its stations sign it.
+      const line = ride.metro
+        ? ` · Linha ${ride.line.replace(/^L/, "")}`
+        : rides.length > 1 && ride.line
+          ? ` · ${ride.line}`
+          : "";
+      pins.push({ at: ride.path[0], label: `${index ? "Troca" : "Embarque"}${line}`, quiet: true });
+      const next = rides[index + 1];
+      const end = ride.path[ride.path.length - 1];
+      if (!next || metersBetween(end, next.path[0]) > 250) {
+        pins.push({ at: end, label: "Desça aqui", quiet: true });
+      }
+    });
+    if (destination) {
+      pins.push({ at: [destination.lng, destination.lat], label: destination.label, quiet: false });
+    }
+    const markers = pins.map((pin) => {
+      const element = document.createElement("div");
+      element.className = "map-pin";
+      if (pin.quiet) element.dataset.tone = "quiet";
+      element.textContent = pin.label;
+      return new Marker({ element, anchor: "bottom", offset: [0, pin.quiet ? -14 : -10] })
+        .setLngLat(pin.at)
+        .addTo(instance);
+    });
+    return () => {
+      for (const marker of markers) marker.remove();
+    };
+  }, [trip, destination]);
 
   // Pins. MapLibre skips camera animation under prefers-reduced-motion and jumps instead.
   useEffect(() => {
@@ -742,31 +952,27 @@ export function TrafficMap({
     if (!instance || !focus || focused.current === focus) return;
     focused.current = focus;
     setSection(null);
+    const measured = measuredPadding(instance, focusPadding(instance));
     if (focus.kind === "point") {
       instance.flyTo({
         center: [focus.lng, focus.lat],
         zoom: focus.zoom ?? 15,
         pitch: 55,
         duration: FOCUS_MS,
+        // Off-center into the free area, without setting a padding that would outlive this move.
+        offset: measured
+          ? [(measured.left - measured.right) / 2, (measured.top - measured.bottom) / 2]
+          : [0, 0],
       });
       return;
     }
-    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    const host = instance.getContainer();
-    const phone = host.clientWidth < 640;
-    const room = phone ? FOCUS_PADDING.phone : FOCUS_PADDING.wide;
     instance.fitBounds(
       [
         [focus.west, focus.south],
         [focus.east, focus.north],
       ],
       {
-        padding: {
-          top: room.top * rem,
-          bottom: phone ? host.clientHeight / 2 : room.bottom * rem,
-          left: room.left * rem,
-          right: room.right * rem,
-        },
+        padding: measured ?? focusPadding(instance),
         maxZoom: 15,
         pitch: 45,
         duration: FOCUS_MS,
@@ -843,6 +1049,7 @@ export function TrafficMap({
         <div ref={host} />
       </div>
       <div className="traffic-overlay">{children}</div>
+      {cornerSlot && corner ? createPortal(corner, cornerSlot) : null}
       {floating ? (
         <>
           <div className="map-sections-bar">
@@ -866,4 +1073,9 @@ export function TrafficMap({
       )}
     </div>
   );
+}
+
+function metersBetween([lngA, latA]: [number, number], [lngB, latB]: [number, number]) {
+  const lng = (lngB - lngA) * 111_320 * Math.cos((latA * Math.PI) / 180);
+  return Math.hypot(lng, (latB - latA) * 111_320);
 }
