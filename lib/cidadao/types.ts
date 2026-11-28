@@ -56,8 +56,11 @@ export interface Perna {
   metodo_eta?: string;
   /** Added: [lng, lat] points in travel order: the ridden stretch, or the two ends of a walk. */
   tracado?: [number, number][];
-  /** Added, only "onibus": bus or BRT, to color the stretch on the map. */
-  modo?: "onibus" | "brt";
+  /**
+   * Added, only "onibus" (any ride): what is ridden, to color the stretch on the map. A metro ride
+   * keeps tipo "onibus" so the engine's contract holds, with servico "L1", "L2" or "L4".
+   */
+  modo?: "onibus" | "brt" | "metro";
 }
 
 export interface Opcao {

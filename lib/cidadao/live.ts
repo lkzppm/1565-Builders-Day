@@ -4,6 +4,7 @@
 // the screen calls it an estimate.
 
 import { angleBetween, headingOf, lengthOf, project, toX, toY } from "@/lib/geo/path";
+import { DWELL_SECONDS } from "@/lib/traffic/metro";
 import type { TrafficSnapshot, Vehicle } from "@/lib/traffic/types";
 import type { Network } from "./network";
 
@@ -126,11 +127,23 @@ export function trackedOn(live: Live, p: number): Tracked[] {
 
 /** Riding speed on a path: the median of that direction's vehicles, else the line's, else the city's. */
 export function rideMps(live: Live, p: number): number {
+  const { metro } = live.net.paths[p];
+  if (metro) return metro.line.runKmh / 3.6;
   const here = trackedOn(live, p);
   if (here.length) return median(here.map((v) => v.mps));
   const line = live.byLine.get(live.net.paths[p].line) ?? [];
   if (line.length) return clampMps(median(line.map((v) => v.speedKmh)));
   return live.cityMps;
+}
+
+/** Seconds riding a path between two places along it; the metro also stops at each station between. */
+export function rideSeconds(live: Live, p: number, from: number, to: number): number {
+  const seconds = (to - from) / rideMps(live, p);
+  const path = live.net.paths[p];
+  if (!path.metro) return seconds;
+  let stops = 0;
+  for (const along of path.samples.along) if (along > from + 1 && along < to - 1) stops++;
+  return seconds + stops * DWELL_SECONDS;
 }
 
 export type Arrival = { vehicle: Tracked; at: number };

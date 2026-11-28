@@ -24,6 +24,7 @@ export function nearby(place: Place, now: number, data: NearbyData): Chegada[] {
   const out: Chegada[] = [];
   for (const pass of closest(net, toX(place.lng), toY(place.lat), NEARBY_METERS)) {
     const path = net.paths[pass.path];
+    if (path.mode === "metro") continue;
     // A vehicle whose estimate says it has already gone by is not "next".
     const next = nextArrival(live, pass.path, pass.along, now, now);
     if (!next) continue;

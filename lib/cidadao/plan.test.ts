@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import type { BusLine, BusLinePath } from "@/lib/traffic/bus-lines";
 import { decodeBusLines } from "@/lib/traffic/bus-lines";
+import { METRO_LINES, pointOnTrack } from "@/lib/traffic/metro";
 import { networkBuildCount } from "./network";
-import { AVISO_SEM_CAMINHO, planLight } from "./plan";
+import { AVISO_SEM_CAMINHO, metroRunning, planLight } from "./plan";
 import { EAST, line, NOW, place, reading, vehicle, WEST } from "./test-fixtures";
 import type { Opcao, Plano } from "./types";
 
@@ -202,6 +204,110 @@ describe("planLight", () => {
   });
 });
 
+/** Saturday 2026-11-28, 14:00 and 03:00 in Rio (UTC-3). */
+const SATURDAY_14 = Date.UTC(2026, 10, 28, 17) / 1000;
+const SATURDAY_03 = Date.UTC(2026, 10, 28, 6) / 1000;
+
+const station = (line: number, name: string) => {
+  const metro = METRO_LINES[line];
+  const found = metro.stations.find((item) => item.name.startsWith(name));
+  if (!found) throw new Error(name);
+  const point = [0, 0, 0];
+  pointOnTrack(metro, found.at, point);
+  return { lng: point[0], lat: point[1] };
+};
+const typed = (at: { lng: number; lat: number }, label: string) => ({
+  ...at,
+  label,
+  source: "typed" as const,
+  at: SATURDAY_14,
+});
+
+describe("planLight with the metro", () => {
+  const central = typed(station(0, "Central"), "Central do Brasil");
+  const siqueira = typed(station(0, "Siqueira Campos"), "Siqueira Campos");
+
+  it("rides the metro from station to station, timed by the timetable", () => {
+    const plan = planLight(central, siqueira, SATURDAY_14, {
+      snapshot: null,
+      previous: null,
+      busLines: [],
+    });
+    const option = plan.opcoes[0];
+    expect(option.linhas).toEqual(["L1"]);
+    expect(option.id).toBe("L1:0");
+    expect(option.observado).toBe(false);
+    expect(option.confianca).toBe("media");
+    expect(option.explicacao).toBe("Metrô Linha 1, trem a cada 5 min (grade horária).");
+    const leg = ride(option);
+    expect(leg).toMatchObject({
+      tipo: "onibus",
+      modo: "metro",
+      servico: "L1",
+      shape: "L1:0",
+      destino: "General Osório",
+      de_nome: "Estação Central do Brasil",
+      para_nome: "Estação Siqueira Campos",
+      id_veiculo: null,
+      veiculo: null,
+      fonte_espera: "intervalo_planejado",
+      intervalo_s: 300,
+      espera_s: 150,
+      metodo_eta: "grade-horaria",
+    });
+    // Track meters at 40 km/h plus 25 s at each of the 10 stations in between.
+    const l1 = METRO_LINES[0];
+    const meters =
+      (l1.stations.find((s) => s.name.startsWith("Siqueira"))?.at ?? 0) -
+      (l1.stations.find((s) => s.name.startsWith("Central"))?.at ?? 0);
+    expect(leg.duracao_s).toBeCloseTo(meters / (40 / 3.6) + 10 * 25, -1);
+    // The ridden stretch is the track in travel order, from station to station.
+    const path = leg.tracado ?? [];
+    expect(path[0][1]).toBeGreaterThan(path[path.length - 1][1]);
+  });
+
+  it("takes a bus to the metro", () => {
+    const uruguai = station(0, "Uruguai");
+    const entry: BusLine = {
+      line: "900",
+      name: "Alfa - Beta",
+      mode: "onibus",
+      paths: [
+        [
+          [uruguai.lng - 0.05, uruguai.lat],
+          [uruguai.lng, uruguai.lat + 0.001],
+        ],
+      ],
+    };
+    const busLines: BusLinePath[] = [{ line: entry, path: entry.paths[0] }];
+    const from = typed({ lng: uruguai.lng - 0.049, lat: uruguai.lat + 0.0005 }, "Origem");
+    const plan = planLight(from, central, SATURDAY_14, {
+      snapshot: null,
+      previous: null,
+      busLines,
+    });
+    const option = plan.opcoes.find((item) => item.linhas.join() === "900,L1");
+    expect(option).toBeDefined();
+    expect(option?.baldeacoes).toBe(1);
+    expect(ride(option as Opcao, 1)).toMatchObject({ modo: "metro", de_nome: "Estação Uruguai" });
+    expect((option as Opcao).pernas[2].metros).toBeLessThanOrEqual(250);
+  });
+
+  it("leaves the metro out when it is closed", () => {
+    expect(metroRunning(SATURDAY_14).has("L1")).toBe(true);
+    expect(metroRunning(SATURDAY_03).size).toBe(0);
+    const plan = planLight(central, siqueira, SATURDAY_03, {
+      snapshot: null,
+      previous: null,
+      busLines: [],
+    });
+    expect(
+      plan.opcoes.some((option) => option.pernas.some((perna) => perna.modo === "metro")),
+    ).toBe(false);
+    expect(plan.avisos).toEqual([AVISO_SEM_CAMINHO]);
+  });
+});
+
 describe("planLight on the real paths", () => {
   const busLines = decodeBusLines(JSON.parse(readFileSync("public/data/bus-lines.json", "utf8")));
   const real = (lng: number, lat: number, label: string) => ({
@@ -236,4 +342,18 @@ describe("planLight on the real paths", () => {
       }
     });
   }
+
+  it("takes the metro from Central do Brasil to Copacabana on a Saturday afternoon", () => {
+    const from = real(-43.1912, -22.9035, "Central do Brasil");
+    const to = real(-43.186, -22.971, "Copacabana");
+    const data = { snapshot: null, previous: null, busLines };
+    planLight(from, to, SATURDAY_14, data);
+    const started = performance.now();
+    const plan = planLight(from, to, SATURDAY_14, data);
+    expect(performance.now() - started).toBeLessThan(400);
+    const metro = plan.opcoes.filter((option) =>
+      option.pernas.some((perna) => perna.modo === "metro"),
+    );
+    expect(metro.length).toBeGreaterThan(0);
+  });
 });

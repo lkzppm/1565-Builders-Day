@@ -2,11 +2,20 @@
 // a grid to find the paths that pass near a point. Built once per busLines array (it arrives once
 // per session); planning on every reading only reads it.
 
-import { measure, type PathGeom, projectOnSegment, resample, toX, toY } from "@/lib/geo/path";
+import {
+  lengthOf,
+  measure,
+  type PathGeom,
+  pointAt,
+  projectOnSegment,
+  resample,
+  toX,
+  toY,
+} from "@/lib/geo/path";
 import { LANDMARKS } from "@/lib/search/landmarks";
 import { normalize } from "@/lib/search/text";
 import type { BusLinePath } from "@/lib/traffic/bus-lines";
-import { METRO_LINES, pointOnTrack } from "@/lib/traffic/metro";
+import { METRO_LINES, type MetroLine, pointOnTrack } from "@/lib/traffic/metro";
 import { NEIGHBORHOODS } from "@/lib/traffic/places";
 
 /** Transfers are searched on samples this far apart. */
@@ -20,7 +29,7 @@ export type Directed = PathGeom & {
   /** "474:0": the line and which of its stored paths. Stable while the data file is. */
   key: string;
   line: string;
-  mode: "onibus" | "brt";
+  mode: "onibus" | "brt" | "metro";
   /** The line's terminals, "Jacaré - Copacabana". */
   name: string;
   /** The terminal this direction heads to, when it can be told. */
@@ -31,6 +40,8 @@ export type Directed = PathGeom & {
    * next to leave this one's first terminal.
    */
   before: number | null;
+  /** For the metro: its line, and the station names in travel order (the samples are the stations). */
+  metro: { line: MetroLine; names: string[] } | null;
 };
 
 export type Network = {
@@ -173,6 +184,7 @@ export function network(busLines: BusLinePath[]): Network {
       toward: towardOf(line.name, geom),
       samples: resample(geom, SAMPLE_METERS),
       before: null,
+      metro: null,
     });
   }
   // A two-way line with one direction told heads the other way on its other path.
@@ -210,7 +222,77 @@ export function network(busLines: BusLinePath[]): Network {
         }
     }
   });
+  // The metro goes last, outside the grid: it is boarded only at its stations (stationsNear).
+  paths.push(...metroPaths());
   const built = { paths, cells };
   networks.set(busLines, built);
   return built;
+}
+
+/** "Uruguai / Tijuca" -> "Uruguai": the station as a rider names it. */
+export const stationName = (name: string) => name.split(" / ")[0];
+
+/** Both directions of every metro line, the stations as samples. */
+function metroPaths(): Directed[] {
+  return METRO_LINES.flatMap((line) =>
+    ([0, 1] as const).map((direction) => {
+      const track = line.path.map(([lng, lat]) => [lng, lat] as [number, number]);
+      const geom = measure(direction === 0 ? track : track.reverse());
+      const total = lengthOf(geom);
+      const stations = direction === 0 ? line.stations : [...line.stations].reverse();
+      const along = Float64Array.from(stations, (station) =>
+        direction === 0 ? station.at : total - station.at,
+      );
+      const x = new Float64Array(along.length);
+      const y = new Float64Array(along.length);
+      along.forEach((meters, k) => {
+        const point = pointAt(geom, meters);
+        x[k] = point.x;
+        y[k] = point.y;
+      });
+      const names = stations.map((station) => stationName(station.name));
+      return {
+        ...geom,
+        key: `${line.id}:${direction}`,
+        line: line.id,
+        mode: "metro" as const,
+        name: line.name,
+        toward: names[names.length - 1],
+        samples: { x, y, along },
+        before: null,
+        metro: { line, names },
+      };
+    }),
+  );
+}
+
+/** Every station within `radius` of a point, as passes of the metro paths whose line `runs`. */
+export function stationsNear(
+  net: Network,
+  x: number,
+  y: number,
+  radius: number,
+  runs: (line: string) => boolean,
+): Map<number, Pass[]> {
+  const out = new Map<number, Pass[]>();
+  net.paths.forEach((path, p) => {
+    if (!path.metro || !runs(path.line)) return;
+    const { samples } = path;
+    for (let k = 0; k < samples.along.length; k++) {
+      const dist = Math.hypot(samples.x[k] - x, samples.y[k] - y);
+      if (dist > radius) continue;
+      const pass = { path: p, along: samples.along[k], dist, x: samples.x[k], y: samples.y[k] };
+      out.set(p, [...(out.get(p) ?? []), pass]);
+    }
+  });
+  return out;
+}
+
+/** The name of the station `along` meters into a metro path. */
+export function stationAt(path: Directed, along: number): string {
+  const { samples, metro } = path;
+  let best = 0;
+  for (let k = 1; k < samples.along.length; k++)
+    if (Math.abs(samples.along[k] - along) < Math.abs(samples.along[best] - along)) best = k;
+  return metro?.names[best] ?? "";
 }
