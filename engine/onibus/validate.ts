@@ -3,7 +3,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { csvCell, iso, loadGtfs, readCsv, ts } from "../core.ts";
-import { CACHE, FEATS, OCACHE, ROOT, type Calib, type Ctx } from "./predict.ts";
+import { CACHE, FEATS, OCACHE, ROOT, TETO_S, type Calib, type Ctx } from "./predict.ts";
 import { buildSegModel, condAt, quantile, type DayObs } from "./segments.ts";
 import { DIAS, amostrasDoDia, fmtNota, gabaritoDoDia, nota, novasAmostras, observarDia, prever, preverPedidos, regra78, treinar, type Gabarito } from "./train.ts";
 
@@ -51,7 +51,9 @@ async function main() {
       const r = nota(p, at.y);
       linha.modelo = r;
       console.log("   " + "MODELO trechos+gbm".padEnd(34) + fmtNota(r));
-      for (let i = 0; i < at.n; i++) residuos.push([p[i], at.y[i] - p[i]]);
+      // as faixas de erro acompanham o ETA do relatório do veículo, que não leva o teto da nota
+      const pRel = prever(at, { gbm }, TETO_S);
+      for (let i = 0; i < at.n; i++) residuos.push([pRel[i], at.y[i] - pRel[i]]);
       ctxTeste = { ...ctxTeste, gbm };
       if (has("--dump")) writeFileSync(join(OCACHE, "dump-" + teste + ".json"), JSON.stringify({ feats: FEATS, rows: at.X.map((x, i) => [Math.round(p[i]), Math.round(at.y[i]), ...Array.from(x, (v) => Math.round(v * 100) / 100)]) }));
     }

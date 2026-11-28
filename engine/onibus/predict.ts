@@ -68,6 +68,18 @@ export function mergeRuns(runs: Run[], gtfs: Gtfs, gap = 300): Run[] {
   return out;
 }
 
+/** Por que o veículo não entra na regra dos pedidos oficiais ("" = elegível): registro <= 300 s, com traçado, a <= 60 m dele. */
+const motivoDe = (idade: number, shape: string, last: TrackPt): Estado["motivo"] =>
+  idade > 300 ? "sinal_velho" : !shape ? "sem_tracado" : last.off > 60 || last.off < 0 ? "fora_do_tracado" : "";
+
+/** O mesmo trecho visto de um instante anterior a est.T: só os registros que já estavam disponíveis nele. null se não havia nenhum. */
+export function estadoAntes(est: Estado, T: number): Estado | null {
+  const pts = est.pts.filter((q) => q.t < T && q.m < T);
+  if (!pts.length) return null;
+  const last = pts[pts.length - 1], idade = T - last.t, motivo = motivoDe(idade, est.shape, last);
+  return { ...est, T, pts, last, pos: est.shape ? last.dist : -1, idade, elegivel: !motivo, motivo };
+}
+
 function allBefore(pts: TrackPt[], T: number) { for (const q of pts) if (!(q.m < T)) return false; return true; }
 
 /** Estados candidatos em T (um por trecho com registro disponível nos últimos 90 s antes do mais recente), do mais recente ao mais antigo. */
@@ -89,7 +101,7 @@ export function estadosEm(runs: Run[], T: number): Estado[] {
     const last = pts[pts.length - 1];
     if (last.t < tmax - 90) continue;
     const idade = T - last.t;
-    const motivo = idade > 300 ? "sinal_velho" : !run.shape ? "sem_tracado" : last.off > 60 || last.off < 0 ? "fora_do_tracado" : "";
+    const motivo = motivoDe(idade, run.shape, last);
     out.push({ v: run.v, shape: run.shape, servico: run.servico, sentido: run.sentido, T, pts, last, pos: run.shape ? last.dist : -1, idade, elegivel: !motivo, motivo, prevRuns: Math.max(0, shaped - (run.shape ? 1 : 0)), t0 });
   }
   out.sort((a, b) => b.last.t - a.last.t || (b.shape ? 1 : 0) - (a.shape ? 1 : 0));
@@ -201,21 +213,42 @@ export function calcVeiculo(est: Estado, ctx: Ctx, k = 15): Veic | null {
   return { shp, i0, v180, parado, ownRatio, linhas };
 }
 
+/** O modelo só viu respostas de até 20 min: acima de 21 min a previsão não tem lastro. */
+export const TETO_S = 1260;
+
 /** Segundos a partir de T até a chegada. Com modelo: base histórica + correção aprendida; sem modelo: base histórica. */
-export function tempoPrevisto(l: Linha, ctx: Ctx): number {
+export function tempoPrevisto(l: Linha, ctx: Ctx, teto = TETO_S): number {
   const y = ctx.gbm ? l.baseHist + predictGbm(ctx.gbm, l.x) : l.baseHist;
-  return Math.max(1, Math.min(1260, y));
+  return Math.max(1, Math.min(teto, y));
 }
 
 function etaDe(est: Estado, l: Linha, ctx: Ctx): Eta {
   const y = tempoPrevisto(l, ctx);
   let lo = l.p25 - l.baseHist, hi = l.p75 - l.baseHist;
   if (ctx.calib) for (const c of ctx.calib) if (y <= c[0]) { lo = c[1]; hi = c[2]; break; }
-  return { id_veiculo: est.v, stop_id: l.stop, feita_em: est.T, chegada: est.T + y, p10: est.T + Math.max(0, y + lo), p90: est.T + y + hi, metodo: ctx.gbm ? "trechos+gbm" : "trechos" };
+  return { id_veiculo: est.v, stop_id: l.stop, feita_em: est.T, chegada: est.T + y, p10: est.T + Math.max(0, y + lo), p90: est.T + y + hi, metodo: (ctx.gbm ? "trechos+gbm" : "trechos") + (ctx.cond ? "" : "-sem-cond") };
 }
 
-/** ETAs dos próximos k pontos do veículo (vazio se não há traçado/posição). */
-export function predictAll(est: Estado, ctx: Ctx = defaultCtx(), k = 15): Eta[] {
+/**
+ * Sem a condição do dia a previsão sai só do histórico e acerta menos, sem que quem chamou perceba: predict e predictAll
+ * recusam. Condição de um instante posterior ao estado também é recusada, porque traz observações que ainda não existiam.
+ */
+function exigirCond(est: Estado, ctx: Ctx): void {
+  if (!ctx.cond) throw new Error("ETA sem a condição do dia: monte ctx.cond com condAt(dia, T, seg, gtfs) antes de prever");
+  if (ctx.cond.T > est.T) throw new Error(`condição do dia de ${ctx.cond.T} é posterior ao estado do veículo ${est.v} (${est.T})`);
+}
+
+/** ETAs dos próximos k pontos do veículo (vazio se não há traçado/posição). Exige ctx.cond. */
+export function predictAll(est: Estado, ctx: Ctx, k = 15): Eta[] {
+  exigirCond(est, ctx);
+  return etasDe(est, ctx, k);
+}
+
+/**
+ * O mesmo, sem exigir a condição do dia. Só para o relatório do veículo, que tem de existir mesmo sem ela:
+ * nesse caso o método de cada ETA sai marcado com "-sem-cond".
+ */
+export function etasDe(est: Estado, ctx: Ctx, k = 15): Eta[] {
   const v = calcVeiculo(est, ctx, k);
   if (!v) return [];
   const out: Eta[] = [];
@@ -233,8 +266,10 @@ export function predictAll(est: Estado, ctx: Ctx = defaultCtx(), k = 15): Eta[] 
   return out;
 }
 
-/** ETA do veículo a um ponto. Reutilizável por Rota e Linha. Ponto fora dos próximos 40 do traçado: regra de bolso. */
-export function predict(est: Estado, stop_id: string, T: number = est.T, ctx: Ctx = defaultCtx()): Eta {
+/** ETA do veículo a um ponto. Reutilizável por Rota e Linha. Exige ctx.cond. Ponto fora dos próximos 40 do traçado: regra de bolso. */
+export function predict(est: Estado, stop_id: string, T: number, ctx: Ctx): Eta {
+  // o estado traz registros de até est.T: prever para antes disso usaria dado que ainda não existia em T
+  if (T < est.T) throw new Error(`predict: T (${T}) é anterior ao estado do veículo ${est.v} (${est.T}); monte o estado em T com estadoEm(runs, T)`);
   const e = T === est.T ? est : { ...est, T, idade: T - est.last.t };
   const hit = predictAll(e, ctx, 40).find((x) => x.stop_id === stop_id);
   if (hit) return hit;
@@ -242,7 +277,7 @@ export function predict(est: Estado, stop_id: string, T: number = est.T, ctx: Ct
 }
 
 let _ctx: Ctx | null = null;
-/** Carrega GTFS, segmentos.json e modelo.json do cache (uma vez por processo). cond fica nulo: passe a condição do dia se tiver. */
+/** Carrega GTFS, segmentos.json e modelo.json do cache (uma vez por processo). cond fica nulo: predict e predictAll só aceitam o contexto com a condição do dia. */
 export function loadCtx(cacheDir = CACHE): Ctx {
   const gtfs = loadGtfs(join(cacheDir, "gtfs.json"));
   const sp = join(cacheDir, "onibus/segmentos.json"), mp = join(cacheDir, "onibus/modelo.json");
