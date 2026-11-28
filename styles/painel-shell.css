@@ -1,0 +1,156 @@
+/* The Prefeitura screen's layout (components/painel/dashboard.tsx): where the pieces over the map
+   sit and how the map's own controls step aside for an open side panel. Each piece styles its own
+   inside: inspector.css, painel-dock.css, relatorios.css. */
+@layer components {
+  .dashboard {
+    /* A side panel's width, and the gap between it and the screen's edge. Mirrored by PANEL_REM in
+       components/painel/selection.ts, which the map's camera reads. */
+    --panel-width: min(27rem, calc(100vw - 2rem));
+    --panel-gap: 1rem;
+    /* The header (4rem) and a gap: where anything floating over the map starts. */
+    --panel-top: 5rem;
+    /* The room an open side panel takes at the right; 0 when none is open or it is full screen. */
+    --inset-right: 0px;
+  }
+
+  @media (min-width: 60rem) {
+    .dashboard[data-panel]:not([data-panel-full]) {
+      --inset-right: calc(var(--panel-width) + var(--panel-gap));
+    }
+  }
+
+  /* The map's right-hand controls step aside for the panel. Transform only, so the move costs
+     nothing. */
+  .dashboard .map-rail {
+    transform: translateX(calc(-1 * var(--inset-right)));
+    transition: transform 280ms var(--ease-drawer);
+  }
+
+  /*
+   * The sections bar stays centered in the map that is left between what sits at each side:
+   * the inspector at the left (23rem with its gap), and at the right the side panel plus the
+   * layer rail. --bar-shift is half the difference of the two. Where the bar no longer fits
+   * between them it fades out: the map's own gestures and the search still move the camera.
+   */
+  .dashboard {
+    --bar-shift: 0rem;
+  }
+
+  .dashboard .map-sections-bar {
+    transform: translateX(var(--bar-shift));
+    transition:
+      transform 280ms var(--ease-drawer),
+      opacity 180ms var(--ease-out),
+      visibility 0s;
+  }
+
+  @media (min-width: 60rem) {
+    /* Inspector only: 23rem at the left, the rail with its labels (9rem) at the right. */
+    .dashboard[data-inspecting] {
+      --bar-shift: 7rem;
+    }
+
+    /* Side panel only: the city strip (18rem) at the left; the panel and the rail's icons at the
+       right (32.5rem). */
+    .dashboard[data-panel]:not([data-panel-full]) {
+      --bar-shift: -7.25rem;
+    }
+
+    /* Both. */
+    .dashboard[data-inspecting][data-panel]:not([data-panel-full]) {
+      --bar-shift: -4.75rem;
+    }
+
+    /* Beside a panel the rail keeps its icons only, as on a phone: the names stay for screen
+       readers and in each toggle's tooltip. */
+    .dashboard[data-panel]:not([data-panel-full]) .map-rail [data-slot="toggle"] {
+      padding: 0.3125rem;
+    }
+
+    .dashboard[data-panel]:not([data-panel-full]) .map-rail .map-layer-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  /* No room for the bar: beside a panel under 77rem, beside a panel and the inspector under
+     82rem, and beside the inspector on a narrow screen where it is still a side panel. */
+  @media (min-width: 60rem) and (max-width: 76.99rem) {
+    .dashboard[data-panel]:not([data-panel-full]) .map-sections-bar {
+      visibility: hidden;
+      opacity: 0;
+      transition:
+        opacity 180ms var(--ease-out),
+        visibility 0s 180ms;
+    }
+  }
+
+  @media (min-width: 60rem) and (max-width: 81.99rem) {
+    .dashboard[data-inspecting][data-panel]:not([data-panel-full]) .map-sections-bar {
+      visibility: hidden;
+      opacity: 0;
+      transition:
+        opacity 180ms var(--ease-out),
+        visibility 0s 180ms;
+    }
+  }
+
+  @media (min-width: 40.01rem) and (max-width: 59.99rem) {
+    .dashboard[data-inspecting] .map-sections-bar {
+      visibility: hidden;
+      opacity: 0;
+      transition:
+        opacity 180ms var(--ease-out),
+        visibility 0s 180ms;
+    }
+  }
+
+  /* Top left: the city strip. It gives its corner to the inspector while something is picked. */
+  .dashboard .city-pulse {
+    z-index: 3;
+    top: var(--chrome-top);
+    left: var(--chrome-edge);
+    transition: opacity 160ms var(--ease-out);
+  }
+
+  .dashboard[data-inspecting] .city-pulse {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dashboard .map-rail,
+    .dashboard .map-sections-bar,
+    .dashboard .city-pulse {
+      transition: none;
+    }
+  }
+}
+
+/* MapLibre's own stylesheet is unlayered, so this override of its controls is unlayered too. */
+.dashboard .maplibregl-ctrl-bottom-right {
+  transform: translateX(calc(-1 * var(--inset-right)));
+  transition: transform 280ms var(--ease-drawer);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard .maplibregl-ctrl-bottom-right {
+    transition: none;
+  }
+}
+
+/* The attribution's (i) sits centered under the zoom control: the control is 38px wide and the
+   (i) 26px, both pushed to the right edge, so the (i) steps in by half the difference. The margin
+   stays when the attribution opens, so the (i) does not move. */
+@media (min-width: 64rem) {
+  .dashboard
+    .traffic-map[data-chrome="floating"]
+    .maplibregl-ctrl-bottom-right
+    .maplibregl-ctrl-attrib.maplibregl-compact {
+    margin-right: 0.375rem;
+  }
+}
