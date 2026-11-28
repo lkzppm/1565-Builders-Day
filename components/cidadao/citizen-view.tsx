@@ -36,7 +36,7 @@ import { honestyText, optionId } from "./route-format";
 import { SearchResultCard } from "./search-result-card";
 import { focusCenter, initialSearchState, searchReducer } from "./search-state";
 import { SheetWelcome } from "./sheet-welcome";
-import { SimulationMode } from "./simulation-mode";
+import { SimulationMode, SourceSwitch } from "./simulation-mode";
 import { OriginBar, originProblem, SwapButton } from "./trip-fields";
 import { TripOptions } from "./trip-options";
 import { insideRio, useLocation, useSettledPlace } from "./use-location";
@@ -679,7 +679,6 @@ export function CitizenView() {
       {picking ? (
         <PickHint target={picking} outside={pickOutside} onCancel={() => setPicking(null)} />
       ) : null}
-      {/* Before the legend: while simulating, a sibling rule hides its "Ao vivo" line. */}
       <SimulationMode
         source={source}
         snapshot={snapshot}
@@ -687,7 +686,10 @@ export function CitizenView() {
         error={simError}
         onSource={chooseSource}
       />
-      <MapLegend snapshot={snapshot} status={status} />
+      {/* The legend card is a wide screen's (styles/map.css), and so is the switch inside it. */}
+      <MapLegend snapshot={snapshot} status={status}>
+        <SourceSwitch source={source} onSource={chooseSource} />
+      </MapLegend>
       {phone ? (
         <CitizenSheet
           snap={snap}

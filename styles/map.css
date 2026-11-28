@@ -410,11 +410,17 @@
     color: var(--danger);
   }
 
-  .map-legend-error-dot {
+  .map-legend-error-dot,
+  .map-legend-sim-dot {
     width: 0.5rem;
     height: 0.5rem;
     border-radius: 999px;
     background: var(--danger);
+  }
+
+  /* A replay, not a failure: the color of the simulation's notice (styles/cidadao.css). */
+  .map-legend-sim-dot {
+    background: var(--warning);
   }
 
   /* The icon is already a circled i: the trigger draws no circle of its own, only a wide hit area. */
