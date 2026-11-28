@@ -20,6 +20,10 @@ const TOKENS = {
   brt: "var(--accent)",
   accent: "var(--accent)",
   accent2: "var(--accent-2)",
+  agentVeiculo: "var(--agent-veiculo)",
+  agentLinha: "var(--agent-linha)",
+  agentRota: "var(--agent-rota)",
+  agentRegional: "var(--agent-regional)",
   fg: "var(--fg)",
   fgMuted: "var(--fg-muted)",
   // The ring around the person's dot: light on both themes, as a location dot is.
