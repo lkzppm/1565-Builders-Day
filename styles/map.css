@@ -2,6 +2,7 @@
    colors are read from tokens in map-style.ts. */
 @layer components {
   .traffic-map {
+    --side-width: 22rem;
     position: relative;
     display: flex;
     flex: 1;
@@ -82,47 +83,87 @@
     gap: 0.375rem;
     min-height: 2rem;
     padding-inline: 0.625rem;
+    padding-left: 0.5rem;
     border: 0;
     border-radius: 999px;
     background: transparent;
     color: var(--fg-muted);
     font-size: 0.8125rem;
     font-weight: 550;
-    transition:
-      background-color 160ms var(--ease-out),
-      color 160ms var(--ease-out);
   }
 
-  /* A swatch per layer: what it draws on the map. */
-  .map-layers [data-slot="toggle"]::before {
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: 999px;
-    background: var(--swatch);
-    content: "";
-    opacity: 0.35;
-    transition: opacity 160ms var(--ease-out);
+  /* Each layer's color: what it draws on the map. */
+  [data-layer="onibus"] {
+    --swatch: var(--bus-line);
   }
 
-  .map-layers [data-layer="onibus"] {
-    --swatch: var(--success);
+  [data-layer="brt"] {
+    --swatch: var(--brt-line);
   }
 
-  .map-layers [data-layer="metro"] {
+  [data-layer="metro"] {
     --swatch: var(--metro-1);
   }
 
-  .map-layers [data-layer="agentes"] {
+  [data-layer="trajetos"] {
+    --swatch: var(--bus-line-picked);
+  }
+
+  [data-layer="lentidao"] {
+    --swatch: var(--band-slow);
+  }
+
+  [data-layer="agentes"] {
     --swatch: var(--accent);
   }
 
+  /* The layer's icon sits on a disc: solid in its color when on, hollow when off, so the state
+     reads at a glance without the label. The fill fades with opacity only. */
+  .map-layer-icon {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.625rem;
+    height: 1.625rem;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+    color: var(--fg-muted);
+  }
+
+  .map-layer-icon::before {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--swatch);
+    content: "";
+    opacity: 0;
+    transition: opacity 160ms var(--ease-out);
+  }
+
+  .map-layer-icon svg {
+    position: relative;
+    width: 0.9375rem;
+    height: 0.9375rem;
+  }
+
+  [data-slot="toggle"][data-pressed] .map-layer-icon {
+    box-shadow: none;
+    color: var(--bg);
+  }
+
+  [data-slot="toggle"][data-pressed] .map-layer-icon::before {
+    opacity: 1;
+  }
+
   .map-layers [data-slot="toggle"][data-pressed] {
-    background: color-mix(in oklab, var(--accent) 16%, transparent);
     color: var(--fg);
   }
 
-  .map-layers [data-slot="toggle"][data-pressed]::before {
-    opacity: 1;
+  .map-layers .map-layer-icon {
+    width: 1.375rem;
+    height: 1.375rem;
+    margin-left: -0.375rem;
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -133,7 +174,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .map-layers [data-slot="toggle"],
-    .map-layers [data-slot="toggle"]::before {
+    .map-layer-icon::before {
       transition: none;
     }
   }
@@ -227,6 +268,316 @@
     font-size: 0.8125rem;
   }
 
+  /*
+   * Floating chrome (the Civil screen): the map fills the screen and every control floats at an
+   * edge. These variables place anything drawn over the map, the overlay's children included.
+   */
+  .traffic-map[data-chrome="floating"] {
+    --chrome-edge: 1rem;
+    --chrome-top: 5rem;
+    --chrome-bottom: calc(1rem + env(safe-area-inset-bottom));
+  }
+
+  .traffic-map[data-chrome="floating"] .traffic-overlay {
+    inset: 0;
+    display: block;
+    width: auto;
+  }
+
+  .traffic-map[data-chrome="floating"] .traffic-overlay > * {
+    position: absolute;
+  }
+
+  /* Top center: the city sections, with no visible title. */
+  .map-sections-bar {
+    position: absolute;
+    z-index: 3;
+    top: var(--chrome-top);
+    right: var(--chrome-edge);
+    left: var(--chrome-edge);
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  .map-sections {
+    padding: 0.25rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklab, var(--fg) 5%, transparent),
+      var(--shadow-pop);
+    pointer-events: auto;
+  }
+
+  .map-sections [data-slot="segmented-control"] {
+    border-radius: 999px;
+    background: transparent;
+  }
+
+  .map-sections [data-slot="segmented-control-item"] {
+    padding-inline: 0.875rem;
+    font-size: 0.8125rem;
+  }
+
+  /* Top right: the layers, one row each. */
+  .map-rail {
+    position: absolute;
+    z-index: 3;
+    top: var(--chrome-top);
+    right: var(--chrome-edge);
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    padding: 0.3125rem;
+    border: 1px solid var(--line);
+    border-radius: 1.25rem;
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklab, var(--fg) 5%, transparent),
+      var(--shadow-pop);
+  }
+
+  .map-rail [data-slot="toggle"] {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    gap: 0.5rem;
+    min-height: 2.25rem;
+    padding: 0.3125rem 0.875rem 0.3125rem 0.3125rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--fg-muted);
+    font-size: 0.8125rem;
+    font-weight: 550;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 120ms var(--ease-out);
+  }
+
+  .map-rail [data-slot="toggle"][data-pressed] {
+    color: var(--fg);
+  }
+
+  .map-rail [data-slot="toggle"]:active {
+    transform: scale(0.97);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .map-rail [data-slot="toggle"]:hover {
+      background: color-mix(in oklab, var(--fg) 7%, transparent);
+      color: var(--fg);
+    }
+  }
+
+  /* Bottom left: the legend card. */
+  .map-legend {
+    bottom: var(--chrome-bottom, 1rem);
+    left: var(--chrome-edge, 1rem);
+    display: grid;
+    gap: 0.375rem;
+    padding: 0.5rem 0.5rem 0.625rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklab, var(--fg) 5%, transparent),
+      var(--shadow-pop);
+    font-size: 0.75rem;
+  }
+
+  .map-legend-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .map-legend-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4375rem;
+    color: var(--fg);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .map-legend[data-state="error"] .map-legend-live {
+    color: var(--danger);
+  }
+
+  .map-legend-error-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--danger);
+  }
+
+  /* The icon is already a circled i: the trigger draws no circle of its own, only a wide hit area. */
+  .map-legend-info[data-slot="popover-trigger"] {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    margin: -0.25rem -0.25rem -0.25rem 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0.5rem;
+    background: transparent;
+    box-shadow: none;
+    color: var(--fg-muted);
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 120ms var(--ease-out);
+  }
+
+  .map-legend-info:active {
+    transform: scale(0.94);
+  }
+
+  .map-legend-info:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  .map-legend-info[data-popup-open] {
+    color: var(--fg);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .map-legend-info:hover {
+      background: transparent;
+      color: var(--fg);
+    }
+  }
+
+  .map-legend-bands {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding-right: 0.25rem;
+    color: var(--fg-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .map-legend-bands li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+  }
+
+  .map-legend-bands [data-band]::before {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--band);
+    content: "";
+  }
+
+  .map-legend-bands [data-band="slow"] {
+    --band: var(--band-slow);
+  }
+
+  .map-legend-bands [data-band="medium"] {
+    --band: var(--band-medium);
+  }
+
+  .map-legend-bands [data-band="free"] {
+    --band: var(--band-free);
+  }
+
+  .map-legend-unit {
+    margin-left: -0.25rem;
+  }
+
+  .map-legend-rule {
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .map-rail [data-slot="toggle"],
+    .map-legend-info {
+      transition: none;
+    }
+
+    .map-rail [data-slot="toggle"]:active,
+    .map-legend-info:active {
+      transform: none;
+    }
+  }
+
+  @media (prefers-contrast: more) {
+    .map-sections,
+    .map-rail,
+    .map-legend {
+      border-color: var(--line-strong);
+    }
+  }
+
+  /*
+   * Phones: the sections on top (scrolling sideways when they do not fit), the layers as an icon
+   * stack under them at the right, the legend as a chip under them at the left. The bottom belongs
+   * to the search, so the zoom buttons go (pinch does it) and the (i) sits above the search.
+   */
+  @media (max-width: 40rem) {
+    .traffic-map[data-chrome="floating"] {
+      --chrome-edge: 0.5rem;
+      --chrome-top: 4.5rem;
+    }
+
+    .map-sections-bar {
+      justify-content: safe center;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+      pointer-events: auto;
+    }
+
+    .map-sections {
+      flex: none;
+    }
+
+    .map-sections [data-slot="segmented-control-item"] {
+      padding-inline: 0.625rem;
+    }
+
+    .map-rail {
+      top: calc(var(--chrome-top) + 3rem);
+      padding: 0.25rem;
+    }
+
+    .map-rail [data-slot="toggle"] {
+      min-height: 2.5rem;
+      padding: 0.3125rem;
+    }
+
+    .map-rail [data-slot="toggle"] .map-layer-icon {
+      width: 1.875rem;
+      height: 1.875rem;
+    }
+
+    .map-rail .map-layer-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .traffic-map[data-chrome="floating"] .map-legend {
+      top: calc(var(--chrome-top) + 3rem);
+      bottom: auto;
+      padding: 0.25rem 0.25rem 0.25rem 0.625rem;
+      border-radius: 999px;
+    }
+
+    .traffic-map[data-chrome="floating"] .map-legend-bands {
+      display: none;
+    }
+  }
+
   /* A labeled pin (MapLibre Marker) for what the agent or the citizen pointed at. */
   .map-pin {
     padding: 0.25rem 0.625rem;
@@ -276,5 +627,75 @@
     .dashboard .map-dock {
       bottom: 7.75rem;
     }
+  }
+}
+
+/* MapLibre's own stylesheet is unlayered, so overrides of its controls must be unlayered too. */
+/* Bottom right: MapLibre's zoom, compass and the attribution's (i), as small glass. */
+.traffic-map[data-chrome="floating"] .maplibregl-ctrl-bottom-right {
+  right: var(--chrome-edge);
+  bottom: var(--chrome-bottom);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.traffic-map[data-chrome="floating"] .maplibregl-ctrl-bottom-right .maplibregl-ctrl {
+  margin: 0;
+}
+
+.traffic-map[data-chrome="floating"] .maplibregl-ctrl-group {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 0.875rem;
+  background: var(--glass);
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  box-shadow: var(--shadow-pop);
+}
+
+.traffic-map[data-chrome="floating"] .maplibregl-ctrl-group button {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.traffic-map[data-chrome="floating"] .maplibregl-ctrl-group button + button {
+  border-top-color: var(--line);
+}
+
+.traffic-map[data-chrome="floating"] .maplibregl-ctrl-attrib.maplibregl-compact {
+  border: 1px solid var(--line);
+  background: var(--glass);
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  color: var(--fg);
+}
+
+/* Its icons are dark drawings: turned light on the dark glass (the hue turn keeps the compass red). */
+:root[data-theme="dark"] .traffic-map[data-chrome="floating"] .maplibregl-ctrl-icon {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .traffic-map[data-chrome="floating"] .maplibregl-ctrl-icon {
+    filter: invert(1) hue-rotate(180deg);
+  }
+}
+
+@media (max-width: 40rem) {
+  .traffic-map[data-chrome="floating"] .maplibregl-ctrl-group {
+    display: none;
+  }
+
+  .traffic-map[data-chrome="floating"] .maplibregl-ctrl-bottom-right {
+    bottom: calc(var(--chrome-bottom) + 4.5rem);
+  }
+}
+
+/* Below 64rem the zoom and compass go (pinch and two-finger drag do it), leaving room for the search. */
+@media (max-width: 63.99rem) {
+  .traffic-map[data-chrome="floating"] .maplibregl-ctrl-group {
+    display: none;
   }
 }

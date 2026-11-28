@@ -24,6 +24,8 @@ export type SceneInput = {
   frame: number;
   zoom: number;
   line: string | null;
+  /** The vehicle picked: a ring on the ground under it. */
+  selected: string | null;
   layers: ReadonlySet<MapLayerId>;
   cells: TrafficCell[];
   /** The planned paths of the bus and BRT lines; null until they load. */
@@ -173,7 +175,7 @@ export function trafficLayers(scene: SceneInput): Layer[] {
   const out: Layer[] = [];
   const bandColor = (vehicle: Vehicle) => colors[speedBand(vehicle.speedKmh)];
 
-  if (layers.has("onibus")) {
+  if (layers.has("lentidao")) {
     out.push(
       new ColumnLayer<TrafficCell>({
         id: "cells",
@@ -192,7 +194,8 @@ export function trafficLayers(scene: SceneInput): Layer[] {
     );
   }
 
-  if (layers.has("onibus") && scene.busLines) {
+  // The picked line's own path is drawn whatever "trajetos" says: it is what was searched for.
+  if (scene.busLines && (line || layers.has("trajetos"))) {
     out.push(
       new PathLayer<BusLinePath>({
         id: "bus-lines",
@@ -277,7 +280,39 @@ export function trafficLayers(scene: SceneInput): Layer[] {
     }
   }
 
-  if (layers.has("onibus")) {
+  if (scene.selected) {
+    const at =
+      motion.position(scene.selected) ??
+      (layers.has("metro") ? metro.position(scene.selected) : undefined);
+    if (at) {
+      HALO[0].position[0] = at[0];
+      HALO[0].position[1] = at[1];
+      out.push(
+        new ScatterplotLayer<HaloPoint>({
+          id: "selected-halo",
+          data: HALO,
+          getPosition: (item) => item.position,
+          getFillColor: [...colors.accent, 56],
+          getLineColor: [...colors.accent, 240],
+          stroked: true,
+          lineWidthUnits: "pixels",
+          getLineWidth: 2.5,
+          getRadius: 26,
+          radiusMinPixels: 15,
+          radiusMaxPixels: 44,
+          updateTriggers: {
+            getPosition: scene.frame,
+            getFillColor: scene.colorVersion,
+            getLineColor: scene.colorVersion,
+          },
+        }),
+      );
+    }
+  }
+
+  const showBus = layers.has("onibus");
+  const showBrt = layers.has("brt");
+  if (showBus || showBrt) {
     const position =
       (start: number) =>
       (_: Vehicle, { index, target }: { index: number; target: number[] }) => {
@@ -289,6 +324,7 @@ export function trafficLayers(scene: SceneInput): Layer[] {
       };
     if (near) {
       for (const group of motion.groups) {
+        if (!(group.mode === "brt" ? showBrt : showBus)) continue;
         out.push(
           new SimpleMeshLayer<Vehicle>({
             id: `vehicles-${group.mode}`,
@@ -309,27 +345,31 @@ export function trafficLayers(scene: SceneInput): Layer[] {
         );
       }
     } else {
-      out.push(
-        new ScatterplotLayer<Vehicle>({
-          id: "vehicles",
-          data: motion.vehicles,
-          getPosition: position(0),
-          getFillColor: bandColor,
-          getLineColor: colors.brt,
-          getLineWidth: (vehicle) => (vehicle.mode === "brt" ? 12 : 0),
-          stroked: true,
-          lineWidthMaxPixels: 2,
-          getRadius: 22,
-          radiusMinPixels: line ? 6 : 3,
-          radiusMaxPixels: 9,
-          updateTriggers: {
-            getPosition: scene.frame,
-            getFillColor: scene.colorVersion,
-            getLineColor: scene.colorVersion,
-          },
-          pickable: true,
-        }),
-      );
+      for (const group of motion.groups) {
+        const brt = group.mode === "brt";
+        if (!(brt ? showBrt : showBus)) continue;
+        out.push(
+          new ScatterplotLayer<Vehicle>({
+            id: `vehicles-${group.mode}-dots`,
+            data: group.data,
+            getPosition: position(group.start),
+            getFillColor: bandColor,
+            getLineColor: colors.brt,
+            getLineWidth: brt ? 12 : 0,
+            stroked: brt,
+            lineWidthMaxPixels: 2,
+            getRadius: 22,
+            radiusMinPixels: line ? 6 : 3,
+            radiusMaxPixels: 9,
+            updateTriggers: {
+              getPosition: scene.frame,
+              getFillColor: scene.colorVersion,
+              getLineColor: scene.colorVersion,
+            },
+            pickable: true,
+          }),
+        );
+      }
     }
   }
 
@@ -369,6 +409,19 @@ export function trafficLayers(scene: SceneInput): Layer[] {
     }
   }
   return out;
+}
+
+type HaloPoint = { position: [number, number] };
+// One reused point: the ring moves every frame without allocating.
+const HALO: HaloPoint[] = [{ position: [0, 0] }];
+
+/** The vehicle id behind a picked object: a bus, a BRT, or the train a metro car belongs to. */
+export function pickedVehicleId({ layer, object }: PickingInfo): string | null {
+  if (!layer || !object) return null;
+  if (layer.id === "metro-cars") return (object as CarNow).train.id;
+  if (layer.id === "metro-trains") return (object as TrainNow).id;
+  if (layer.id.startsWith("vehicles")) return (object as Vehicle).id;
+  return null;
 }
 
 // deck.gl styles its tooltip inline, so the tokens go in as inline styles too.
