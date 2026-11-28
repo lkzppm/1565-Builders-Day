@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { site } from "@/lib/site";
-import { ButtonLink } from "./button";
 import { LogoMark } from "./icons";
 import { SiteNav } from "./site-nav";
 import { ThemeScript } from "./theme-script";
@@ -21,11 +20,8 @@ export function SiteHeader() {
         <Suspense fallback={<div className="h-9" />}>
           <SiteNav />
         </Suspense>
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex items-center">
           <ThemeToggle />
-          <ButtonLink href="/painel" size="sm" arrow className="header-cta max-md:hidden">
-            Painel da Prefeitura
-          </ButtonLink>
         </div>
       </div>
     </header>
