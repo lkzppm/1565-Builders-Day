@@ -1,5 +1,6 @@
-/* The vehicle panel (components/map/vehicle-panel.tsx): a glass card at the left of the map, a
-   sheet over the search on phones. Its parent, .traffic-overlay, is click-through. */
+/* The vehicle panel (components/map/vehicle-panel.tsx): a glass card at the left of the map. On a
+   phone the same facts fill the Civil screen's bottom sheet instead. Its parent, .traffic-overlay,
+   is click-through. */
 @layer components {
   .vehicle-panel.material {
     position: absolute;
@@ -194,33 +195,20 @@
   }
 
   /* Where the section switch (top center) reaches the left column, the panel starts under it. */
-  @media (min-width: 40.0625rem) and (max-width: 72rem) {
+  @media (max-width: 72rem) {
     .vehicle-panel.material {
       top: calc(var(--chrome-top, 5rem) + 3.5rem);
       max-height: calc(100% - var(--chrome-top, 5rem) - var(--chrome-bottom, 1rem) - 9.5rem);
     }
   }
 
-  /* Phones: a sheet over the search bar; the bottom of the map belongs to it while it is open. */
-  @media (max-width: 40rem) {
-    .vehicle-panel.material {
-      top: auto;
-      left: var(--chrome-edge, 0.5rem);
-      right: var(--chrome-edge, 0.5rem);
-      bottom: var(--chrome-bottom, 1rem);
-      width: auto;
-      /* It covers the search card: glass would let that card's text read through. */
-      background: var(--bg-raised);
-      max-height: min(50dvh, 100% - var(--chrome-top, 4.5rem) - var(--chrome-bottom, 1rem));
-      padding: 0.875rem 1rem 1rem;
-    }
+  /* On a phone the same facts fill the Civil screen's bottom sheet (VehicleFacts): smaller type,
+     the same order, and the head is what the folded sheet shows. */
+  .vehicle-facts .vp-title {
+    font-size: 1.875rem;
+  }
 
-    .vp-title {
-      font-size: 1.875rem;
-    }
-
-    .vp-speed-value {
-      font-size: 2rem;
-    }
+  .vehicle-facts .vp-speed-value {
+    font-size: 2rem;
   }
 }

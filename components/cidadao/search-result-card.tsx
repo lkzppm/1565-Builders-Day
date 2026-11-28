@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import type { SearchIndex, SearchResult } from "@/lib/search";
 import { FADE_EXIT, useGlide, useLeaving } from "./presence";
@@ -29,40 +30,70 @@ type Props = {
   /** "Como chegar", for a place or a station. */
   onRoute?: () => void;
   onPick: (result: SearchResult) => void;
+  /** "sheet": the content of the phone's bottom sheet, with no frame of its own. */
+  placement?: "stack" | "sheet";
+  /** In the sheet: what follows the content (the map's controls). */
+  after?: ReactNode;
 };
 
 /** What was found, attached above the search bar: compact, and only what the kind needs. */
-export function SearchResultCard({ result, index, follow, onRoute, onPick }: Props) {
+export function SearchResultCard({
+  result,
+  index,
+  follow,
+  onRoute,
+  onPick,
+  placement = "stack",
+  after,
+}: Props) {
   const isLine = result.kind === "linha" || result.kind === "metro";
   const leaving = useLeaving();
   const glide = useGlide();
+  const label = `Resultado: ${result.title}`;
+  const head = (
+    <header className="search-card-head">
+      <span className="search-tag" data-kind={result.kind} data-mode={result.mode ?? undefined}>
+        {kindTag(result)}
+      </span>
+      <h2 className="search-card-title">{result.title}</h2>
+      <p className="search-card-subtitle">{result.subtitle}</p>
+    </header>
+  );
+  const body = isLine ? (
+    <LineBody result={result} follow={follow} />
+  ) : (
+    <>
+      {/* In the sheet the action leads: the list of lines under it can be long. */}
+      {placement === "sheet" ? null : <PlaceBody result={result} index={index} onPick={onPick} />}
+      {onRoute ? (
+        <Button variant="primary" size="sm" className="route-start" onClick={onRoute}>
+          Como chegar
+        </Button>
+      ) : null}
+      {placement === "sheet" ? <PlaceBody result={result} index={index} onPick={onPick} /> : null}
+    </>
+  );
+  if (placement === "sheet") {
+    return (
+      <section className="search-result sheet-panel" aria-label={label}>
+        {head}
+        <div className="route-scroll">
+          {body}
+          {after}
+        </div>
+      </section>
+    );
+  }
   return (
     <motion.section
       {...glide}
       className="search-card material"
-      aria-label={`Resultado: ${result.title}`}
+      aria-label={label}
       inert={leaving}
       exit={FADE_EXIT}
     >
-      <header className="search-card-head">
-        <span className="search-tag" data-kind={result.kind} data-mode={result.mode ?? undefined}>
-          {kindTag(result)}
-        </span>
-        <h2 className="search-card-title">{result.title}</h2>
-        <p className="search-card-subtitle">{result.subtitle}</p>
-      </header>
-      {isLine ? (
-        <LineBody result={result} follow={follow} />
-      ) : (
-        <>
-          <PlaceBody result={result} index={index} onPick={onPick} />
-          {onRoute ? (
-            <Button variant="primary" size="sm" className="route-start" onClick={onRoute}>
-              Como chegar
-            </Button>
-          ) : null}
-        </>
-      )}
+      {head}
+      {body}
     </motion.section>
   );
 }

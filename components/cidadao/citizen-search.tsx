@@ -34,6 +34,7 @@ import { BarPresence, EASE_OUT, FadePresence } from "./presence";
 import { type Follow, SearchResultCard } from "./search-result-card";
 import { kindTag } from "./search-state";
 import { placeResults, RouteIcon } from "./trip-fields";
+import { useVisibleHeight } from "./use-screen";
 
 /** "12 agora", or for the metro, whose trains come from the timetable, "4 estimados". */
 function countLabel(result: SearchResult): string | null {
@@ -84,7 +85,24 @@ type Props = {
   onPickOnMap: () => void;
   onPick: (result: SearchResult) => void;
   onClear: () => void;
+  /**
+   * Where the bars sit. "bottom" (the default): at the foot of the map, cards above them and
+   * suggestions opening upward. "top": the phone, under the header, with suggestions opening
+   * downward and no card of their own, because the bottom sheet shows what a card would.
+   */
+  placement?: "top" | "bottom";
+  /** A bar took focus: on a phone the sheet folds, so the keyboard does not cover the list. */
+  onEngage?: () => void;
 };
+
+/**
+ * How many suggestions fit beside the bar without scrolling. The visible height, not only a media
+ * query: a phone's keyboard shrinks what is visible but not the layout viewport.
+ */
+export function suggestionLimit(short: boolean, visibleHeight: number): number {
+  if (visibleHeight > 0 && visibleHeight < 440) return 3;
+  return short || (visibleHeight > 0 && visibleHeight < 560) ? 4 : 6;
+}
 
 /** The floating search at the bottom of the Civil screen: a chat-like bar, its result card above. */
 export function CitizenSearch({
@@ -100,6 +118,8 @@ export function CitizenSearch({
   onPickOnMap,
   onPick,
   onClear,
+  placement = "bottom",
+  onEngage,
 }: Props) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -118,7 +138,11 @@ export function CitizenSearch({
   }
   // Only a highlight the keyboard moved counts for Enter; otherwise Enter takes the first result.
   const keyboardHighlight = useRef<string | null>(null);
-  const limit = useSyncExternalStore(subscribeShort, isShort, () => false) ? 4 : 6;
+  const limit = suggestionLimit(
+    useSyncExternalStore(subscribeShort, isShort, () => false),
+    useVisibleHeight(),
+  );
+  const top = placement === "top";
   const routing = Boolean(route);
   // What is shown is not a query: no address search for the picked result's own title.
   const address = useAddressSearch(shownLabel !== null && query === shownLabel ? "" : query);
@@ -203,10 +227,10 @@ export function CitizenSearch({
   const showsPick = shownLabel !== null && query === shownLabel;
 
   return (
-    <div className="citizen-search" data-map-pad="bottom">
+    <div className="citizen-search" data-placement={placement} data-map-pad={placement}>
       {/* One card at a time: the leaving one fades out before the next one comes in. */}
       <AnimatePresence mode="wait" initial={false}>
-        {picked && showResult ? (
+        {top ? null : picked && showResult ? (
           <SearchResultCard
             key={`resultado:${picked.id}`}
             result={picked}
@@ -295,6 +319,7 @@ export function CitizenSearch({
               aria-label={route ? "Para: para onde você vai" : "Buscar linha, estação ou destino"}
               placeholder={route ? "Para onde?" : "Linha, estação ou destino"}
               className="search-bar-input"
+              onFocus={onEngage}
               onKeyDown={(event) => {
                 if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
                 const id = keyboardHighlight.current;
@@ -334,7 +359,7 @@ export function CitizenSearch({
             )}
           </div>
           <AutocompleteContent
-            side="top"
+            side={top ? "bottom" : "top"}
             align="center"
             sideOffset={8}
             collisionPadding={8}
