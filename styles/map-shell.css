@@ -9,6 +9,16 @@
     overscroll-behavior: none;
   }
 
+  /* Nothing on the map screens shows a scrollbar, popups included: the floating boxes are small,
+     and a bar on each reads as clutter. They still scroll by wheel, touch and keys. */
+  html:has(.map-screen) * {
+    scrollbar-width: none;
+  }
+
+  html:has(.map-screen) *::-webkit-scrollbar {
+    display: none;
+  }
+
   /* The page's main element (app/painel, app/mapa): fixed to the viewport, under the header. */
   .map-screen {
     position: fixed;

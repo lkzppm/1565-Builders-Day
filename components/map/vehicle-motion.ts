@@ -87,6 +87,13 @@ export class VehicleMotion {
     return t < 1;
   }
 
+  /** Buses come first in `vehicles`, so an index past the BRT group's start is a BRT. */
+  modeOf(id: string): "onibus" | "brt" | undefined {
+    const i = this.index.get(id);
+    if (i === undefined) return undefined;
+    return i >= (this.groups[1]?.start ?? Number.POSITIVE_INFINITY) ? "brt" : "onibus";
+  }
+
   position(id: string): readonly [number, number] | undefined {
     const i = this.index.get(id);
     return i === undefined ? undefined : [this.current[i * 2], this.current[i * 2 + 1]];

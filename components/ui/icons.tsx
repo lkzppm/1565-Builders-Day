@@ -161,6 +161,71 @@ export function PencilIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+// Map layers (components/map/traffic-map.tsx): what each one draws.
+
+export function BusIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <rect x="3.25" y="1.75" width="9.5" height="10.5" rx="2" />
+      <path d="M3.25 7.25h9.5M5.5 9.75h.01M10.5 9.75h.01M5 12.25v2M11 12.25v2" />
+    </Icon>
+  );
+}
+
+export function BrtIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <rect x="1.25" y="4.25" width="13.5" height="7" rx="1.75" />
+      <path d="M8 4.25v7M1.25 8h13.5M4 13.5h.01M12 13.5h.01" />
+    </Icon>
+  );
+}
+
+export function MetroIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <rect x="3.25" y="1.75" width="9.5" height="9.5" rx="3" />
+      <path d="M3.25 6.75h9.5M5.75 8.75h.01M10.25 8.75h.01M5.5 11.25 4 14.25M10.5 11.25l1.5 3" />
+    </Icon>
+  );
+}
+
+export function RouteIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <circle cx="3.5" cy="12.5" r="1.5" />
+      <circle cx="12.5" cy="3.5" r="1.5" />
+      <path d="M5 12.5h4.25a2.25 2.25 0 0 0 0-4.5h-2.5a2.25 2.25 0 0 1 0-4.5H11" />
+    </Icon>
+  );
+}
+
+export function CongestionIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M3 13.5v-3M6.33 13.5v-6M9.67 13.5V5M13 13.5v-11" />
+    </Icon>
+  );
+}
+
+export function RegionsIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <rect x="2" y="2" width="12" height="12" rx="2.5" />
+      <path d="M7 2v4.75L2 9M7 6.75 10 14M7 6.75l7-1.25" />
+    </Icon>
+  );
+}
+
+export function InfoIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <circle cx="8" cy="8" r="6.25" />
+      <path d="M8 7.25v3.5M8 5.25h.01" />
+    </Icon>
+  );
+}
+
 // The RioWay mark: a map pin (the way) holding the Pão de Açúcar and Urca skyline over a calçadão
 // wave (Rio). The pin takes currentColor (the header sets it to the accent); the drawing uses
 // var(--primary-fg), so it keeps contrast on the pin in both themes. public/brand holds the same
