@@ -1,6 +1,6 @@
 # Progresso: agentes de Linha e Rota (Tiago)
 
-Atualizado em **28/11, 13h57**. Entrega: 17h30.
+Atualizado em **28/11, 14h00**. Entrega: 17h30.
 
 ## Painel (leia só isto para saber onde estamos)
 
@@ -15,7 +15,7 @@ Atualizado em **28/11, 13h57**. Entrega: 17h30.
 | Tela de Lucas | formato compatível; **nenhuma tela chama o agente** |
 | Código de Caio | **não chegou** (só documentos e dados) |
 
-**Próximo:** rodar um caso com IA real.
+**Próximo:** rodar um caso com IA real. Caso escolhido: linha 665, um alerta de `buraco` (ensaiado sem chave; o padrão do comando, linha 371, só tem alertas que param na regra). Comando, com a chave em `.env.local` e cobrança por chamada: `node --env-file-if-exists=.env.local engine/agentes/rodar.ts 665 principal-a 2026-01-03T14:00:00Z`
 
 ## Minha função
 
