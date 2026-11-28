@@ -1,6 +1,6 @@
 # RioWay
 
-Monitor inteligente da mobilidade do Rio de Janeiro: um painel 3D da frota de ônibus e BRT em tempo real, com um agente de IA que investiga a operação e propõe à Prefeitura onde alocar recursos, e uma visão para o passageiro achar o seu ônibus.
+Monitor inteligente da mobilidade do Rio de Janeiro: um painel 3D da frota de ônibus e BRT em tempo real, com um agente de IA que investiga a operação e propõe à Prefeitura onde alocar recursos, e uma tela para o passageiro achar o seu ônibus e o caminho até o destino.
 
 Feito no **Builders Day · 1565 × Taicor** (Rio, 28/11/2026).
 
@@ -17,7 +17,7 @@ _Custo em tempo e dinheiro: a preencher com os números do desafio._
 ## Resumo
 
 - **`/painel` (aba Prefeitura), para o servidor que opera o serviço:** a frota ao vivo no mapa 3D, o enxame de agentes desenhado sobre ele (um personagem por veículo, linha, corredor e região, cada um reportando ao seu superior) e dois agentes de alocação: o analista consulta os dados, encontra onde a operação está travando, marca os pontos no mapa e toma decisões com a evidência que as sustenta; o revisor refaz as consultas de cada decisão e só deixa registrar a que confere. O operador acompanha e audita.
-- **`/mapa` (aba Civil), para o cidadão:** busca a linha e vê o trajeto dela e onde está cada veículo agora.
+- **`/mapa` (aba Civil), para o cidadão:** uma busca só, por linha, estação de metrô, bairro ou ponto de referência: o mapa voa até o resultado e liga as camadas que ele pede. Com a localização do aparelho, ou uma origem escrita ou marcada no mapa, a tela mostra as linhas que passam perto e em quantos minutos chega o próximo veículo, e traça até três caminhos de A a B, com o ônibus a pegar acompanhado pelo GPS. Clicar num ônibus ou num trem abre o cartão dele.
 
 ## Arquitetura e abordagem
 
@@ -26,7 +26,8 @@ _Custo em tempo e dinheiro: a preencher com os números do desafio._
 - **Sem disputa entre agentes:** cada papel tem a palavra final sobre uma coisa só (`lib/agent/roles.ts`). Os dados valem mais que a opinião de qualquer agente e o parecer do revisor vale mais que a decisão do analista. Os dois leem a mesma leitura da frota, fixada no início da análise, para não divergirem por causa de dados que mudaram no meio. Uma decisão reprovada pode voltar corrigida uma vez, e cada análise tem um teto de oito revisões.
 - **Sistema autônomo:** não há etapa de aprovação humana; o revisor é a conferência. Decisão reprovada não é registrada, mas fica na trilha com o motivo. As outras ficam na aba "Decisões", com a evidência e o parecer, para o operador auditar. O envio à operação é simulado.
 - **Enxame no mapa:** a cada leitura do GPS, `lib/swarm` monta a árvore veículo → linha → corredor → região com as regras do `docs/SPEC.md` (comboio, veículo parado, linha lenta, corredor lento) e o mapa a desenha com personagens 3D, relatórios subindo e consultas e diretivas descendo.
-- **Mapa:** MapLibre GL com prédios em 3D do OpenStreetMap e camadas deck.gl. Ônibus, BRT e metrô são modelos 3D feitos em código (`components/map/models`), com um seletor de camadas (Ônibus, Metrô, Agentes) e o trajeto de cada linha do GTFS da SMTR.
+- **Mapa:** MapLibre GL com prédios em 3D do OpenStreetMap e camadas deck.gl. Ônibus, BRT e metrô são modelos 3D feitos em código (`components/map/models`), com filtros de camada (Ônibus, BRT, Metrô, Trajetos, Lentidão, Regiões e, na Prefeitura, Agentes) e o trajeto de cada linha do GTFS da SMTR.
+- **Busca e caminho no navegador:** `lib/search` indexa as linhas do GTFS, as linhas e estações do metrô, 45 bairros e 26 pontos de referência. `lib/cidadao` calcula as chegadas perto do passageiro e o caminho de A a B, direto ou com uma troca, sobre o trajeto planejado das linhas e a leitura ao vivo, com o contrato do planejador do motor (`engine/rota/plan.ts`), como descreve `spec/07-celular.md`. A posição do passageiro não sai do aparelho.
 - **IA na construção:** o código foi escrito com o Claude Code, com revisão do time.
 
 | Ferramenta            | O que faz                                                                 |
@@ -45,7 +46,7 @@ A lógica do projeto (dados, mapa, agente, painéis) foi escrita no evento, a pa
 - **Template de UI do time**, preparado antes do início e sem lógica do projeto. É o primeiro commit do repositório: botões, tokens de cor, estilos dos componentes do ui-sdk, fundos em WebGPU, transições de página, a galeria `/kit` e as notas de pesquisa sobre o evento em `spec/00` a `spec/04`.
 - **Skills de frontend para agentes de código** em `.claude/skills`, de terceiros (licenças na própria pasta).
 - **Bibliotecas:** Next.js, React, ui-sdk, Motion, vgpu, Tailwind, MapLibre GL, deck.gl, three.js, SDK da Anthropic, zod, gtfs-realtime-bindings, Biome, Vitest.
-- **Dados:** feeds GTFS-Realtime e GTFS estático da SMTR (`lib/traffic/routes.json` e `public/data/bus-lines.json` são gerados a partir dele), mapa do OpenStreetMap via OpenFreeMap e traçado e estações do metrô do OpenStreetMap (`lib/traffic/metro-lines.json`). O acervo fornecido pela organização (`mobilidade/` no repositório do evento) ainda não é usado pelo app.
+- **Dados:** feeds GTFS-Realtime e GTFS estático da SMTR (`lib/traffic/routes.json` e `public/data/bus-lines.json` são gerados a partir dele), mapa do OpenStreetMap via OpenFreeMap e traçado e estações do metrô do OpenStreetMap (`lib/traffic/metro-lines.json`). As coordenadas dos pontos de referência da busca e o contorno do município também vêm do OpenStreetMap (Nominatim), consultados uma vez no dia e gravados em `lib/search/landmarks.ts` e `lib/traffic/regions.json`. O acervo fornecido pela organização (`mobilidade/` no repositório do evento) ainda não é usado pelo app.
 - **Imagens e marcas:** a logomarca da Prefeitura do Rio (Wikimedia Commons, CC BY 3.0 BR), com autor, licença e edições em `public/CREDITS.md`, ligado no rodapé do site em "Créditos e licenças". A paleta de cores segue o manual de marca da Prefeitura do Rio. A marca do RioWay e as figuras animadas da página inicial foram desenhadas em código pelo time no dia.
 - **Modelo:** Claude Opus 5.5, pela API da Anthropic.
 
@@ -53,7 +54,7 @@ A lógica do projeto (dados, mapa, agente, painéis) foi escrita no evento, a pa
 
 https://rioway.vercel.app
 
-**Para testar:** abra `/painel`, clique em "Analisar a cidade agora" e acompanhe o analista consultar a frota e marcar os pontos no mapa, e o revisor conferir cada decisão. Leia o parecer do revisor em cada cartão da aba "Decisões". Ligue e desligue as camadas Ônibus, Metrô e Agentes na base do mapa e aproxime para ver os veículos e os agentes em 3D. Depois abra `/mapa`, digite uma linha (por exemplo `474`) e siga um veículo.
+**Para testar:** abra `/painel`, clique em "Analisar a cidade agora" e acompanhe o analista consultar a frota e marcar os pontos no mapa, e o revisor conferir cada decisão. Leia o parecer do revisor em cada cartão da aba "Decisões". Ligue e desligue as camadas na base do mapa e aproxime para ver os veículos e os agentes em 3D. Depois abra `/mapa`: digite uma linha (por exemplo `474`) e clique num veículo para abrir o cartão dele. Busque um destino (por exemplo `Copacabana`), toque em "Como chegar" e informe a origem pela localização do aparelho, escrevendo um lugar (por exemplo `Central do Brasil`) ou marcando no mapa.
 
 ## O que é real e o que é simulado
 
@@ -61,6 +62,7 @@ https://rioway.vercel.app
 
 - Posições e velocidades: feeds da SMTR (`dados.mobilidade.rio`), sem chave, lidos a cada 15 a 20 segundos. A descrição da API não traz termo de licença; a fonte é citada como a organização pede: "SMTR, Prefeitura do Rio de Janeiro".
 - Nomes e trajetos das linhas: GTFS estático da SMTR. O trajeto é o planejado, não o percorrido.
+- A posição do passageiro, quando ele a concede: lida pelo navegador e usada só no aparelho, para as chegadas perto dele e para o caminho.
 - Os agentes: chamadas reais ao modelo, ferramentas reais sobre os dados ao vivo. O revisor é uma segunda execução do modelo, com prompt e ferramentas próprios, não uma regra fixa.
 
 **Simulado ou limitado**
@@ -69,6 +71,8 @@ https://rioway.vercel.app
 - **O metrô é estimativa, não GPS.** Não encontramos feed aberto em tempo real do MetrôRio. Os trens das linhas 1, 2 e 4 são posicionados pela grade horária e pelos intervalos publicados, sobre o traçado do OpenStreetMap, e aparecem rotulados como "posição estimada pela grade horária" no mapa, na legenda e na busca. Eles não entram nos dados que o analista lê.
 - **O enxame no mapa é escrito por regras.** Os relatórios, consultas e diretivas dos personagens vêm de regras em código sobre o GPS ao vivo, e o painel diz isso. Os agentes LLM de cada nível estão no motor do time (`engine/`), que roda sobre o acervo do desafio e ainda não alimenta o mapa. Uma diretiva aparece como "sugerida por regra, não enviada à operação".
 - **O GPS dos ônibus é uma sonda do trânsito, não o trânsito.** Um ônibus parado pode estar num ponto. O agente trabalha com padrões e diz quando algo é hipótese.
+- **O caminho de A a B é uma estimativa.** O app conhece o trajeto planejado das linhas, não os pontos de ônibus: o embarque e o desembarque são o lugar mais próximo do trajeto, a caminhada é em linha reta com um fator de desvio, e os tempos vêm da velocidade dos veículos naquele momento (método `tracado-velocidade-v0`, ainda não conferido contra chegadas reais). A tela diz "estimativa" onde mostra esses números. O metrô ainda não entra nos caminhos.
+- **As regiões do mapa são a divisão operacional do RioWay:** cinco recortes retos usados pelos agentes regionais, não os limites oficiais da cidade.
 - **Bairros são aproximados:** "perto de" usa o centro de bairro mais próximo numa lista de 45.
 - **Trem e VLT não aparecem:** não encontramos feed aberto em tempo real para eles.
 - Sem login: a rota do agente é aberta, com limite de tamanho e de iterações.

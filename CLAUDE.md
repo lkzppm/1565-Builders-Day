@@ -56,24 +56,26 @@ What the event requires of the product:
 
 ## Where things are
 
-| Path                                  | What                                                                                |
-| ------------------------------------- | ----------------------------------------------------------------------------------- |
-| `spec/`                               | Hackathon context, agent playbook, problem intake                                   |
-| `app/page.tsx`, `app/kit/page.tsx`    | Landing and the component gallery                                                   |
-| `components/ui/`                      | Button, theme switch, header/nav/footer, page transition, toaster, pill tabs, icons |
-| `components/motion/`                  | Reveal, Stagger, CountUp, Spotlight                                                 |
-| `components/gpu/`                     | `<GpuBackdrop variant="halftone" \| "cells" \| "aurora">` and its vgpu renderer     |
-| `components/map/`, `app/mapa/`        | The 3D traffic map: MapLibre GL + deck.gl layers, 3D vehicle models, layer toggle   |
-| `components/map/models/`              | Mesh kit and the low-poly vehicle and agent character meshes (`/kit/modelos`)       |
-| `lib/swarm/`, `components/map/swarm/` | The agent tree built by rules from each reading, drawn as 3D characters             |
-| `lib/traffic/`, `app/api/traffic/`    | Live bus/BRT positions from SMTR; estimated metro trains; bus line paths            |
-| `lib/agent/`, `app/api/agent/`        | Allocation agents: analyst and reviewer roles, prompts, tools, streaming route      |
-| `components/painel/`, `app/painel/`   | Prefeitura screen: full-screen map, swarm column, floating analyst with decisions   |
-| `components/cidadao/`                 | Civil screen at `/mapa`: search a line, see its path, follow a vehicle              |
-| `components/kit/`                     | Demos for /kit, HueTuner, StackRow                                                  |
-| `styles/`                             | tokens, motion, site chrome, buttons, ui-sdk part styles                            |
-| `lib/site.ts`                         | Project name, description, nav links                                                |
-| `lib/theme.ts`                        | Theme store and the circular reveal                                                 |
+| Path                                  | What                                                                                  |
+| ------------------------------------- | ------------------------------------------------------------------------------------- |
+| `spec/`                               | Hackathon context, agent playbook, problem intake                                     |
+| `app/page.tsx`, `app/kit/page.tsx`    | Landing and the component gallery                                                     |
+| `components/ui/`                      | Button, theme switch, header/nav/footer, page transition, toaster, pill tabs, icons   |
+| `components/motion/`                  | Reveal, Stagger, CountUp, Spotlight                                                   |
+| `components/gpu/`                     | `<GpuBackdrop variant="halftone" \| "cells" \| "aurora">` and its vgpu renderer       |
+| `components/map/`, `app/mapa/`        | The 3D traffic map: deck.gl layers, layer filters, legend, vehicle card, trip drawing |
+| `components/map/models/`              | Mesh kit and the low-poly vehicle and agent character meshes (`/kit/modelos`)         |
+| `lib/swarm/`, `components/map/swarm/` | The agent tree built by rules from each reading, drawn as 3D characters               |
+| `lib/traffic/`, `app/api/traffic/`    | Live bus/BRT positions from SMTR; estimated metro trains; bus line paths              |
+| `lib/agent/`, `app/api/agent/`        | Allocation agents: analyst and reviewer roles, prompts, tools, streaming route        |
+| `components/painel/`, `app/painel/`   | Prefeitura screen: full-screen map, swarm column, floating analyst with decisions     |
+| `components/cidadao/`                 | Civil screen at `/mapa`: floating search, location, nearby arrivals, A-to-B trip      |
+| `lib/search/`                         | Search index: lines, metro lines and stations, neighborhoods, landmarks               |
+| `lib/cidadao/`, `lib/geo/`            | Nearby arrivals and the light trip planner, in the browser (`spec/07-celular.md`)     |
+| `components/kit/`                     | Demos for /kit, HueTuner, StackRow                                                    |
+| `styles/`                             | tokens, motion, site chrome, buttons, ui-sdk part styles                              |
+| `lib/site.ts`                         | Project name, description, nav links                                                  |
+| `lib/theme.ts`                        | Theme store and the circular reveal                                                   |
 
 ## Skills (.claude/skills)
 
