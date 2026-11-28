@@ -1,52 +1,59 @@
 # Progresso: agentes de Linha e Rota (Tiago)
 
-Atualizado em **28/11, 13h23**. Entrega: 17h30.
+Atualizado em **28/11, 13h32**. Entrega: 17h30.
 
 ## Minha função
 
-Receber o que o Ônibus e o Metrô medem, julgar o que é problema real na linha e no corredor, e entregar isso ao Regional e à tela. Também escrever as personas desses agentes.
+Receber o que o Ônibus (e o Metrô) medem, julgar o que é problema real na Linha e na Rota, e entregar ao Regional e à tela. **Faço os agentes; o motor que chama o modelo é de Pedro.**
 
-## Encaixes
+## Ordem do trabalho
 
-| Com                  | Situação                                                                                                                                                                         |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Caio** (Ônibus)    | a Linha já pode perguntar e ler o diagnóstico; testado com resposta simulada, porque o agente Ônibus com IA ainda não tem código ([detalhe](spec-revisores/interface-onibus.md)) |
-| **Pedro** (Regional) | `n_plan`, `cv` e `ciclo_s` chegam, testado na linha 371; `n_ativa` falta combinar                                                                                                |
-| **Lucas** (tela)     | só a [tabela de conversão](spec-revisores/conexao.md); o mapa usa GPS ao vivo e os agentes, o replay                                                                             |
+1. **Raiz** (feita para a Linha de ônibus): entradas, travas, saída, persona mínima.
+2. **Tool calls de Caio** chegam: conectar, analisar e completar a persona (interpretação de dados).
+3. **Rota** e **Linha de metrô** no mesmo formato (metrô com dado simulado e rotulado).
+4. BMad Builder para completar agentes e workflows.
 
-## Linha de ônibus: pronta para plugar
+## Compatibilidade
 
-| Peça | Arquivo |
+Testada numa cópia que juntou esta branch com `dev`, `fix/linha-detectores` (`7d29b22`), `fix/onibus-agente-eta` e `fix/regional-rota`: sem conflito, **178 testes** e checagem de tipos passando. Essas branches não foram juntadas a esta.
+
+| Com | Situação |
 | --- | --- |
-| Persona (prompt), feita com o BMad Workflow Builder | `skills/revisor-linha/SKILL.md` |
-| Definição: requisição, ferramenta e verificação | `engine/linha/agente.ts` |
-| Dados do Ônibus | `engine/linha/conexao.ts` |
-| Travas | `engine/linha/gates.ts` |
-| Saída para o mapa | `engine/linha/mapa.ts` |
+| **Motor (Pedro)** | ainda não está no GitHub. Pronto para plugar: `DEFINICAO` em `engine/linha/agente.ts` ([como](spec-revisores/conexao.md)) |
+| **Ônibus** (código de Pedro) | 2.302 de 2.330 ônibus filhos encaixados (98,8%); 28 recusados por informarem outra linha |
+| **Ônibus com IA (Caio)** | sem código ainda; pergunta e diagnóstico testados com resposta simulada |
+| **Regional (Pedro)** | `n_plan`, `cv`, `ciclo_s` chegam; `n_ativa` a combinar |
+| **Tela (Lucas)** | formato compatível; o painel desenha a saída do agente em teste. **Ainda não ligada** |
 
-Testada com saídas reais e **modelo simulado**. Falta o motor que chama o modelo, que não é parte do meu trabalho. [Como plugar](spec-revisores/conexao.md).
+## Tela: o que falta (Lucas)
 
-## Meus agentes
+| Ponto | Hoje | Falta |
+| --- | --- | --- |
+| Fonte dos dados | `dashboard.tsx` chama `useSwarm` com GPS ao vivo | aceitar o `Swarm` do replay (`montarSwarm`), rotulado como replay; ids não se correspondem com o ao vivo |
+| Linha | uma por serviço | o engine manda uma por sentido |
+| Nó acima da linha | exige `rota` no gerador ao vivo | o engine ainda não tem esse nó |
+| Mapa 3D | não testado com a saída do engine | testar na tela |
 
-| Agente          | Situação                                                                            |
-| --------------- | ----------------------------------------------------------------------------------- |
-| Linha de ônibus | regras, ligação e travas prontas; **a IA ainda não é chamada**                      |
-| Linha de metrô  | ficha proposta por Caio (`linha-metro.md`, branch `feat/agente-onibus`); sem código |
-| Rota            | base por regras; no desenho de Caio é **uma só, que recebe ônibus e metrô**         |
+## Quick wins
 
-Metrô: Caio trouxe estações e traçados reais. Posição e horário dos trens seriam **simulados e rotulados**.
+| # | Ganho | Quem |
+| --- | --- | --- |
+| 1 | Rota: só pedir aviso de corredor quando várias linhas estão **lentas**, não só passando | eu |
+| 2 | Se o veículo do alerta não pode ser lido (12 de 42 linhas com alerta), responder `inconclusivo` sem gastar chamada | eu |
+| 3 | O motor pedir o relatório do veículo do alerta mesmo com sinal antigo (hoje só vêm os dos últimos 10 min); pode reduzir esses casos | Pedro |
+| 4 | Juntar as correções de Pedro na `dev` | Pedro |
 
-## Próximo
+## Bloqueios (não são rápidos)
 
-1. Quick wins.
-2. Com o código de Caio: completar a persona e a interpretação dos dados.
-3. Rota e Linha de metrô, no mesmo formato.
+- **Motor:** sem ele, nenhum agente chama a IA.
+- **Deploy:** `data/` não vai para o Git; faltam arquivos compactos versionados.
+- **Modelos:** Linha e triagem precisam ser diferentes.
 
-**Preciso do time:** quem faz o motor (`engine/agentes/`)? Sem ele nenhum agente chama o modelo.
+## Quando chegar código novo
 
-## Avisos ao time
+`node engine/linha/teste-integracao.ts` refaz o teste Ônibus → Linha → mapa (precisa de `engine/onibus/` na árvore e do cache).
 
-- **O enunciado mudou entre 11h03 e 11h12:** CSVs de previsão, eventos e decisões passaram a ser opcionais. `spec/problem.md` é uma cópia de antes disso.
-- A branch `feat/agente-onibus` **remove `/data` do `.gitignore`**. Depois do merge, um `git add -A` pode subir o dataset e o cache de quem os tiver. Recomendação: ignorar `data/` e liberar só os arquivos que devem ser versionados.
-- O mapa e o dataset não compartilham ids de veículos, e o deploy precisa de arquivos compactos versionados.
-- Linha e triagem precisam de modelos diferentes.
+## Avisos
+
+- O enunciado mudou entre 11h03 e 11h12: os CSVs viraram opcionais.
+- `feat/agente-onibus` remove `/data` do `.gitignore`: risco de subir o dataset num `git add -A`.

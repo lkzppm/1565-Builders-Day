@@ -1,7 +1,7 @@
 // Safety gates of the line reviewer, enforced in code. The model loop belongs to engine/agentes/;
 // everything it may read, call and answer goes through here. Pure: no I/O, no dependencies.
 import type { Estado, Evento, Relatorio, TipoEvento } from "../types.ts";
-import { errosDoOnibus } from "./conexao.ts";
+import { errosDoOnibus, idsDaLinha, mesmoServico } from "./conexao.ts";
 
 export const LIMITES = { ferramentas: 8, ms: 20_000 };
 /** Highest confidence the reviewer may give, per event type. */
@@ -134,7 +134,7 @@ export function criarFerramentas(
     chamadas,
     estourou: () => chamadas.length > LIMITES.ferramentas || agora() - inicio > LIMITES.ms,
     async consultarFilho(id: string, pergunta?: Pergunta) {
-      const dentro = linha.filhos.includes(id);
+      const dentro = idsDaLinha(linha).has(id);
       const noPrazo = chamadas.length < LIMITES.ferramentas && agora() - inicio <= LIMITES.ms;
       let filho = dentro && noPrazo ? filhos.get(id) : undefined;
       const chamada = { ferramenta: "consultar_filho", id: seguro(id), ok: filho !== undefined };
@@ -147,7 +147,7 @@ export function criarFerramentas(
         // A failed or misshapen answer leaves the rule report in place.
         const novo = await acordar(id, pergunta).catch(() => undefined);
         if (novo?.agente === id && !errosDoOnibus(novo, linha.tick).length) {
-          if (novo.metricas.servico === linha.metricas.servico) {
+          if (mesmoServico(linha, novo)) {
             filho = novo;
             acordou = true;
           }

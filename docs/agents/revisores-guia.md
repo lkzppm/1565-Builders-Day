@@ -90,3 +90,4 @@ Acrescentar ao fim, com horário; não apagar entradas antigas.
 - 28/11, 12h57: Tiago definiu o foco só nos seus agentes (Linha e Rota, ônibus e metrô), progresso sempre atualizado para o time e poucos tokens. Construção espera o contexto de Caio. O dataset não tem metrô.
 - 28/11, 13h14: encaixe com o contexto de Caio (pergunta ao Ônibus e diagnóstico) e com o Regional (`n_plan`, `cv`, `ciclo_s`). Enunciado mudou às 11h03–11h12 (entregas em CSV opcionais), conferido no repositório dos organizadores.
 - 28/11, 13h23: Tiago definiu que o motor não é dele. Criados a skill `revisor-linha` (BMad Builder 2.2.2), `engine/linha/agente.ts` e `mapa.ts`, com teste de um caso com modelo simulado.
+- 28/11, 13h32: motor é de Pedro (ainda não no GitHub). Integração com as branches de Pedro testada em cópia descartável; escopo da Linha passou a incluir veículos dos próprios alertas e ônibus sem linha; `montarSwarm` testado no painel; criado `engine/linha/teste-integracao.ts`.

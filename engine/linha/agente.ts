@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Evento, Relatorio } from "../types.ts";
+import { idsDaLinha } from "./conexao.ts";
 import {
   contextoDoCandidato,
   type criarFerramentas,
@@ -57,7 +58,7 @@ export function requisicao(linha: Relatorio, candidato: Evento) {
     instante: linha.tick,
     medidas_da_linha: Object.fromEntries(medidas),
     candidato: contextoDoCandidato(candidato),
-    filhos: linha.filhos.filter((id) => ID.test(id)),
+    filhos: [...idsDaLinha(linha)].filter((id) => ID.test(id)),
   };
   return {
     model: process.env.AGENTE_MODELO_LINHA || "claude-haiku-5-5",

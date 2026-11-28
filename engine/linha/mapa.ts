@@ -1,6 +1,6 @@
 // Connection to the screen: turns one reviewed line and its buses into the shape the map draws
 // (lib/swarm/types.ts). Types only from lib/, so the engine keeps no runtime dependency.
-import type { SwarmAgent, SwarmMessage } from "../../lib/swarm/types.ts";
+import type { Swarm, SwarmAgent, SwarmMessage } from "../../lib/swarm/types.ts";
 import type { Relatorio } from "../types.ts";
 import type { Envelope } from "./conexao.ts";
 
@@ -79,4 +79,17 @@ export function paraMapa(
       state: rel.estado,
     });
   return { agents: [linha, ...veiculos], messages };
+}
+
+/** The whole tree the map and the swarm panel receive, for one tick. A bus is listed once. */
+export function montarSwarm(
+  tick: string,
+  linhas: NonNullable<ReturnType<typeof paraMapa>>[],
+): Swarm {
+  const porId = <T extends { id: string }>(xs: T[]) => [...new Map(xs.map((x) => [x.id, x])).values()];
+  return {
+    tick: Math.floor(Date.parse(tick) / 1000),
+    agents: porId(linhas.flatMap((l) => l.agents)),
+    messages: porId(linhas.flatMap((l) => l.messages)),
+  };
 }

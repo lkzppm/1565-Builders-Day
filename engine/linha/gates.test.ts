@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import linha from "../../docs/agents/spec-revisores/exemplos/linha-371.json";
 import onibus from "../../docs/agents/spec-revisores/exemplos/onibus-371.json";
 import type { Evento, Relatorio } from "../types.ts";
-import { conectar, envelopeDeRegra, errosDoOnibus } from "./conexao.ts";
+import { conectar, envelopeDeRegra, errosDoOnibus, idsDaLinha } from "./conexao.ts";
 import {
   aplicarPareceres,
   contextoDoCandidato,
@@ -39,7 +39,7 @@ describe("connection with the bus level", () => {
     const c = conectar(rel, buses);
     expect(c.rejeitados).toEqual([]);
     expect([...c.filhos.keys()].sort()).toEqual(buses.map((b) => b.agente).sort());
-    expect(c.semDado).toHaveLength(rel.filhos.length - buses.length);
+    expect(c.semDado).toHaveLength(idsDaLinha(rel).size - buses.length);
   });
 
   it("rejects another tick and a missing key, but accepts null as no data", () => {
@@ -55,6 +55,14 @@ describe("connection with the bus level", () => {
     expect(conectar(rel, [estranho]).filhos.size).toBe(0);
     const outro = { ...bus, metricas: { ...bus.metricas, servico: "629" } };
     expect(conectar(rel, [outro]).rejeitados).toHaveLength(1);
+  });
+
+  it("accepts a bus with no line and the vehicle an event names after it left", () => {
+    const semLinha = { ...bus, metricas: { ...bus.metricas, servico: "" } };
+    expect(conectar(rel, [semLinha]).filhos.size).toBe(1);
+    const fora: Relatorio = { ...rel, filhos: [], eventos: [{ ...evento, id_veiculo: "SA-9" }] };
+    expect(conectar(fora, [{ ...bus, agente: "onibus:SA-9" }]).filhos.size).toBe(1);
+    expect(conectar(fora, [bus]).filhos.size).toBe(0);
   });
 
   it("labels the rule report", () => {

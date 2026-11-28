@@ -43,21 +43,35 @@ export function errosDoOnibus(x: unknown, tick: string): string[] {
   return erros;
 }
 
-/** Joins a line report to the bus reports of its own children. Others are ignored. */
+/**
+ * The buses this line may read: its current children plus the vehicles its own events name, which
+ * may have left the line since the detector saw them.
+ */
+export const idsDaLinha = (linha: Relatorio) =>
+  new Set([
+    ...linha.filhos,
+    ...linha.eventos.flatMap((e) => (e.id_veiculo ? [`onibus:${e.id_veiculo}`] : [])),
+  ]);
+
+/** A bus with no line in its last record still counts; one that declares another line does not. */
+export const mesmoServico = (linha: Relatorio, onibus: Relatorio) =>
+  onibus.metricas.servico === "" || onibus.metricas.servico === linha.metricas.servico;
+
+/** Joins a line report to the bus reports of its own buses. Others are ignored. */
 export function conectar(linha: Relatorio, onibus: unknown[]) {
-  const permitidos = new Set(linha.filhos);
+  const permitidos = idsDaLinha(linha);
   const filhos = new Map<string, Relatorio>();
   const rejeitados: Rejeitado[] = [];
   for (const x of onibus) {
     const agente = objeto(x) && typeof x.agente === "string" ? x.agente : "";
     if (!permitidos.has(agente)) continue;
     const erros = errosDoOnibus(x, linha.tick);
-    if (!erros.length && (x as Relatorio).metricas.servico !== linha.metricas.servico)
+    if (!erros.length && !mesmoServico(linha, x as Relatorio))
       erros.push("servico diferente do da linha");
     if (erros.length) rejeitados.push({ agente, erros });
     else filhos.set(agente, x as Relatorio);
   }
-  const semDado = linha.filhos.filter((id) => !filhos.has(id));
+  const semDado = [...permitidos].filter((id) => !filhos.has(id));
   return { filhos, semDado, rejeitados };
 }
 

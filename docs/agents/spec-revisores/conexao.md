@@ -25,6 +25,8 @@ Teste de 28/11 com dados reais (caso adicional, linha 371, 14h00Z; Linha desta b
 
 O teste de ids cobre uma linha num instante. A validação de campos (`errosDoOnibus`) roda nos 3 relatórios guardados em [`exemplos/`](exemplos/). Se o código de Caio for outro, é preciso repetir.
 
+**Regras de encaixe (13h30):** a Linha lê os filhos atuais e os veículos citados nos próprios alertas. Ônibus sem linha na última leitura (`servico` vazio) é aceito; o que informa outra linha é recusado. Em 563 relatórios (`principal-a`, 14h00Z): 2.302 de 2.330 filhos encaixados, 28 recusados, 544 linhas com posição para o mapa. Repetir com `node engine/linha/teste-integracao.ts`.
+
 ## Linha → mapa de Lucas (`lib/swarm/types.ts`, já na `dev`)
 
 **Bloqueio antes da tabela:** o mapa monta os agentes a partir do GPS **ao vivo** da SMTR. O engine roda no **replay** do dataset, em que os veículos foram renomeados (`SA-…`). Esses ids não correspondem aos do GPS ao vivo, e o enunciado proíbe tentar recuperar os dados reais. Opções:
