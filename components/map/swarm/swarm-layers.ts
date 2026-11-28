@@ -1,6 +1,7 @@
 import type { Layer, PickingInfo } from "@deck.gl/core";
 import { LineLayer, ScatterplotLayer, TextLayer } from "@deck.gl/layers";
 import { SimpleMeshLayer } from "@deck.gl/mesh-layers";
+import { branchIds, indexSwarm } from "@/lib/swarm/tree";
 import {
   SWARM_LEVELS,
   type Swarm,
@@ -264,9 +265,10 @@ const LABEL_RANK: Record<SwarmLevel, number> = { regional: 3, rota: 2, linha: 1,
 
 /**
  * The deck.gl layers that draw the agents and their messages. Called on every frame the map
- * draws. Every layer id starts with "swarm-".
+ * draws. Every layer id starts with "swarm-". With `focusId` (a `SwarmAgent.id`), that agent's
+ * branch of the tree is lit over the rest, dimmed (see `lightBranch`).
  */
-export function swarmLayers(swarm: Swarm, frame: MapFrame): Layer[] {
+export function swarmLayers(swarm: Swarm, frame: MapFrame, focusId: string | null = null): Layer[] {
   const ready = prepare(swarm);
   const tier = frame.zoom >= NEAR_ZOOM ? "near" : frame.zoom >= MID_ZOOM ? "mid" : "far";
   const band = ready[tier];
@@ -432,7 +434,384 @@ export function swarmLayers(swarm: Swarm, frame: MapFrame): Layer[] {
       updateTriggers: { getPosition: t, getColor: colors, getBackgroundColor: colors },
     }),
   );
-  return layers;
+  // Also with no pick: a branch just let go fades out there.
+  return lightBranch(layers, swarm, frame, focusId, { band, mpp, grow, yaw, minLevel, cameraKey });
+}
+
+// The lit branch: one agent picked. Its chain of command (from the regional agent down to it) and
+// its direct subordinates are drawn again at full strength over the rest of the tree, which dims,
+// with a halo at the agent itself. Lit agents the zoom band leaves out (a sleeping line city-wide,
+// a sleeping vehicle helper) are drawn anyway. What depends only on (swarm, agent id) is built
+// once and kept; the swarm is replaced on every reading, so the branch is found again by id.
+
+/** How strongly the rest of the tree shows while a branch is lit. */
+const DIM_OPACITY = 0.3;
+const DIM_LABEL_OPACITY = 0.55;
+/** Direct subordinates drawn lit at most, most urgent first. */
+const MAX_LIT_CHILDREN = 80;
+/** A lit character stands a little larger than its dimmed copy, which it covers. */
+const LIT_SCALE = 1.12;
+const PICKED_SCALE = 1.3;
+/** One beat of the halo's pulse. */
+const HALO_MS = 1800;
+/** The lit branch and the dimming fade in and out over this, instead of popping. */
+const FADE_MS = 200;
+
+/**
+ * Where the fades stand for one map. `drawn` is the branch on screen, which may still be fading
+ * out after the pick moved on: a new branch only starts once the old one is gone.
+ */
+type Fade = { drawn: string | null; lit: number; dim: number; at: number };
+
+// Keyed by the map's frame object, which each map keeps for its whole life (traffic-map.tsx).
+const fades = new WeakMap<MapFrame, Fade>();
+
+const smooth = (u: number) => u * u * (3 - 2 * u);
+const approach = (value: number, target: number, step: number) =>
+  value < target ? Math.min(target, value + step) : Math.max(target, value - step);
+
+/** Moves the fades one frame toward `wanted` (an agent the swarm has, or null). */
+function stepFade(frame: MapFrame, wanted: string | null): Fade {
+  let fade = fades.get(frame);
+  if (!fade) {
+    fade = { drawn: null, lit: 0, dim: 0, at: frame.timeMs };
+    fades.set(frame, fade);
+  }
+  // Clamped: the first frame after a pause does not jump the fade to its end.
+  const dt = Math.min(100, Math.max(0, frame.timeMs - fade.at));
+  fade.at = frame.timeMs;
+  // Held still under reduced motion: the state changes at once.
+  const step = frame.reducedMotion ? 1 : dt / FADE_MS;
+  if (fade.drawn !== wanted && fade.lit <= 0) fade.drawn = wanted;
+  fade.lit = approach(fade.lit, fade.drawn !== null && fade.drawn === wanted ? 1 : 0, step);
+  fade.dim = approach(fade.dim, wanted !== null ? 1 : 0, step);
+  if (fade.drawn !== wanted && fade.lit <= 0) fade.drawn = wanted;
+  return fade;
+}
+
+type Halo = { pulse: boolean; pos: [number, number, number] };
+
+type Focus = {
+  id: string;
+  /** The picked agent's own node. */
+  node: Node;
+  /** Top first, the picked agent last. */
+  lineage: Node[];
+  children: Node[];
+  /** Lineage, then children: every node placed and drawn lit. */
+  lit: Node[];
+  litIds: Set<string>;
+  childIds: Set<string>;
+  byLevel: Record<SwarmLevel, Node[]>;
+  /** The links along the lineage first (`lineageLinks` of them), then those to the children. */
+  links: Link[];
+  lineageLinks: number;
+  packets: Packet[];
+  /** The halo, without and with its pulse. Empty for a vehicle helper (its vehicle is ringed). */
+  haloStill: Halo[];
+  haloMoving: Halo[];
+  /** The labels kept after collisions for one camera: the lit ones and the rest. */
+  placed: { key: string; lit: Node[]; others: Node[] } | null;
+};
+
+const focuses = new WeakMap<Swarm, Focus>();
+
+/** The lit branch of one agent in one swarm, or null when the swarm has no such agent. */
+function focusOf(swarm: Swarm, id: string): Focus | null {
+  const kept = focuses.get(swarm);
+  if (kept?.id === id) return kept;
+  const branch = branchIds(swarm, id);
+  if (!branch) return null;
+  const index = indexSwarm(swarm);
+  // Nodes of its own, so the branch does not depend on what the zoom band draws.
+  const nodes = new Map<string, Node>();
+  const nodeOf = (agentId: string): Node[] => {
+    const agent = index.byId.get(agentId);
+    if (!agent) return [];
+    const incoming = (index.receivedBy.get(agentId) ?? []).slice(0, 4).map((m) => hashPhase(m.id));
+    const node: Node = {
+      agent,
+      pos: [agent.lng, agent.lat, 0],
+      phase: hashPhase(agentId),
+      incoming,
+      parent: null,
+    };
+    nodes.set(agentId, node);
+    return [node];
+  };
+  const lineage = branch.lineage.flatMap(nodeOf);
+  const children = branch.children.slice(0, MAX_LIT_CHILDREN).flatMap(nodeOf);
+  const node = lineage[lineage.length - 1];
+  if (!node) return null;
+  for (const item of nodes.values()) {
+    item.parent = item.agent.parent ? (nodes.get(item.agent.parent) ?? null) : null;
+  }
+  const lit = [...lineage, ...children];
+  const byLevel: Record<SwarmLevel, Node[]> = { veiculo: [], linha: [], rota: [], regional: [] };
+  for (const item of lit) byLevel[item.agent.level].push(item);
+  const links: Link[] = [];
+  for (let i = 1; i < lineage.length; i++)
+    links.push({ child: lineage[i], parent: lineage[i - 1] });
+  const lineageLinks = links.length;
+  for (const child of children) links.push({ child, parent: node });
+  // A message only travels between a superior and a subordinate, so one between two lit nodes
+  // runs along a lit link. Same phase as its dimmed copy: they move as one.
+  const packets: Packet[] = [];
+  for (const from of lit) {
+    for (const message of index.sentBy.get(from.agent.id) ?? []) {
+      const to = nodes.get(message.to);
+      if (to) packets.push({ message, from, to, phase: hashPhase(message.id), pos: [0, 0, 0] });
+    }
+  }
+  const steady: Halo = { pulse: false, pos: [0, 0, 0] };
+  const pulse: Halo = { pulse: true, pos: steady.pos };
+  const ringed = node.agent.level !== "veiculo";
+  const focus: Focus = {
+    id,
+    node,
+    lineage,
+    children,
+    lit,
+    litIds: new Set(lit.map((item) => item.agent.id)),
+    childIds: new Set(children.map((item) => item.agent.id)),
+    byLevel,
+    links,
+    lineageLinks,
+    packets,
+    haloStill: ringed ? [steady] : [],
+    haloMoving: ringed ? [steady, pulse] : [],
+    placed: null,
+  };
+  focuses.set(swarm, focus);
+  return focus;
+}
+
+/** Where a node stands on this frame: the same rule as the band's own loop in `swarmLayers`. */
+function stand(node: Node, frame: MapFrame, mpp: number) {
+  const { agent } = node;
+  const at = agent.vehicleId ? frame.vehiclePosition(agent.vehicleId) : undefined;
+  node.pos[0] = at ? at[0] : agent.lng;
+  node.pos[1] = at ? at[1] : agent.lat;
+  const bob = frame.reducedMotion
+    ? 0
+    : Math.sin((frame.timeMs / BOB_MS + node.phase) * Math.PI * 2) * BOB_PX * mpp;
+  node.pos[2] = Math.max(ALTITUDE_M[agent.level], ALTITUDE_PX[agent.level] * mpp) + bob;
+}
+
+type View = {
+  band: Band;
+  mpp: number;
+  grow: number;
+  yaw: number;
+  minLevel: number;
+  cameraKey: string;
+};
+
+/**
+ * The swarm's layers with one agent's branch lit: the band's own layers dimmed, then the lineage
+ * and the children drawn again on top, their links in the accent color and a halo at the agent.
+ * The lineage is always named, ahead of the collision pass. Unchanged for an unknown agent.
+ */
+function lightBranch(
+  layers: Layer[],
+  swarm: Swarm,
+  frame: MapFrame,
+  focusId: string | null,
+  view: View,
+): Layer[] {
+  const wanted = focusId && indexSwarm(swarm).byId.has(focusId) ? focusId : null;
+  const fade = focusId || fades.has(frame) ? stepFade(frame, wanted) : null;
+  if (!fade || (fade.drawn === null && fade.dim <= 0)) return layers;
+  const dimmed = smooth(fade.dim);
+  const shown = smooth(fade.lit);
+  const dimOpacity = 1 + (DIM_OPACITY - 1) * dimmed;
+  const focus = fade.drawn ? focusOf(swarm, fade.drawn) : null;
+  if (!focus) {
+    const labelOpacity = 1 + (DIM_LABEL_OPACITY - 1) * dimmed;
+    return layers.map(
+      (layer) =>
+        layer.clone({ opacity: layer.id === "swarm-labels" ? labelOpacity : dimOpacity }) as Layer,
+    );
+  }
+  const { mpp, grow, yaw } = view;
+  const colors = frame.colors;
+  const still = frame.reducedMotion;
+  const t = frame.timeMs;
+
+  for (const node of focus.lit) stand(node, frame, mpp);
+  for (const packet of focus.packets) {
+    const u = still ? 0.5 : fract(t / TRIP_MS + packet.phase);
+    const e = u * u * (3 - 2 * u);
+    const a = packet.from.pos;
+    const b = packet.to.pos;
+    packet.pos[0] = a[0] + (b[0] - a[0]) * e;
+    packet.pos[1] = a[1] + (b[1] - a[1]) * e;
+    packet.pos[2] = a[2] + (b[2] - a[2]) * e;
+  }
+  const picked = focus.node;
+  const halo = still ? focus.haloStill : focus.haloMoving;
+  const pickedSize = SIZE_PX[picked.agent.level] * PICKED_SCALE;
+  if (halo.length) {
+    // Around the character's middle, which is drawn `pickedSize` pixels tall.
+    halo[0].pos[0] = picked.pos[0];
+    halo[0].pos[1] = picked.pos[1];
+    halo[0].pos[2] = picked.pos[2] + pickedSize * mpp * grow * 0.5;
+  }
+
+  // Labels: the lineage first and always, then the children where they fit (one rank below what
+  // the band names), then the band's own candidates.
+  if (focus.placed?.key !== view.cameraKey) {
+    const childRank = Math.max(1, view.minLevel - 1);
+    const candidates = [
+      ...focus.lineage,
+      ...focus.children.filter((node) => LABEL_RANK[node.agent.level] >= childRank),
+      ...view.band.labels.filter(
+        (node) => LABEL_RANK[node.agent.level] >= view.minLevel && !focus.litIds.has(node.agent.id),
+      ),
+    ];
+    const kept = placeLabels(candidates, frame, mpp, 0);
+    focus.placed = {
+      key: view.cameraKey,
+      lit: [...focus.lineage, ...kept.filter((node) => focus.childIds.has(node.agent.id))],
+      others: kept.filter((node) => !focus.litIds.has(node.agent.id)),
+    };
+  }
+  const placed = focus.placed;
+
+  const out: Layer[] = [];
+  let messages: ScatterplotLayer<Packet> | undefined;
+  let labels: TextLayer<Node> | undefined;
+  for (const layer of layers) {
+    if (layer.id === "swarm-messages") messages = layer as ScatterplotLayer<Packet>;
+    if (layer.id === "swarm-labels") {
+      labels = layer as TextLayer<Node>;
+      // A crossfade from the band's own names to those left beside the lit ones.
+      if (dimmed < 1) out.push(layer.clone({ opacity: 1 - dimmed }) as Layer);
+      if (dimmed > 0) {
+        out.push(
+          layer.clone({
+            id: "swarm-labels-rest",
+            data: placed.others,
+            opacity: DIM_LABEL_OPACITY * dimmed,
+          }) as Layer,
+        );
+      }
+    } else {
+      out.push(layer.clone({ opacity: dimOpacity }) as Layer);
+    }
+  }
+  // Fully faded out (between one branch and the next): only the dimmed tree.
+  if (shown <= 0) return out;
+
+  const lineageColor: [number, number, number, number] = [...colors.accent, 255];
+  const childColor: [number, number, number, number] = [...colors.accent, 150];
+  out.push(
+    new LineLayer<Link>({
+      id: "swarm-links-lit",
+      data: focus.links,
+      getSourcePosition: (link) => link.child.pos,
+      getTargetPosition: (link) => link.parent.pos,
+      getColor: (_link, { index }) => (index < focus.lineageLinks ? lineageColor : childColor),
+      getWidth: (_link, { index }) => (index < focus.lineageLinks ? 3 : 1.5),
+      widthUnits: "pixels",
+      opacity: shown,
+      updateTriggers: {
+        getSourcePosition: t,
+        getTargetPosition: t,
+        getColor: [colors, focus.id],
+        getWidth: focus.id,
+      },
+    }),
+  );
+
+  for (const level of SWARM_LEVELS) {
+    const data = focus.byLevel[level];
+    if (!data.length) continue;
+    // "swarm-agents-" in front: picked and described like the band's own characters.
+    out.push(
+      new SimpleMeshLayer<Node>({
+        id: `swarm-agents-lit-${level}`,
+        data,
+        mesh: meshOf(level),
+        sizeScale: mpp * grow,
+        getPosition: (node) => node.pos,
+        getOrientation: [0, yaw, 0],
+        getScale: (node) => {
+          const base = SIZE_PX[level] * (node === picked ? PICKED_SCALE : LIT_SCALE);
+          const size = base * (still ? 1 : 1 + 0.22 * bump(node, t));
+          return [size, size, size];
+        },
+        getColor: (node) => tint(node.agent, colors),
+        pickable: true,
+        opacity: shown,
+        updateTriggers: { getPosition: t, getScale: t, getColor: colors },
+      }),
+    );
+  }
+
+  if (halo.length) {
+    const radius = pickedSize * grow * 0.62 + 6;
+    const beat = fract(t / HALO_MS);
+    out.push(
+      new ScatterplotLayer<Halo>({
+        id: "swarm-focus-halo",
+        data: halo,
+        getPosition: (ring) => ring.pos,
+        billboard: true,
+        radiusUnits: "pixels",
+        lineWidthUnits: "pixels",
+        stroked: true,
+        filled: false,
+        getRadius: (ring) => (ring.pulse ? radius * (1 + 0.7 * beat) : radius),
+        getLineColor: (ring) =>
+          ring.pulse ? [...colors.accent, Math.round(200 * (1 - beat))] : [...colors.accent, 255],
+        getLineWidth: (ring) => (ring.pulse ? 1.5 : 2),
+        opacity: shown,
+        parameters: { depthCompare: "always" },
+        updateTriggers: {
+          getPosition: t,
+          getRadius: [t, radius],
+          getLineColor: [colors, t],
+        },
+      }),
+    );
+  }
+
+  // The lit messages and names reuse the band's own drawing, at full strength.
+  if (messages && focus.packets.length) {
+    out.push(
+      messages.clone({
+        id: "swarm-messages-lit",
+        data: focus.packets,
+        pickable: false,
+        opacity: shown,
+      }) as Layer,
+    );
+  }
+  if (labels) {
+    out.push(
+      labels.clone({
+        id: "swarm-labels-lit",
+        data: placed.lit,
+        getSize: (node) => (node === picked ? 13.5 : node.agent.level === "regional" ? 13 : 12),
+        getBorderColor: [...colors.accent, 255],
+        getBorderWidth: (node) => (node === picked ? 2 : 1),
+        opacity: shown,
+      }) as Layer,
+    );
+  }
+  return out;
+}
+
+/**
+ * The id of the agent a click or hover picked on one of the swarm's layers, or null: an agent's
+ * character, or a message packet (its sender).
+ */
+export function pickedAgentId({ layer, object }: PickingInfo): string | null {
+  if (!layer || !object) return null;
+  if (layer.id.startsWith("swarm-agents-")) return (object as Node).agent.id;
+  if (layer.id === "swarm-messages") return (object as Packet).from.agent.id;
+  return null;
 }
 
 const LEVEL_NAME: Record<SwarmLevel, string> = {

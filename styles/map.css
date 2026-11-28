@@ -520,64 +520,19 @@
   }
 
   /*
-   * Phones: the sections on top (scrolling sideways when they do not fit), the layers as an icon
-   * stack under them at the right, the legend as a chip under them at the left. The bottom belongs
-   * to the search, so the zoom buttons go (pinch does it) and the (i) sits above the search.
+   * Below 60rem the Civil screen is a phone: the bars on top, a sheet at the bottom. The sections,
+   * the layers and the legend live at the end of that sheet (components/cidadao/map-settings.tsx),
+   * so the map keeps only what is used with it in view.
    */
-  @media (max-width: 40rem) {
+  @media (max-width: 59.99rem) {
     .traffic-map[data-chrome="floating"] {
       --chrome-edge: 0.5rem;
       --chrome-top: 4.5rem;
+      /* The folded sheet (components/cidadao/citizen-sheet.tsx: PEEK_REM). */
+      --chrome-bottom: calc(8rem + env(safe-area-inset-bottom, 0px));
     }
 
-    .map-sections-bar {
-      justify-content: safe center;
-      overflow-x: auto;
-      overscroll-behavior-x: contain;
-      scrollbar-width: none;
-      pointer-events: auto;
-    }
-
-    .map-sections {
-      flex: none;
-    }
-
-    .map-sections [data-slot="segmented-control-item"] {
-      padding-inline: 0.625rem;
-    }
-
-    .map-rail {
-      top: calc(var(--chrome-top) + 3rem);
-      padding: 0.25rem;
-    }
-
-    .map-rail [data-slot="toggle"] {
-      min-height: 2.5rem;
-      padding: 0.3125rem;
-    }
-
-    .map-rail [data-slot="toggle"] .map-layer-icon {
-      width: 1.875rem;
-      height: 1.875rem;
-    }
-
-    .map-rail .map-layer-label {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-
-    .traffic-map[data-chrome="floating"] .map-legend {
-      top: calc(var(--chrome-top) + 3rem);
-      bottom: auto;
-      padding: 0.25rem 0.25rem 0.25rem 0.625rem;
-      border-radius: 999px;
-    }
-
-    .traffic-map[data-chrome="floating"] .map-legend-bands {
+    .traffic-map[data-chrome="floating"] :is(.map-sections-bar, .map-rail, .map-legend) {
       display: none;
     }
   }
@@ -680,8 +635,8 @@
   border: 1px solid var(--line);
   border-radius: 0.875rem;
   background: var(--glass);
-  backdrop-filter: blur(20px) saturate(170%);
   -webkit-backdrop-filter: blur(20px) saturate(170%);
+  backdrop-filter: blur(20px) saturate(170%);
   box-shadow: var(--shadow-pop);
 }
 
@@ -697,8 +652,8 @@
 .traffic-map[data-chrome="floating"] .maplibregl-ctrl-attrib.maplibregl-compact {
   border: 1px solid var(--line);
   background: var(--glass);
-  backdrop-filter: blur(20px) saturate(170%);
   -webkit-backdrop-filter: blur(20px) saturate(170%);
+  backdrop-filter: blur(20px) saturate(170%);
   color: var(--fg);
 }
 
@@ -713,13 +668,14 @@
   }
 }
 
-@media (max-width: 40rem) {
-  .traffic-map[data-chrome="floating"] .maplibregl-ctrl-group {
-    display: none;
-  }
-
+/* On a phone the credit's (i) sits at the left, just above the folded sheet; "Minha localização"
+   has the right, riding the sheet. */
+@media (max-width: 59.99rem) {
   .traffic-map[data-chrome="floating"] .maplibregl-ctrl-bottom-right {
-    bottom: calc(var(--chrome-bottom) + 4.5rem);
+    right: auto;
+    bottom: calc(var(--chrome-bottom) + 0.5rem);
+    left: var(--chrome-edge);
+    align-items: flex-start;
   }
 }
 

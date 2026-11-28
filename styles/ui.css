@@ -213,8 +213,8 @@
 
   /* Dialogs: centered, so they scale from their middle; the backdrop fades with them. */
   [data-slot="dialog-backdrop"] {
-    backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
     transition: opacity 250ms var(--ease-out);
   }
 

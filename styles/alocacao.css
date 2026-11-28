@@ -1,5 +1,5 @@
-/* Alocação de recursos (components/painel/alocacao-panel.tsx): population against fleet, a fold
-   in the city column like the swarm's. */
+/* Alocação de recursos (components/painel/alocacao-panel.tsx): population against fleet, a tab
+   of the Prefeitura's reports panel. */
 @layer components {
   .alocacao-panel {
     display: flex;
@@ -207,14 +207,6 @@
   @media (hover: hover) and (pointer: fine) {
     .alocacao-bairro:not([aria-pressed="true"]):hover {
       background: color-mix(in oklab, var(--fg) 6%, transparent);
-    }
-  }
-
-  /* On a short screen the open fold gives up its minimum height so the column never runs past
-     the viewport; its body scrolls instead (styles/painel.css). */
-  @media (max-height: 44rem) {
-    .traffic-overlay > .swarm-surface[data-open] {
-      min-height: 0;
     }
   }
 

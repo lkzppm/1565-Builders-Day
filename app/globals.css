@@ -13,6 +13,10 @@
 @import "../styles/map-shell.css";
 @import "../styles/vehicle-panel.css";
 @import "../styles/painel.css";
+@import "../styles/painel-shell.css";
+@import "../styles/inspector.css";
+@import "../styles/painel-dock.css";
+@import "../styles/relatorios.css";
 @import "../styles/cidadao.css";
 @import "../styles/swarm.css";
 @import "../styles/alocacao.css";
