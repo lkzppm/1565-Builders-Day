@@ -7,10 +7,12 @@ import { TrafficMap } from "@/components/map/traffic-map";
 import { useTraffic } from "@/components/map/use-traffic";
 import type { MapHighlight } from "@/lib/agent/events";
 import { cityProblems, type Problem } from "@/lib/painel/problems";
+import { applyLlmReading } from "@/lib/swarm/llm-reading";
 import { indexSwarm } from "@/lib/swarm/tree";
 import type { MapSpotlight } from "@/lib/traffic/view";
 import { PanelDock } from "./dock/panel-dock";
 import { Inspector } from "./inspector/inspector";
+import { LlmSwitch, useLlmEnabled } from "./llm-switch";
 import { CityPulse } from "./reports/city-pulse";
 import { ProblemTour } from "./ronda/problem-tour";
 import { useDecisions } from "./ronda/use-decisions";
@@ -25,6 +27,7 @@ import {
   WIDE_QUERY,
 } from "./selection";
 import { useAgent } from "./use-agent";
+import { SwarmLlmContext, useSwarmLlm, useSwarmLlmContext } from "./use-swarm-llm";
 
 const subscribeWide = (listener: () => void) => {
   const query = matchMedia(WIDE_QUERY);
@@ -39,9 +42,13 @@ const subscribeWide = (listener: () => void) => {
  * analyst's chat wait behind two bubble buttons and open as side panels at the right, beside the
  * map or full screen. This component only holds what the pieces share and places them.
  */
-export function Dashboard() {
+function DashboardScreen() {
   const { snapshot, status } = useTraffic();
-  const swarm = useSwarm(snapshot);
+  const rules = useSwarm(snapshot);
+  // The model's reading of the lines and regions, laid over the rule tree by agent id: the map,
+  // the inspector, the reports and "Agora no Rio" all see the same tree.
+  const reading = useSwarmLlmContext()?.reading ?? null;
+  const swarm = useMemo(() => (rules ? applyLlmReading(rules, reading) : null), [rules, reading]);
   const [highlights, setHighlights] = useState<MapHighlight[]>([]);
   const agent = useAgent(setHighlights);
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -139,6 +146,7 @@ export function Dashboard() {
         onSelectAgent={(id) => select({ kind: "agent", id })}
         insetRight={beside ? PANEL_REM : 0}
         spotlight={spotlight}
+        sectionsAddon={<LlmSwitch />}
       >
         <CityPulse
           swarm={swarm}
@@ -182,6 +190,17 @@ export function Dashboard() {
         }}
       />
     </div>
+  );
+}
+
+/** The screen, with the model's reading of the swarm shared with every panel under it. */
+export function Dashboard() {
+  // Null until the stored choice is read: nothing asks the model before that.
+  const llm = useSwarmLlm(useLlmEnabled() === true);
+  return (
+    <SwarmLlmContext value={llm}>
+      <DashboardScreen />
+    </SwarmLlmContext>
   );
 }
 

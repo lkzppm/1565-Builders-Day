@@ -204,7 +204,7 @@ describe("swarmMetrics", () => {
     expect(metrics.attention).toBe(3);
     expect(metrics.awake).toBe(5);
     expect(metrics.messages).toEqual({ relatorio: 2, consulta: 1, diretiva: 1, total: 4 });
-    expect(metrics.authors).toEqual({ rules: 7, models: 1 });
+    expect(metrics.authors).toEqual({ rules: 7, models: 1, simulated: 0 });
   });
 
   it("is all zeros before the first reading", () => {
@@ -218,7 +218,10 @@ describe("swarmMetrics", () => {
 describe("wording", () => {
   it("says who wrote the reports", () => {
     expect(authorshipNote({ rules: 10, models: 0 })).toBe(
-      "Relatórios escritos por regras sobre o GPS ao vivo. Os agentes LLM de cada nível entram com o motor do time.",
+      "Relatórios escritos por regras sobre o GPS ao vivo. Quando o modelo lê o enxame, reescreve só as linhas e as regiões.",
+    );
+    expect(authorshipNote({ rules: 1200, models: 0, simulated: 40 })).toBe(
+      "40 relatórios de uma simulação sem modelo e 1.200 por regras, sobre o GPS ao vivo.",
     );
     expect(authorshipNote({ rules: 1200, models: 3 })).toBe(
       "3 relatórios escritos por agentes LLM e 1.200 por regras, sobre o GPS ao vivo.",

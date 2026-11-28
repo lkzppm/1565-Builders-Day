@@ -31,3 +31,19 @@ export const formatClock = (unixSeconds: number) => clock.format(new Date(unixSe
 /** "1 linha", "3 linhas". */
 export const plural = (value: number, one: string, many: string) =>
   `${formatCount(value)} ${value === 1 ? one : many}`;
+
+const hourMinute = new Intl.DateTimeFormat("pt-BR", {
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "America/Sao_Paulo",
+});
+const cents = new Intl.NumberFormat("pt-BR", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+/** "17:42" from epoch ms, in Rio's time. */
+export const formatHourMinute = (epochMs: number) => hourMinute.format(new Date(epochMs));
+
+/** "US$ 1,38". */
+export const formatUsd = (value: number) => `US$ ${cents.format(value)}`;

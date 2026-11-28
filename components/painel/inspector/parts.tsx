@@ -12,7 +12,9 @@ import {
 } from "@/lib/swarm/tree";
 import type { Swarm, SwarmAgent, SwarmMessage } from "@/lib/swarm/types";
 import type { TrafficSnapshot } from "@/lib/traffic/types";
+import { agentReadNote } from "../llm-words";
 import type { Selection } from "../selection";
+import { useSwarmLlmContext } from "../use-swarm-llm";
 import { rowMotion, SLIDE, Swap } from "./motion";
 import { countOf, reportText, tallyParts } from "./words";
 
@@ -42,6 +44,7 @@ export function useKept<T>(
 
 /** The agent's report sentence and who wrote it: a rule must never pass for a model. */
 export function Report({ agent }: { agent: SwarmAgent }) {
+  const read = agentReadNote(agent, useSwarmLlmContext()?.reading ?? null);
   const text =
     reportText(agent) ||
     (agent.awake ? "Sem relatório nesta leitura." : "Nada a relatar nesta leitura.");
@@ -53,6 +56,7 @@ export function Report({ agent }: { agent: SwarmAgent }) {
         </Swap>
       </p>
       <p className="it-report-author">Relatório escrito por {authorName(agent.author)}</p>
+      {read ? <p className="it-report-author">{read}</p> : null}
     </div>
   );
 }

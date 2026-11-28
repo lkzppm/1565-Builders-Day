@@ -36,6 +36,7 @@ import type { Selection } from "../selection";
 import { LevelGlyph, StateChip } from "../swarm-bits";
 import { BandLegend, EASE_OUT, type Point, SpeedBar, StatTile, Ticker } from "./bits";
 import { Feed } from "./feed";
+import { LlmReadingBar } from "./llm-reading-bar";
 import { useHistory } from "./use-history";
 
 export type ReportsPanelProps = {
@@ -380,7 +381,12 @@ function ReportsContent({
   const feed = (
     <Feed swarm={swarm} index={index} counts={agents.messages} onPick={pick} style={rise(4)} />
   );
-  const honesty = <p className="rp-honesty">{authorshipNote(agents.authors)}</p>;
+  const honesty = (
+    <div className="rp-honesty">
+      <p>{authorshipNote(agents.authors)}</p>
+      <LlmReadingBar />
+    </div>
+  );
   // Fleet against population, from the city's open data (lib/alocacao): its own data, not the swarm's.
   const allocation = (
     <div className="rp-alocacao rp-scroll">

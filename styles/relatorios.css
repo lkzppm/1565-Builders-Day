@@ -337,12 +337,37 @@
   }
 
   .rp-honesty {
+    display: grid;
+    gap: 0.5rem;
     padding: 0.5rem 0.625rem;
     border: 1px dashed var(--line-strong);
     border-radius: 0.5rem;
     color: var(--fg-muted);
     font-size: 0.75rem;
     line-height: 1.45;
+  }
+
+  /* Who read the swarm last, and the button that asks the model now. */
+  .rp-llm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .rp-llm-text {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+
+  .rp-llm-status {
+    color: var(--fg);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rp-llm-error {
+    color: var(--warning);
   }
 
   /* Stat tiles: a label, a number with its unit, and the session's sparkline. */
