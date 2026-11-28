@@ -17,7 +17,7 @@ export function SiteNav() {
     : ({ type: "spring", duration: 0.4, bounce: 0.15 } as const);
 
   return (
-    <nav aria-label="Principal" className="flex items-center gap-1">
+    <nav aria-label="Principal" className="flex items-center gap-1 max-[26rem]:gap-0">
       {NAV.map((link) => {
         const active = pathname === link.href;
         return (

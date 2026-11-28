@@ -19,6 +19,7 @@
 @import "../styles/relatorios.css";
 @import "../styles/cidadao.css";
 @import "../styles/swarm.css";
+@import "../styles/agentes.css";
 @import "../styles/alocacao.css";
 
 /* A route shown again after Next.js kept it hidden comes back as it was left: its entrance does

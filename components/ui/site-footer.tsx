@@ -18,6 +18,7 @@ const NAV_HINT: Record<string, string> = {
   "/": "o que é o RioWay",
   "/painel": "painel do operador",
   "/mapa": "mapa do passageiro",
+  "/agentes": "o que cada agente faz",
 };
 
 // RioWay first: the brand and its question, then where to go, the project and where the data
@@ -51,7 +52,7 @@ export function SiteFooter() {
                 </Link>
               </li>
             ))}
-            {/* Not in NAV: the header has room for three links on a phone. */}
+            {/* Not in NAV: the header has no room for one more link on a phone. */}
             <li>
               <Link href="/previsao" className="footer-link footer-nav-link">
                 Previsão
