@@ -5,7 +5,14 @@ import {
   type Vehicle,
   type VehicleMode,
 } from "@/lib/traffic/types";
-import type { Swarm, SwarmAgent, SwarmLevel, SwarmMessage, SwarmState } from "./types";
+import type {
+  Swarm,
+  SwarmAgent,
+  SwarmFinding,
+  SwarmLevel,
+  SwarmMessage,
+  SwarmState,
+} from "./types";
 
 // The agent tree computed by RULES from one live GPS reading. The team's engine runs the same
 // four levels with an LLM agent per scope (docs/SPEC.md section 3), but its runtime is not here
@@ -21,7 +28,7 @@ const STOPPED_KMH = 3;
 /** Two fixes closer than this are the same place (m). */
 const SAME_PLACE_M = 30;
 /** Two vehicles of a line and direction closer than this run together (m). */
-const BUNCH_M = 400;
+export const BUNCH_M = 400;
 /** Side of the grid square a corridor is looked for in (m). */
 const STRETCH_M = 1500;
 /** Distinct lines a square needs to be a shared stretch. */
@@ -270,6 +277,7 @@ export function buildSwarm(
       mode: line.mode,
       vehicleId: null,
       children: line.vehicles.length,
+      ...withFindings(lineFindings(line)),
     });
   }
 
@@ -282,7 +290,7 @@ export function buildSwarm(
   const stretchState = new Map<string, SwarmState>();
   for (const stretch of stretches) {
     const children = linesByStretch.get(stretch.id) ?? [];
-    const { state, summary } = stretchVerdict(stretch);
+    const { state, summary, finding } = stretchVerdict(stretch);
     stretchState.set(stretch.id, state);
     add({
       id: stretch.id,
@@ -299,6 +307,7 @@ export function buildSwarm(
       mode: null,
       vehicleId: null,
       children: children.length,
+      ...withFindings(finding ? [finding] : []),
     });
   }
 
@@ -326,6 +335,19 @@ export function buildSwarm(
       mode: null,
       vehicleId: null,
       children: children.length,
+      ...withFindings(
+        critical + attention > 0
+          ? [
+              {
+                kind: "regiao",
+                corridors: children.length,
+                critical,
+                attention,
+                alertLines: alertLines.length,
+              },
+            ]
+          : [],
+      ),
     });
   }
 
@@ -622,8 +644,41 @@ function lineSummary(line: LineRead): string {
   return `${line.line}: ${count}, mediana de ${kmh.format(line.medianKmh)} km/h`;
 }
 
+/** The key is left out when there is nothing, so an agent with no finding is the same object. */
+const withFindings = (findings: SwarmFinding[]): { findings?: SwarmFinding[] } =>
+  findings.length ? { findings } : {};
+
+/** The evidence behind a line's summary: its bunches, biggest first, then its slowness. */
+function lineFindings(line: LineRead): SwarmFinding[] {
+  const bunches: SwarmFinding[] = line.bunches
+    .map((bunch) => {
+      const vehicles = bunch.map((read) => read.vehicle);
+      const anchor = anchorOf(vehicles);
+      return {
+        kind: "comboio" as const,
+        place: nearestPlace(bunch[0].vehicle.lng, bunch[0].vehicle.lat).name,
+        lng: anchor.lng,
+        lat: anchor.lat,
+        vehicles: vehicles.map((vehicle) => vehicle.id).sort(compareIds),
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.vehicles.length - a.vehicles.length ||
+        compareIds(a.place, b.place) ||
+        compareIds(a.vehicles[0], b.vehicles[0]),
+    );
+  if (!line.slow) return bunches;
+  const measured = line.vehicles.filter((read) => !read.estimated).length;
+  return [...bunches, { kind: "linha_lenta", medianKmh: line.medianKmh, vehicles: measured }];
+}
+
 /** Whose slowness it is: a stretch is slow only when the slow vehicles belong to 2 lines or more. */
-function stretchVerdict(stretch: StretchRead): { state: SwarmState; summary: string } {
+function stretchVerdict(stretch: StretchRead): {
+  state: SwarmState;
+  summary: string;
+  finding?: SwarmFinding;
+} {
   const name = `Corredor ${stretch.place}`;
   if (!stretch.vehicles.length) {
     return { state: "ok", summary: `${name}: sem corredor compartilhado nesta leitura` };
@@ -633,9 +688,28 @@ function stretchVerdict(stretch: StretchRead): { state: SwarmState; summary: str
   const share = slow.length / stretch.vehicles.length;
   const total = `${stretch.vehicles.length} veículos de ${stretch.lines.size} linhas`;
   if (slowLines.size >= 2 && share >= 0.4) {
+    let west = Number.POSITIVE_INFINITY;
+    let south = Number.POSITIVE_INFINITY;
+    let east = Number.NEGATIVE_INFINITY;
+    let north = Number.NEGATIVE_INFINITY;
+    for (const vehicle of stretch.vehicles) {
+      west = Math.min(west, vehicle.lng);
+      south = Math.min(south, vehicle.lat);
+      east = Math.max(east, vehicle.lng);
+      north = Math.max(north, vehicle.lat);
+    }
     return {
       state: share >= 0.6 ? "critico" : "atencao",
       summary: `${name}: ${percent.format(share)} lentos em ${slowLines.size} linhas, a lentidão é do corredor (${total})`,
+      finding: {
+        kind: "corredor_lento",
+        share,
+        slow: slow.length,
+        vehicles: stretch.vehicles.length,
+        lines: stretch.lines.size,
+        slowLines: ([...slowLines] as string[]).sort(compareIds),
+        bounds: [west, south, east, north],
+      },
     };
   }
   if (slowLines.size === 1 && slow.length >= 2) {
