@@ -17,9 +17,11 @@ import {
 } from "maplibre-gl";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { MapHighlight } from "@/lib/agent/events";
+import type { Swarm } from "@/lib/swarm/types";
 import { SECTIONS, type SectionId } from "@/lib/traffic/sections";
 import { SMTR_ATTRIBUTION } from "@/lib/traffic/smtr-attribution";
 import type { TrafficSnapshot } from "@/lib/traffic/types";
+import type { MapLayerId } from "./frame";
 import { buildMapStyle, type MapColors, readMapColors } from "./map-style";
 import { trafficLayers, trafficTooltip } from "./traffic-layers";
 
@@ -30,6 +32,10 @@ type Props = {
   /** Labeled pins; the camera moves to fit them whenever they change. */
   highlights?: MapHighlight[];
   initialSection?: SectionId;
+  /** The agent tree to draw (components/map/swarm). Without it the "agentes" layer is not offered. */
+  swarm?: Swarm | null;
+  /** The layers that start switched on. Default: all of them. */
+  defaultLayers?: readonly MapLayerId[];
   /** Panels drawn over the map. */
   children?: ReactNode;
 };

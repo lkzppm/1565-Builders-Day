@@ -1,0 +1,21 @@
+/* The Civil screen (components/cidadao): line search over the map. */
+@layer components {
+  .citizen-summary {
+    color: var(--fg-muted);
+    font-size: 0.875rem;
+  }
+
+  .citizen-summary strong {
+    color: var(--fg);
+    font-size: 1.125rem;
+  }
+
+  .citizen-vehicles {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-height: 0;
+    max-height: 14rem;
+    overflow-y: auto;
+  }
+}

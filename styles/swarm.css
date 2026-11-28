@@ -1,0 +1,8 @@
+/* The agent swarm drawn over the map (components/map/swarm): its panel and message feed. */
+@layer components {
+  .swarm-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+}

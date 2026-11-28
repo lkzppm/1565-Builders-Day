@@ -1,0 +1,29 @@
+/* What the pages float over the map: the overlay column and the panel surface. */
+@layer components {
+  /* Everything drawn over the map: a column on the left that lets clicks through its gaps. */
+  .traffic-overlay {
+    position: absolute;
+    z-index: 2;
+    inset: 5rem auto 1rem 1rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1rem;
+    width: min(27rem, calc(100% - 2rem));
+    pointer-events: none;
+  }
+
+  .traffic-overlay > * {
+    pointer-events: auto;
+  }
+
+  .traffic-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-height: 0;
+    padding: 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+}

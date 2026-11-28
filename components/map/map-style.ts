@@ -15,6 +15,10 @@ const TOKENS = {
   medium: "var(--warning)",
   free: "var(--success)",
   brt: "var(--accent)",
+  accent: "var(--accent)",
+  accent2: "var(--accent-2)",
+  fg: "var(--fg)",
+  raised: "var(--bg-raised)",
 } as const;
 
 export type MapColors = Record<keyof typeof TOKENS, Rgb>;
