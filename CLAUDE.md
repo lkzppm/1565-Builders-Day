@@ -16,7 +16,7 @@ This repo is for **Builders Day · 1565 × Taicor** (Rio, 2026-11-28): build wit
 | `spec/03-rio-context.md`    | Prefeitura do Rio data and APIs, earlier city hackathons                    |
 | `spec/04-problem-intake.md` | Intake template, timebox, submission checklist                              |
 | `spec/05-traffic-3d.md`     | 3D traffic map: prior art, live SMTR feeds, what is wired, agent proposal   |
-| `spec/07-celular.md`        | Phone screen of /mapa: location, bottom sheet, passenger reports (pt-BR)    |
+| `spec/07-celular.md`        | Phone screen of /mapa: location, A-to-B trip planner, reports (pt-BR)       |
 | `spec/problem.md`           | The brief, verbatim, once it exists. It outranks everything else in `spec/` |
 
 What the event requires of the product:
