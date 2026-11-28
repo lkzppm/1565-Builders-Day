@@ -49,7 +49,7 @@ A lógica do projeto (dados, mapa, agente, painéis) foi escrita no evento, a pa
 
 ## Deploy
 
-_Link a preencher._
+https://rioway.vercel.app
 
 **Para testar:** abra `/painel`, clique em "Analisar a cidade agora" e acompanhe o agente consultar a frota, marcar os pontos no mapa e registrar propostas. Aprove ou recuse uma proposta. Depois abra `/mapa`, digite uma linha (por exemplo `474`) e siga um veículo.
 

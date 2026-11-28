@@ -51,6 +51,8 @@ What the event requires of the product:
 - **Merge commits, never squash or rebase-merge**: the judges review the commit history, so every commit keeps its author and its real time.
 - Commit messages: `type(scope): what changed`, lowercase, imperative.
 
+**CI and deploy.** GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request into `dev` or `main` and on pushes to both: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm shaders` (on a software Vulkan driver) and `pnpm build`, on Node 26. A red run blocks the merge. Production deploys only from `main`, through Vercel's Git integration (project `rioway`, https://rioway.vercel.app); `vercel.json` and the project's Ignored Build Step turn off deployments for every other branch and pull request, so `dev` is never deployed. Biome does not check formatting in `engine/` and `docs/`, and in `engine/` it also skips `noAssignInExpressions`, `useIterableCallbackReturn` and import sorting; every other lint rule still runs there.
+
 ## Where things are
 
 | Path                                | What                                                                                |
