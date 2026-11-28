@@ -9,7 +9,7 @@ import { Page } from "@/components/ui/page";
 // (components/landing/*-figure.tsx) whose still frame already tells the story.
 export default function HomePage() {
   return (
-    <Page>
+    <Page className="landing-page">
       <section className="hero">
         <HeroBackdrop className="absolute inset-0" />
         <HeroScene className="hero-scene" />
