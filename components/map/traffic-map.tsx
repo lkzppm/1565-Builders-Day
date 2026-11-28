@@ -32,6 +32,7 @@ import {
   BusIcon,
   CongestionIcon,
   MetroIcon,
+  RegionsIcon,
   RouteIcon,
 } from "@/components/ui/icons";
 import type { MapHighlight } from "@/lib/agent/events";
@@ -58,7 +59,7 @@ type Props = {
   initialSection?: SectionId;
   /** The agent tree to draw (components/map/swarm). Without it the "agentes" layer is not offered. */
   swarm?: Swarm | null;
-  /** The layers that start switched on. Default: all of them. */
+  /** The layers that start switched on. Default: all of them but the regions. */
   defaultLayers?: readonly MapLayerId[];
   /** Controlled layers: with this, the map shows exactly these and reports every toggle. */
   layers?: readonly MapLayerId[];
@@ -81,6 +82,7 @@ const LAYER_LABELS: Record<MapLayerId, string> = {
   metro: "Metrô",
   trajetos: "Trajetos",
   lentidao: "Lentidão",
+  regioes: "Regiões",
   agentes: "Agentes",
 };
 
@@ -92,6 +94,8 @@ const LAYER_HINTS: Record<MapLayerId, string> = {
   metro: "Metrô: posição estimada pela grade horária",
   trajetos: "Trajetos: trajeto planejado das linhas",
   lentidao: "Lentidão: onde ônibus e BRT andam devagar",
+  // A split of straight cuts that the agents work by: it must not pass for the city's limits.
+  regioes: "Regiões operacionais do RioWay: divisão aproximada, não é o limite oficial",
   agentes: "Agentes: o enxame que vigia a cidade",
 };
 
@@ -101,6 +105,7 @@ const LAYER_ICONS: Record<MapLayerId, ComponentType<SVGProps<SVGSVGElement>>> = 
   metro: MetroIcon,
   trajetos: RouteIcon,
   lentidao: CongestionIcon,
+  regioes: RegionsIcon,
   agentes: BotIcon,
 };
 
@@ -111,6 +116,9 @@ const FOCUS_PADDING = {
   phone: { top: 8, bottom: 0, left: 1.5, right: 1.5 },
 };
 const FOCUS_MS = 1400;
+
+// The regions are a reference drawing, asked for on purpose: every other layer starts on.
+const DEFAULT_LAYERS = MAP_LAYERS.filter((id) => id !== "regioes");
 
 // The vehicle panel's width plus the gap at the screen's edge (styles/map.css: --side-width).
 const SIDE_REM = 23;
@@ -182,7 +190,7 @@ export function TrafficMap({
   const overlay = useRef<MapboxOverlay | null>(null);
   const [section, setSection] = useState<SectionId | null>(initialSection);
   const [ownLayers, setOwnLayers] = useState<MapLayerId[]>(() => [
-    ...(defaultLayers ?? MAP_LAYERS),
+    ...(defaultLayers ?? DEFAULT_LAYERS),
   ]);
   const layers = controlled ?? ownLayers;
   const setLayers = (next: MapLayerId[]) => {
@@ -200,7 +208,7 @@ export function TrafficMap({
     dataVersion: 0,
     frame: 0,
     line: null,
-    layers: new Set(controlled ?? defaultLayers ?? MAP_LAYERS),
+    layers: new Set(controlled ?? defaultLayers ?? DEFAULT_LAYERS),
     swarm: undefined,
     cells: [],
     busLines: null,

@@ -113,6 +113,10 @@
     --swatch: var(--band-slow);
   }
 
+  [data-layer="regioes"] {
+    --swatch: var(--region-centro);
+  }
+
   [data-layer="agentes"] {
     --swatch: var(--accent);
   }

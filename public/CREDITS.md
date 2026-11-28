@@ -10,6 +10,7 @@ Imagens e marcas de terceiros usadas no RioWay. A logomarca da Prefeitura do Rio
 
 - Posições de ônibus e BRT, nomes e trajetos das linhas: SMTR, Prefeitura do Rio de Janeiro (`dados.mobilidade.rio`).
 - Traçado e estações do metrô (`lib/traffic/metro-lines.json`) e o mapa de fundo: © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright), licença ODbL; mapa servido pelo OpenFreeMap.
+- Contorno do município do Rio de Janeiro (`lib/traffic/regions.json`, base da camada Regiões): © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright), licença ODbL, via Nominatim. A divisão em regiões é a regra operacional do RioWay, aproximada, não o limite oficial.
 
 ## Feito pelo time
 

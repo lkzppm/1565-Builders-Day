@@ -208,6 +208,15 @@ export function CongestionIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+export function RegionsIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <rect x="2" y="2" width="12" height="12" rx="2.5" />
+      <path d="M7 2v4.75L2 9M7 6.75 10 14M7 6.75l7-1.25" />
+    </Icon>
+  );
+}
+
 export function InfoIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>

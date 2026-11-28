@@ -1,8 +1,21 @@
 import type { Layer, PickingInfo } from "@deck.gl/core";
-import { ColumnLayer, IconLayer, PathLayer, ScatterplotLayer } from "@deck.gl/layers";
+import {
+  ColumnLayer,
+  IconLayer,
+  PathLayer,
+  ScatterplotLayer,
+  SolidPolygonLayer,
+  TextLayer,
+} from "@deck.gl/layers";
 import { SimpleMeshLayer } from "@deck.gl/mesh-layers";
 import type { BusLinePath } from "@/lib/traffic/bus-lines";
 import { METRO_LINES, type MetroLine } from "@/lib/traffic/metro";
+import {
+  type LngLat,
+  REGION_BORDERS,
+  REGION_SHAPES,
+  type RegionShape,
+} from "@/lib/traffic/regions";
 import { speedBand, type TrafficCell, type Vehicle, type VehicleMode } from "@/lib/traffic/types";
 import type { MapLayerId } from "./frame";
 import type { MapColors } from "./map-style";
@@ -162,7 +175,71 @@ function pathsOf(all: BusLinePath[], line: string) {
   return picked.paths;
 }
 
+const REGION_COLOR: Record<string, keyof MapColors> = {
+  centro: "regionCentro",
+  "zona-sul": "regionZonaSul",
+  "zona-norte": "regionZonaNorte",
+  "barra-jacarepagua": "regionBarra",
+  "zona-oeste": "regionZonaOeste",
+};
+type RegionPiece = { region: RegionShape; ring: LngLat[] };
+const REGION_PIECES: RegionPiece[] = REGION_SHAPES.flatMap((region) =>
+  region.pieces.map((ring) => ({ region, ring })),
+);
+
+// The regions never move: their layers are built once per theme and handed to deck.gl as the same
+// objects every frame, so it has nothing to diff.
+// Close in, deck.gl's canvas lies over MapLibre's buildings, so the wash steps back to a trace.
+let regionLayers: { version: number; near: boolean; layers: Layer[] } | null = null;
+function regionsOf(colors: MapColors, version: number, near: boolean) {
+  if (regionLayers?.version === version && regionLayers.near === near) return regionLayers.layers;
+  const tint = (region: RegionShape) => colors[REGION_COLOR[region.id] ?? "regionZonaNorte"];
+  regionLayers = {
+    version,
+    near,
+    layers: [
+      new SolidPolygonLayer<RegionPiece>({
+        id: "regions-fill",
+        data: REGION_PIECES,
+        getPolygon: (piece) => piece.ring,
+        getFillColor: (piece) => [...tint(piece.region), near ? 14 : 40],
+      }),
+      new PathLayer<LngLat[]>({
+        id: "regions-borders",
+        data: REGION_BORDERS,
+        getPath: (border) => border,
+        getColor: [...colors.fg, 70],
+        getWidth: 1.25,
+        widthUnits: "pixels",
+        capRounded: true,
+      }),
+      new TextLayer<RegionShape>({
+        id: "regions-labels",
+        data: REGION_SHAPES,
+        characterSet: "auto",
+        fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif",
+        fontWeight: 600,
+        getText: (region) => region.name,
+        getPosition: (region) => region.anchor,
+        getSize: 13,
+        sizeUnits: "pixels",
+        getColor: [...colors.fg, 190],
+        getTextAnchor: "middle",
+        getAlignmentBaseline: "center",
+        fontSettings: { sdf: true },
+        outlineWidth: 0.25,
+        outlineColor: [...colors.bg, 230],
+        // Drawn at ground level like the wash under it: without this the pitched ground cuts
+        // through the glyphs.
+        parameters: { depthCompare: "always" },
+      }),
+    ],
+  };
+  return regionLayers.layers;
+}
+
 /**
+ * Regions (off by default): the agents' operational split, a faint wash under everything else.
  * Columns: one per grid cell, as tall as the cell is busy and colored by how slowly it moves
  * (city zoom only: close in they would hide the vehicles). Bus and BRT lines: their planned paths
  * as a faint network, or the picked line alone, drawn strong. Buses and BRT: dots far out, models
@@ -174,6 +251,16 @@ export function trafficLayers(scene: SceneInput): Layer[] {
   const near = scene.zoom >= MESH_ZOOM;
   const out: Layer[] = [];
   const bandColor = (vehicle: Vehicle) => colors[speedBand(vehicle.speedKmh)];
+
+  if (layers.has("regioes")) {
+    const regions = regionsOf(colors, scene.colorVersion, near);
+    // The regional agents stand at the same anchors with their region's name: one label is enough.
+    out.push(
+      ...(layers.has("agentes")
+        ? regions.filter((layer) => layer.id !== "regions-labels")
+        : regions),
+    );
+  }
 
   if (layers.has("lentidao")) {
     out.push(

@@ -26,6 +26,11 @@ const TOKENS = {
   L1: "var(--metro-1)",
   L2: "var(--metro-2)",
   L4: "var(--metro-4)",
+  regionCentro: "var(--region-centro)",
+  regionZonaSul: "var(--region-zona-sul)",
+  regionZonaNorte: "var(--region-zona-norte)",
+  regionBarra: "var(--region-barra)",
+  regionZonaOeste: "var(--region-zona-oeste)",
 } as const;
 
 export type MapColors = Record<keyof typeof TOKENS, Rgb>;

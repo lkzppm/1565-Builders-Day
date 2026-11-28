@@ -2,7 +2,15 @@
 // lib so the search index (lib/search) and the map (components/map) share one vocabulary.
 
 /** The layers a person can switch on and off over the map. */
-export const MAP_LAYERS = ["onibus", "brt", "metro", "trajetos", "lentidao", "agentes"] as const;
+export const MAP_LAYERS = [
+  "onibus",
+  "brt",
+  "metro",
+  "trajetos",
+  "lentidao",
+  "regioes",
+  "agentes",
+] as const;
 export type MapLayerId = (typeof MAP_LAYERS)[number];
 
 /**

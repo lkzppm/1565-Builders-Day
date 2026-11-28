@@ -56,6 +56,15 @@ describe("trafficLayers gating", () => {
     expect(ids([], { line: "474" })).toEqual(["bus-lines"]);
   });
 
+  it("draws the regions only when their layer is on, under everything else", () => {
+    const regions = ["regions-fill", "regions-borders", "regions-labels"];
+    expect(ids(["onibus", "trajetos"])).not.toEqual(expect.arrayContaining(["regions-fill"]));
+    expect(ids(["regioes"])).toEqual(regions);
+    expect(ids(["onibus", "regioes"])).toEqual([...regions, "vehicles-onibus-dots"]);
+    // The regional agents already name their regions.
+    expect(ids(["regioes", "agentes"])).toEqual(["regions-fill", "regions-borders"]);
+  });
+
   it("rings the selected vehicle", () => {
     expect(ids(["onibus"], { selected: "bus-1" })).toEqual([
       "selected-halo",
