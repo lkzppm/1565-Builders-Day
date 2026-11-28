@@ -9,7 +9,7 @@ import { SwarmFigure } from "./swarm-figure";
 // labels. Rhythm: a centred centrepiece (the swarm), two split sections that alternate sides
 // (arrival time, events), and the two doors.
 
-export function Head({
+function Head({
   id,
   eyebrow,
   title,

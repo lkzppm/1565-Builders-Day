@@ -18,7 +18,7 @@ const G = Y - 3;
 const W = 56;
 const LANE_W = 440;
 
-export function Road() {
+function Road() {
   return (
     <line x1={8} y1={Y} x2={432} y2={Y} className="v-road" strokeWidth={6} strokeLinecap="round" />
   );
@@ -26,7 +26,7 @@ export function Road() {
 
 // The lane's two ends, where traffic fades in and out: an alpha mask (only opacity counts, so
 // no colour), applied to the moving parts only. Narrow enough that the still frame is untouched.
-export function Fade({ id }: { id: string }) {
+function Fade({ id }: { id: string }) {
   return (
     <defs>
       <linearGradient
@@ -69,7 +69,7 @@ function Mark({ d }: { d: string }) {
   );
 }
 
-export function RaisedFlag({ period, delay }: { period: number; delay: number }) {
+function RaisedFlag({ period, delay }: { period: number; delay: number }) {
   return (
     <g className="lp lp-flag" style={loop(period, delay)}>
       <Flag x={420} y={20} r={11} />
