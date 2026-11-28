@@ -82,7 +82,11 @@ export type Leaves = { text: string; kind: "live" | "estimated" | "none" | "time
 /** When the first ride leaves the boarding place, and what that is based on. */
 export function leaves(opcao: Opcao): Leaves {
   const first = opcao.pernas.find(bus);
-  if (!first) return { text: "só a pé", kind: "walk" };
+  if (!first) {
+    const meters = opcao.pernas[0]?.metros;
+    const far = meters === undefined ? "" : ` · ${distanceText(meters)} em linha reta`;
+    return { text: `só a pé${far}`, kind: "walk" };
+  }
   if (metro(first)) {
     const every = first.intervalo_s ? `trem a cada ~${minutes(first.intervalo_s)} min` : "trem";
     return { text: `${every} · grade horária`, kind: "timetable" };
@@ -153,8 +157,12 @@ export function stepsOf(opcao: Opcao): Step[] {
 export const HONESTY =
   "Caminho estimado, embarque aproximado. Sua localização não sai do aparelho.";
 
+export const WALK_HONESTY =
+  "Caminho a pé estimado: a distância em linha reta, com folga para as ruas. Sua localização não sai do aparelho.";
+
 /** The foot line of the options: what the numbers are made of, the timetable when it is used. */
 export function honestyText(opcao: Opcao | null): string {
+  if (opcao && !opcao.pernas.some(bus)) return WALK_HONESTY;
   return opcao?.pernas.some(metro) ? `${HONESTY} Metrô pela grade horária.` : HONESTY;
 }
 

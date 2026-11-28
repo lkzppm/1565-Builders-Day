@@ -68,12 +68,24 @@ describe("planLight", () => {
     expect(on - off).toBeGreaterThanOrEqual((option.pernas[2].duracao_s + 60) * 1000 - 1000);
   });
 
-  it("offers walking under 1 km, says when nothing connects, and refuses outside Rio", () => {
+  it("offers the walk up to about an hour, says when nothing connects, and refuses outside Rio", () => {
     const data = { snapshot: null, previous: null, busLines: line100 };
     const close = planLight(place(500, 60), place(1200, 60), NOW, data);
     expect(close.opcoes.some((option) => option.id === "a-pe" && option.pernas.length === 1)).toBe(
       true,
     );
+    // 3 km in a straight line is 52 minutes at the engine's pace: still offered, one leg, no line.
+    const far = planLight(place(500, 60), place(3500, 60), NOW, data);
+    const walk = far.opcoes.find((option) => option.id === "a-pe");
+    expect(walk?.linhas).toEqual([]);
+    expect(walk?.pernas[0].metros).toBe(3000);
+    expect(walk?.duracao_s).toBe(Math.round((3000 * 1.25) / 1.2));
+    // The walk is listed beside the rides, never instead of one, and by arrival alone: a ride that
+    // gets there first stays ahead of it even with no vehicle in sight.
+    expect(far.opcoes.filter((option) => option.id !== "a-pe").length).toBeGreaterThan(0);
+    expect(far.opcoes[0].confianca).toBe("baixa");
+    expect(far.opcoes[0].chegada_s).toBeLessThan(walk?.chegada_s ?? 0);
+    expect(far.opcoes.at(-1)?.id).toBe("a-pe");
 
     const nowhere = planLight(place(500, 60), place(500, 5000), NOW, data);
     expect(nowhere.opcoes).toEqual([]);
