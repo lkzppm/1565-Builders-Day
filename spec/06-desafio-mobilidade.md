@@ -20,7 +20,7 @@ Build, in 6h30, a prototype with AI agents that answers in real time: **when the
 
 Bonus: publish the result as a GTFS-realtime feed (Trip Updates, Vehicle Positions, Service Alerts).
 
-**Team decision (2026-11-28, 12:20): RioWay is autonomous.** The agents decide the public notice and the fleet directive without an operator approving anything; see `docs/SPEC.md`, section 0. This departs from Level 3 as the brief writes it (an operator accepts, rejects or adjusts, recorded in `decisoes.csv`). What to deliver for `decisoes.csv` is open decision 1 in `docs/SPEC.md`, section 10. Do not build an approval step or copy that promises one.
+**Team decision (2026-11-28, 12:20): RioWay is autonomous.** The agents decide the public notice and the fleet directive without an operator approving anything; see `docs/SPEC.md`, section 0. This departs from Level 3 as the brief writes it (an operator accepts, rejects or adjusts, recorded in `decisoes.csv`). What to deliver for `decisoes.csv` is open decision 1 in `docs/SPEC.md`, section 10. Do not build an approval step or copy that promises one. **Update (17:15):** the "Agora no Rio" card got an operator answer per critical problem (Aceitar / Recusar, recorded in the browser, `components/painel/ronda/use-decisions.ts`); the analyst and reviewer flow stays autonomous.
 
 **Users.** The rubric: "Na trilha Prefeitura do Rio é o cidadão e o servidor que opera o serviço." The brief's examples: a passenger picks line and stop and reads the predicted arrival at the simulated time; or, for operations, the judge examines an alert and decides whether it deserves a notice. **The Level 3 operator is a person on the team.** The PDF calls the operators' place the CCO (Centro de Controle Operacional).
 

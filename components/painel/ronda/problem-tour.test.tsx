@@ -197,3 +197,50 @@ test("with no critical problem it says so, and can still be closed", async () =>
   await userEvent.click(within(card()).getByRole("button", { name: "Fechar" }));
   expect(onClose).toHaveBeenCalled();
 });
+
+function DecisionHarness({
+  onDecide,
+}: {
+  onDecide: (id: string, decision: "aceito" | "recusado" | null) => void;
+}) {
+  const [decisions, setDecisions] = useState<
+    Record<string, { id: string; title: string; decision: "aceito" | "recusado"; at: number }>
+  >({});
+  return (
+    <ProblemTour
+      open
+      slides={problems}
+      page={1}
+      onPageChange={() => {}}
+      lost={false}
+      tick={null}
+      onClose={() => {}}
+      onInspect={() => {}}
+      onAsk={() => {}}
+      decisions={decisions}
+      onDecide={(item, decision) => {
+        onDecide(item.id, decision);
+        setDecisions((current) => {
+          const next = { ...current };
+          if (decision) next[item.id] = { id: item.id, title: item.title, decision, at: 0 };
+          else delete next[item.id];
+          return next;
+        });
+      }}
+    />
+  );
+}
+
+test("the operator accepts a problem, the card records it, and the answer can be taken back", async () => {
+  const user = userEvent.setup();
+  const onDecide = vi.fn();
+  render(<DecisionHarness onDecide={onDecide} />);
+  const name = "Linha 483: comboio de 6 ônibus perto de Copacabana";
+  await user.click(screen.getByRole("button", { name: `Aceitar: ${name}` }));
+  expect(onDecide).toHaveBeenLastCalledWith("linha:483", "aceito");
+  expect(screen.getByText(/Aceito pelo operador às/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: `Recusar: ${name}` })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Desfazer" }));
+  expect(onDecide).toHaveBeenLastCalledWith("linha:483", null);
+  expect(screen.getByRole("button", { name: `Recusar: ${name}` })).toBeInTheDocument();
+});
