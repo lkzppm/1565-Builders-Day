@@ -303,7 +303,7 @@ export function veiculosEm(d: Dia, g: Grafo, T: number, maxIdade = 300): Map<str
     const u = ult.get(c.v);
     if (u && t <= u.t) continue;
     let j = i;
-    while (j > 0 && p[3 * (j - 1)] >= t - 600) j--;
+    while (j > 0 && p[3 * (j - 1)] >= t - 600 && p[3 * (j - 1) + 1] < T) j--;
     ult.set(c.v, { c, t, dist: p[3 * i + 2], avanco10: t - p[3 * j] >= 120 ? p[3 * i + 2] - p[3 * j + 2] : null });
   }
   const out = new Map<string, VeiculoPos[]>();
