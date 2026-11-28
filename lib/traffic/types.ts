@@ -8,6 +8,12 @@ export type Vehicle = {
   mode: VehicleMode;
   /** SMTR's internal route key (e.g. O0849AAA0A), not the number painted on the bus. */
   routeId: string | null;
+  /** The number people know the line by (e.g. "474"), from the static GTFS; null if unknown. */
+  line: string | null;
+  /** The line's terminals (e.g. "Jacaré - Copacabana"). */
+  lineName: string | null;
+  /** GTFS direction_id (0 or 1), when the source reports it. */
+  direction: number | null;
   lng: number;
   lat: number;
   speedKmh: number;

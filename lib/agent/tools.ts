@@ -1,0 +1,159 @@
+import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { z } from "zod";
+import { cityOverview, lineDetail, lineStatus, slowSpots } from "@/lib/traffic/analysis";
+import { getTrafficSnapshot } from "@/lib/traffic/snapshot";
+import type { AgentEvent, Proposal } from "./events";
+
+type Emit = (event: AgentEvent) => void;
+
+// One set of tools per request, so each call can report itself to that request's stream. Every
+// tool reads the same cached snapshot (lib/traffic/snapshot.ts): calls within a run agree.
+export function trafficTools(emit: Emit) {
+  let calls = 0;
+  // Wraps a tool body so the page sees the call start and end, and a failure reaches the model
+  // as a readable result it can recover from instead of ending the run.
+  const traced =
+    <Input>(name: string, body: (input: Input) => Promise<{ result: unknown; summary: string }>) =>
+    async (input: Input) => {
+      const id = `${name}-${++calls}`;
+      emit({ type: "tool_start", id, name, input });
+      try {
+        const { result, summary } = await body(input);
+        emit({ type: "tool_end", id, summary });
+        return JSON.stringify(result);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "erro desconhecido";
+        emit({ type: "tool_end", id, summary: `Falhou: ${message}` });
+        return JSON.stringify({
+          erro: `A ferramenta falhou: ${message}. Tente de novo ou siga sem ela.`,
+        });
+      }
+    };
+
+  return [
+    betaZodTool({
+      name: "panorama_da_cidade",
+      description:
+        "Leitura geral de agora: horário da leitura, total de veículos, velocidade média e parcela lenta na cidade, por modo (ônibus, BRT) e por zona. Use primeiro, para saber onde olhar.",
+      inputSchema: z.object({}),
+      eager_input_streaming: true,
+      run: traced("panorama_da_cidade", async () => {
+        const result = cityOverview(await getTrafficSnapshot());
+        return {
+          result,
+          summary: `${result.cidade.veiculos} veículos, média de ${result.cidade.velocidade_media_kmh} km/h`,
+        };
+      }),
+    }),
+    betaZodTool({
+      name: "pontos_de_lentidao",
+      description:
+        "Quadras de cerca de 400 m onde vários veículos estão lentos ao mesmo tempo, da pior para a melhor, com o bairro mais próximo, coordenadas e as linhas presentes. Use para achar vias congestionadas. Aumente minimo_de_veiculos para ignorar pontos com pouca amostra.",
+      inputSchema: z.object({
+        limite: z.number().int().min(1).max(20).describe("Quantos pontos devolver"),
+        minimo_de_veiculos: z
+          .number()
+          .int()
+          .min(2)
+          .max(30)
+          .describe("Só considera quadras com pelo menos este número de veículos"),
+      }),
+      eager_input_streaming: true,
+      run: traced("pontos_de_lentidao", async ({ limite, minimo_de_veiculos }) => {
+        const result = slowSpots(await getTrafficSnapshot(), limite, minimo_de_veiculos);
+        return { result, summary: `${result.length} pontos` };
+      }),
+    }),
+    betaZodTool({
+      name: "situacao_das_linhas",
+      description:
+        "Ranking das linhas em operação: veículos na rua, velocidade média, parcela lenta e pares em comboio (mesma linha e sentido a menos de 300 m). Ordene por mais_lentas para achar corredores travados, mais_comboios para intervalos desregulados, mais_veiculos para ver onde a frota está concentrada.",
+      inputSchema: z.object({
+        ordenar_por: z.enum(["mais_lentas", "mais_veiculos", "mais_comboios"]),
+        limite: z.number().int().min(1).max(30).describe("Quantas linhas devolver"),
+      }),
+      eager_input_streaming: true,
+      run: traced("situacao_das_linhas", async ({ ordenar_por, limite }) => {
+        const result = lineStatus(await getTrafficSnapshot(), ordenar_por, limite);
+        return { result, summary: `${result.length} linhas, ${ordenar_por.replaceAll("_", " ")}` };
+      }),
+    }),
+    betaZodTool({
+      name: "detalhe_da_linha",
+      description:
+        "Todos os veículos de uma linha agora: onde está cada um, sentido e velocidade. Use antes de propor qualquer ação sobre uma linha, para ver se a lentidão é do corredor inteiro ou de um trecho.",
+      inputSchema: z.object({
+        linha: z.string().describe('Número da linha como o passageiro conhece, por exemplo "474"'),
+      }),
+      eager_input_streaming: true,
+      run: traced("detalhe_da_linha", async ({ linha }) => {
+        const result = lineDetail(await getTrafficSnapshot(), linha);
+        if (!result) {
+          return {
+            result: { erro: `Nenhum veículo da linha ${linha} em operação agora.` },
+            summary: `Linha ${linha}: sem veículos`,
+          };
+        }
+        return { result, summary: `Linha ${result.linha}: ${result.veiculos} veículos` };
+      }),
+    }),
+    betaZodTool({
+      name: "mostrar_no_mapa",
+      description:
+        "Marca lugares no mapa 3D que o operador está vendo e leva a câmera até eles. Substitui as marcações anteriores, então envie todas as que devem ficar visíveis.",
+      inputSchema: z.object({
+        marcacoes: z
+          .array(
+            z.object({
+              lng: z.number().min(-44).max(-43),
+              lat: z.number().min(-23.2).max(-22.6),
+              rotulo: z.string().max(40).describe("Texto curto ao lado da marcação"),
+            }),
+          )
+          .min(1)
+          .max(8),
+      }),
+      eager_input_streaming: true,
+      run: traced("mostrar_no_mapa", async ({ marcacoes }) => {
+        emit({
+          type: "map",
+          highlights: marcacoes.map((mark) => ({
+            lng: mark.lng,
+            lat: mark.lat,
+            label: mark.rotulo,
+          })),
+        });
+        return { result: { ok: true }, summary: marcacoes.map((mark) => mark.rotulo).join(", ") };
+      }),
+    }),
+    betaZodTool({
+      name: "propor_acao",
+      description:
+        "Registra uma recomendação de alocação de recurso para o operador aprovar ou recusar. Não executa nada. Use uma chamada por ação, depois de ter evidência das outras ferramentas.",
+      inputSchema: z.object({
+        tipo: z
+          .enum(["reforco_de_frota", "agente_de_transito", "ajuste_de_intervalo", "comunicado"])
+          .describe(
+            "reforco_de_frota: colocar ônibus reserva numa linha. agente_de_transito: enviar agente a um ponto. ajuste_de_intervalo: pedir ao consórcio que reespace os veículos. comunicado: avisar passageiros.",
+          ),
+        prioridade: z.enum(["alta", "media", "baixa"]),
+        titulo: z.string().max(80).describe("A ação em uma linha, começando pelo verbo"),
+        local: z.string().max(80).describe("Onde, em palavras que o operador reconhece"),
+        linhas: z.array(z.string()).max(8).describe("Linhas afetadas; vazio se não se aplica"),
+        acao: z.string().max(300).describe("O que fazer, concretamente"),
+        evidencia: z.string().max(400).describe("Os números das ferramentas que sustentam a ação"),
+        lng: z.number().nullable().describe("Longitude do ponto, se houver um"),
+        lat: z.number().nullable().describe("Latitude do ponto, se houver um"),
+      }),
+      eager_input_streaming: true,
+      run: traced("propor_acao", async (input) => {
+        const proposal: Proposal = { id: crypto.randomUUID(), ...input };
+        emit({ type: "proposal", proposal });
+        return {
+          result: { registrada: true, situacao: "pendente de aprovação do operador" },
+          summary: input.titulo,
+        };
+      }),
+    }),
+  ];
+}

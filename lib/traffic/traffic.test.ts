@@ -30,7 +30,13 @@ test("decodes the feed, converting m/s to km/h", () => {
     "onibus",
     NOW,
   );
-  expect(bus).toMatchObject({ id: "A1", mode: "onibus", routeId: "O0849AAA0A", speedKmh: 36 });
+  expect(bus).toMatchObject({
+    id: "A1",
+    mode: "onibus",
+    routeId: "O0849AAA0A",
+    line: "849",
+    speedKmh: 36,
+  });
 });
 
 test("drops fixes outside Rio and stale fixes", () => {
@@ -51,6 +57,9 @@ test("aggregates nearby vehicles into one cell", () => {
     id,
     mode: "onibus",
     routeId: null,
+    line: null,
+    lineName: null,
+    direction: null,
     lng,
     lat,
     speedKmh,

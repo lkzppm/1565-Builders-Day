@@ -70,14 +70,14 @@ The registration form asked "Qual tema do Mural você quer resolver?" with these
 
 The photo cuts the right edge of three lines; `[…]` marks where.
 
-| Points | Criterion        | Question, as written                                       |
-| ------ | ---------------- | ---------------------------------------------------------- |
-| 30     | **Impacto real** | Quem vive o problema usaria a solução hoje[…]              |
-| 20     | **Fluxo agêntico** | O agente usa ferramentas e toma decisõe[s…]              |
-| 15     | **Produto**      | O usuário conclui a tarefa e entende o resultado?          |
-| 15     | **Engenharia**   | A solução é confiável e funciona em escala?                |
-| 10     | **Ideia**        | A abordagem traz algo novo e resolve o problema?           |
-| 10     | **Apresentação** | O time mostra como o produto resolve o p[roblema…]         |
+| Points | Criterion          | Question, as written                               |
+| ------ | ------------------ | -------------------------------------------------- |
+| 30     | **Impacto real**   | Quem vive o problema usaria a solução hoje[…]      |
+| 20     | **Fluxo agêntico** | O agente usa ferramentas e toma decisõe[s…]        |
+| 15     | **Produto**        | O usuário conclui a tarefa e entende o resultado?  |
+| 15     | **Engenharia**     | A solução é confiável e funciona em escala?        |
+| 10     | **Ideia**          | A abordagem traz algo novo e resolve o problema?   |
+| 10     | **Apresentação**   | O time mostra como o produto resolve o p[roblema…] |
 
 "Em caso de empate, vence quem tiver a maior nota em impacto real."
 

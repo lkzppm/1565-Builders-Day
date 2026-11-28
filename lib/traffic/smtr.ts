@@ -1,5 +1,9 @@
 import GtfsRealtime from "gtfs-realtime-bindings";
+import routes from "./routes.json";
 import type { Vehicle, VehicleMode } from "./types";
+
+// route id -> [line number, terminals]
+const ROUTES: Record<string, string[]> = routes;
 
 // SMTR's keyless GTFS-Realtime VehiclePositions feeds (CC BY 4.0, tagged beta in the catalog).
 // Measured on 2026-11-28: ~1,500 buses and ~180 BRT vehicles, speed in m/s, fixes up to a few
@@ -30,10 +34,15 @@ export function decodeVehiclePositions(
     if (lng < RIO.west || lng > RIO.east || lat < RIO.south || lat > RIO.north) continue;
     const timestamp = Number(entity.vehicle?.timestamp ?? feed.header.timestamp ?? 0);
     if (nowSeconds - timestamp > MAX_AGE_SECONDS) continue;
+    const routeId = entity.vehicle?.trip?.routeId ?? null;
+    const route = routeId ? ROUTES[routeId] : undefined;
     vehicles.push({
       id: entity.vehicle?.vehicle?.id ?? entity.id,
       mode,
-      routeId: entity.vehicle?.trip?.routeId ?? null,
+      routeId,
+      line: route?.[0] ?? null,
+      lineName: route?.[1] ?? null,
+      direction: entity.vehicle?.trip?.directionId ?? null,
       lng,
       lat,
       speedKmh: Math.round((position.speed ?? 0) * 3.6 * 10) / 10,
