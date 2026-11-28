@@ -326,3 +326,48 @@ Nunca cortar: os dois CSVs de previsão, deploy, relógio simulado visível, age
 | 8 | Repositório público | `git` não está instalado na máquina do líder; instalar e criar o repo antes de 12h (regra 1: 1º commit depois das 10h) | líder |
 | 9 | Superfície dos agentes | Messages API com orquestrador próprio em `engine/agentes/`; Managed Agents só delega um nível e tem 25 subagentes por sessão | líder |
 | 10 | Tetos por tick | 40 ônibus, 20 linhas, 8 corredores, 1 regional por região; pool 16; 45 s. Calibrar com custo e latência medidos às 14h30 | líder |
+
+## 11. Modos de transporte: escopo de hoje e expansões futuras
+
+Hoje o nível de veículo tem dois agentes em escopo: o **Ônibus**, para o ônibus comum, e o **Metrô**. Frescão, BRT e VLT são **expansões futuras**: não entram na entrega de 28/11. Conferido em 28/11 no GTFS oficial (`referencias/gtfs_schedule.zip`) e em `DADOS.md` do repositório do evento.
+
+| Modo | No GTFS (plano) | No GPS do dataset | O que falta para virar agente próprio |
+| --- | --- | --- | --- |
+| Ônibus comum | 432 linhas (`route_type` 700) | Sim (`modo = onibus`) | Em escopo hoje: agente Ônibus |
+| **Metrô** | **Não** está no GTFS | **Não** | Em escopo hoje: agente Metrô. O material do evento não tem trens (não é dado da SMTR); só há 60 pontos de ônibus de integração com "Metrô" no nome, de 7.694. Fonte: dado público se houver, senão simulado (abaixo) |
+| **Ônibus executivo / frescão** | 27 linhas (`route_type` 200) | Provavelmente sim, como `modo = onibus` (não conferido) | Separar pelo `route_type` do traçado e calibrar à parte (menos paradas, tarifa e trajeto próprios). Até lá, se aparecer no GPS com traçado, é tratado como ônibus comum |
+| **BRT (MOBI-Rio)** | 30 linhas (`route_type` 702, agência 20001) | **Não**: só na API ao vivo | Ingerir a API ao vivo, histórico próprio de tempos por trecho e regras de estação e pista exclusiva |
+| **VLT** | **Não** está no GTFS | Sim (`modo = vlt`), mas **sem `shape_id`** | Montar o trajeto do trilho e as paradas, ligar posição por proximidade e definir regras próprias (não desvia de rota; para em cruzamentos) |
+
+**Metrô: fonte de dados em duas etapas (decisão de 28/11).**
+
+1. **Buscar dado público.** Buscas de 12h10 e 12h30: não achamos GTFS nem posição de trens publicados pela MetrôRio. No DATA.RIO oficial (portal ArcGIS da Prefeitura) achamos **estações (41) e traçados (linhas 1, 2 e 4)**, CC BY 4.0, e planilhas de passageiros por estação (dado da MetrôRio, licença a conferir). Baixados em `data/metro/` (fontes em `data/metro/FONTES.md`; a pasta está no `.gitignore`). O mapa já tem um traçado próprio vindo do OpenStreetMap (`lib/traffic/metro-lines.json`, Lucas).
+2. **Se não houver dado de operação, usar dado simulado, o mais próximo da realidade.** Estações e linhas reais (DATA.RIO), e trens, horários e intervalos **gerados** a partir de parâmetros públicos citados no README (horário de operação, intervalo típico por linha e faixa horária).
+
+Regras para o dado simulado:
+
+- **Sempre rotulado.** Na UI, em todo relatório (`fonte: "simulado"`) e no README ("O que é real e o que é simulado"). Nunca apresentado como ao vivo nem como dado da MetrôRio (regra 6 desclassifica resultado fixo apresentado como real).
+- **Reprodutível.** Gerador em código, com semente fixa e parâmetros num arquivo versionado; o mesmo replay dá o mesmo resultado.
+- **Sem nota de precisão.** Não há gabarito de chegada de trem: nenhum número de acerto do agente Metrô é afirmado.
+- **Mesmo contrato.** O agente Metrô segue `TEMPLATE.md`; anomalias simuladas (trem parado, intervalo aberto) são injetadas pelo gerador e declaradas como tal.
+- Fonte externa usada entra no README em "O que veio pronto".
+
+O mapa já simula trens (`lib/traffic/metro.ts`, Lucas) a partir de horário e intervalos publicados, com fontes citadas no código, e de propósito **não** os entrega às ferramentas dos agentes. Reaproveitar esses parâmetros nos agentes exige combinar com ele.
+
+### Hierarquia por modo (decisões de 28/11)
+
+```
+                    Regional
+                       ▲
+                     Rota   ← recebe as duas Linhas
+                 ▲          ▲
+        Linha Ônibus      Linha Metrô
+             ▲                 ▲
+      Agente Ônibus       Agente Metrô
+```
+
+- Um agente por modo, com o **mesmo contrato** de relatório, consulta e evidência (`TEMPLATE.md`). Muda por modo: ferramentas, **lista de diagnósticos travada pelo schema em código**, gatilhos e limiares.
+- Linha Ônibus e Linha Metrô são agentes separados; cada uma só consulta veículos do próprio modo. As duas respondem à **Rota**, que é onde os modos se encontram.
+- **Uso do metrô na demo: passageiro planejando viagem de A a B** (`/ir`). A Rota monta opções com ônibus e metrô (no máximo 1 baldeação, caminhada até 250 m entre ponto e estação), consulta a Linha Metrô antes de recomendar um trecho de metrô e rotula esse trecho como **simulado**. O uso pelo operador (reforço de ônibus quando o metrô para) ficou fora.
+- Fichas: `onibus.md`, `metro.md`, `linha-metro.md`. Mudanças na Rota dependem do dono dela e estão em `docs/agents/status-onibus-metro.md`.
+- Mudar a hierarquia para aceitar filhos de modos diferentes exige acordo do time, e mudar `engine/types.ts`, dos 4 donos.

@@ -1,0 +1,44 @@
+# Status: agentes Ônibus e Metrô
+
+Registro da sessão de análise e desenho de 28/11 (11h45 às 13h), dono Caio (P1). Fichas: `onibus.md`, `metro.md`, `linha-metro.md`. SPEC: seção 11.
+
+## 1. O que foi feito
+
+| Item | Resultado | Verificado? |
+| --- | --- | --- |
+| Pedidos de previsão do evento | `data/mobilidade/caso-principal/pedidos-de-previsao.csv` (42.480) e `caso-adicional/` (226), com `referencias/modelo-previsoes.csv` e `ARQUIVOS.md` | Sim: SHA-256 igual ao publicado; sem chave repetida; nenhum horário preenchido |
+| CSVs de previsão de Pedro (`origin/agentes-hierarquia`, `0f0e26d`) | Conferidos contra os pedidos: 0 faltando, 0 inválidos, 0 duplicados, 0 antes de `feita_em` | Formato sim. **Nota (79,5% a 84,7%) não reproduzida**: faltam GPS e histórico nesta máquina |
+| Dados do metrô | `data/metro/`: 41 estações e 3 traçados (GeoJSON, CC BY 4.0, Prefeitura/DATA.RIO) e 2 planilhas de passageiros (MetrôRio, licença a conferir); fontes em `data/metro/FONTES.md` | GeoJSON sim (contagens e coordenadas WGS84). Planilhas **não abertas** (falta leitor de `.xls`) |
+| GTFS oficial | Lido numa pasta temporária, fora do projeto | Sim: 432 linhas de ônibus (700), 27 frescão (200), 30 BRT (702); sem metrô nem VLT |
+| Documentos | `onibus.md` reescrita; `metro.md` e `linha-metro.md` novas; SPEC seção 11 nova | — |
+
+Nada disso foi para o GitHub: `data/` está no `.gitignore` e nada foi commitado.
+
+## 2. Decisões tomadas
+
+1. **O enunciado mudou às 11h03–11h12:** os CSVs de previsão, `eventos.csv` e `decisoes.csv` passaram a ser **opcionais**; o time escolhe problema, usuário e formato. Os documentos locais em `spec/` ainda dizem obrigatórios.
+2. **Agente Ônibus:** o código mede (posição, ETA, anomalias); o LLM só diagnostica, com 2 ferramentas (`ver_trilha`, `testar_outros_tracados`), e acorda só quando a Linha pergunta. A IA não corrige ETA.
+3. **Modos:** ônibus comum e metrô em escopo hoje; frescão, BRT e VLT são expansões futuras (SPEC seção 11).
+4. **Metrô:** buscar dado público; sem dado de operação, simular o mais próximo da realidade, sempre rotulado como simulado, reprodutível e sem nota de precisão.
+5. **Hierarquia:** um agente de veículo e um de linha por modo; Linha Ônibus e Linha Metrô respondem à Rota.
+6. **Uso do metrô na demo:** passageiro planejando viagem de A a B com ônibus e metrô. Agente Metrô quase só regra.
+
+## 3. Pendências por dono
+
+| Dono | O que precisa | Por quê |
+| --- | --- | --- |
+| Tiago (revisor de Linha) | `consultarFilho` aceitar uma pergunta e acordar o agente Ônibus; incluir o diagnóstico (ex.: `metricas.diagnostico`) em `leituraDoOnibus` | Hoje recebe só o id e lê o relatório de regra; sem isso o LLM do Ônibus nunca roda |
+| Tiago e Pedro (Linha) | Alinhar limiares (fora do traçado 60 x 150 m; parado 300 s/300 m x 480 s/500 m) e quem conta `desvio`/`atraso` | Os dois níveis detectam o mesmo fato com números diferentes |
+| Pedro e Tiago (Rota) | Trechos de metrô no planejador de A a B; ligação estação ↔ pontos de ônibus a até 250 m; consulta à Linha Metrô; rótulo "simulado" | Decisão 6 |
+| Lucas | Usar os parâmetros de `lib/traffic/metro.ts` no gerador dos agentes; escolher uma fonte de traçado (OpenStreetMap do mapa ou DATA.RIO) | O mapa deixou os trens de fora dos agentes de propósito; duas fontes de traçado podem divergir |
+| Líder | `engine/agentes/` (runtime), ainda não existe; dono do gerador do metrô, da Linha Metrô e do Agente Metrô | Tudo de LLM depende do runtime |
+| 4 donos | `autor`, `ferramentas`, `verificacao` e `Consulta` em `engine/types.ts` | Hoje vão no envelope de `engine/linha/conexao.ts` |
+| Pedro e Lucas (Linha e Regional) | Linha envia `frota_ativa`, `frota_planejada`, `cv_headway`, `tempo_ciclo_s`; Regional lê `n_ativa`, `n_plan`, `cv`, `ciclo_s` | Os valores se perdem sem erro |
+| Quem escreve o README | Atribuição "Prefeitura da Cidade do Rio de Janeiro / DATA.RIO" (CC BY 4.0) e OpenStreetMap (ODbL); seção "o que é real e o que é simulado" | Licenças e regra 6 |
+
+## 4. Riscos
+
+- **Tempo:** estimativa de 6 a 7,5 h de trabalho no total (ferramentas do Ônibus 1,5; gerador do metrô 1,5–2; metrô na Rota 1,5–2; Linha Metrô 1; Agente Metrô 0,5–1), contra cerca de 3 h até o congelamento das 16h15. Só cabe dividido entre pessoas. Ordem de corte: LLM do Agente Metrô → consulta da Rota à Linha Metrô → metrô inteiro vira expansão futura.
+- **Dado simulado:** um jurado pode perguntar o que o agente decide sobre dado inventado. Resposta: mostra o fluxo, não prova acerto. O agente Ônibus, com dado real e acerto medido, fica no centro do pitch.
+- **Branch desatualizada:** `feat/agente-onibus` está atrás da `dev`, que mudou a SPEC às 12h20 (sistema autônomo, sem aprovação humana). As edições desta sessão ficaram na seção 11 e nas fichas de ônibus e metrô para reduzir conflito; trazer a `dev` antes de abrir PR.
+- **Windows:** scripts que usam `new URL(...).pathname` (Linha, Regional) geram caminho inválido nesta máquina; o `xz` só existe no Git Bash.
