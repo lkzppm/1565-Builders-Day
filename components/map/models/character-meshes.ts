@@ -10,10 +10,10 @@ import { bounds, cylinder, lathe, type MapMesh, merge, roundedBox, transform } f
 // 0.11 above the head. Depths (dome 0.6, head 0.4) are chosen so the figure still has a body when
 // the camera looks down at 45 to 60 degrees.
 //
-// Shades follow the mesh kit: the head and antenna are 1 and take the agent's state color in full,
+// Shades follow the mesh kit: the head and antenna are 1 and take the agent's rank color in full,
 // the dome is a step darker so head and body stay two parts when they overlap on screen, and the
 // eyes stay dark at 0.1 whatever the tint. Dark eyes on a tinted head keep the whole figure the
-// state color, which is what has to read at 10 px; a dark face plate would turn the head black
+// rank color, which is what has to read at 10 px; a dark face plate would turn the head black
 // from the front.
 
 const HEAD = 1;
