@@ -24,34 +24,56 @@ describe("character meshes", () => {
         expect(mesh.colors.length).toBe(mesh.positions.length);
       });
 
-      it("keeps colors within 0..1 and looks down +Y", () => {
+      it("keeps colors within 0..1 and its dark eyes on the front", () => {
         for (const value of mesh.colors) {
           expect(value).toBeGreaterThanOrEqual(0);
           expect(value).toBeLessThanOrEqual(1);
         }
-        // The dark face plate is on the front of the model.
-        let plateY = 0;
-        let plateVertices = 0;
+        // The eyes are the only dark part, on the face that looks down +Y, in the upper half.
+        let eyeY = 0;
+        let eyeZ = 0;
+        let eyeVertices = 0;
         for (let i = 0; i < mesh.colors.length; i += 3) {
           if (mesh.colors[i] < 0.2) {
-            plateY += mesh.positions[i + 1];
-            plateVertices++;
+            eyeY += mesh.positions[i + 1];
+            eyeZ += mesh.positions[i + 2];
+            eyeVertices++;
           }
         }
-        expect(plateVertices).toBeGreaterThan(0);
-        expect(plateY / plateVertices).toBeGreaterThan(0.1);
+        expect(eyeVertices).toBeGreaterThan(0);
+        expect(eyeY / eyeVertices).toBeGreaterThan(0.15);
+        expect(eyeZ / eyeVertices).toBeGreaterThan(0.5);
+      });
+
+      it("is symmetric left to right", () => {
+        const key = (x: number, y: number, z: number) =>
+          [x, y, z].map((v) => Math.round(v * 1e4) + 0).join(",");
+        const points = new Set<string>();
+        for (let i = 0; i < mesh.positions.length; i += 3) {
+          points.add(key(mesh.positions[i], mesh.positions[i + 1], mesh.positions[i + 2]));
+        }
+        for (let i = 0; i < mesh.positions.length; i += 3) {
+          const mirror = key(-mesh.positions[i], mesh.positions[i + 1], mesh.positions[i + 2]);
+          expect(points.has(mirror)).toBe(true);
+        }
+      });
+
+      it("is built once and cached", () => {
+        expect(characterMesh(level)).toBe(mesh);
       });
     });
   }
 
-  it("draws a visible rank: higher levels are broader", () => {
-    const width = (level: (typeof SWARM_LEVELS)[number]) => {
+  it("draws one character for every level: the layer gives rank by size", () => {
+    const sizes = SWARM_LEVELS.map((level) => {
       const { min, max } = bounds(characterMesh(level));
-      return max[0] - min[0];
-    };
-    expect(width("rota")).toBeGreaterThan(width("linha"));
-    expect(new Set(SWARM_LEVELS.map((level) => characterMesh(level).positions.length)).size).toBe(
-      4,
-    );
+      return [max[0] - min[0], max[1] - min[1], max[2] - min[2]].map((v) => v.toFixed(3)).join();
+    });
+    expect(new Set(sizes).size).toBe(1);
+    // A dome wider than it is deep, about nine tenths of the height across.
+    const { min, max } = bounds(characterMesh("regional"));
+    expect(max[0] - min[0]).toBeGreaterThan(0.85);
+    expect(max[0] - min[0]).toBeLessThan(0.95);
+    expect(max[1] - min[1]).toBeLessThan(max[0] - min[0]);
   });
 });
