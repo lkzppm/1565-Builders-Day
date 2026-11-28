@@ -1,5 +1,7 @@
 import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { analisar, contarFrota, LIMITE_DO_METODO } from "@/lib/alocacao/analise";
+import type { FonteDeDados } from "@/lib/alocacao/types";
 import { cityOverview, lineDetail, lineStatus, slowSpots } from "@/lib/traffic/analysis";
 import type { TrafficSnapshot } from "@/lib/traffic/types";
 import type { AgentEvent, AgentId, ProposalDraft, Review } from "./events";
@@ -109,6 +111,65 @@ export function readTools(context: ToolContext) {
           };
         }
         return { result, summary: `Linha ${result.linha}: ${result.veiculos} veículos` };
+      }),
+    }),
+    betaZodTool({
+      name: "alocacao_de_recursos",
+      description:
+        "Compara onde a frota de ônibus está com onde as pessoas moram (Censo 2022): por região, parcela da população contra parcela da frota, ônibus por 10 mil habitantes e saldo (negativo = faltam ônibus); as transferências entre regiões que igualariam as parcelas; e os 8 bairros com menos oferta, com coordenadas. Use em perguntas sobre onde falta frota, onde sobra, ou como redistribuir os ônibus. Leia o campo limite_do_metodo antes de concluir.",
+      inputSchema: z.object({}),
+      eager_input_streaming: true,
+      run: traced("alocacao_de_recursos", async () => {
+        // Loaded on first use: the loader reads Supabase (or the bundled copy) on the server only.
+        const { carregarAlocacao } = await import("@/lib/alocacao/dados");
+        const dados = await carregarAlocacao();
+        const snapshot = await read().catch(() => null);
+        const analise = analisar(
+          dados.bairros,
+          snapshot ? contarFrota(dados.bairros, snapshot.vehicles) : undefined,
+        );
+        const percent = (share: number) => Math.round(share * 1000) / 10;
+        const result = {
+          frota:
+            analise.fonteFrota === "ao-vivo"
+              ? snapshot?.simulated
+                ? `ônibus contados na reexibição simulada do GPS real da SMTR de ${snapshot.simulated.label}`
+                : "ônibus contados agora no GPS ao vivo da SMTR"
+              : "média de ônibus no GPS do sábado 21/11/2026, 10h-11h30 (conjunto do evento), porque não há leitura ao vivo",
+          populacao_total: analise.populacao,
+          onibus_contados: analise.veiculos,
+          onibus_por_10_mil_hab_cidade: analise.taxaCidade,
+          regioes: analise.regioes.map((regiao) => ({
+            regiao: regiao.nome,
+            populacao: regiao.populacao,
+            pct_populacao: percent(regiao.partePopulacao),
+            pct_frota: percent(regiao.parteFrota),
+            onibus: regiao.veiculos,
+            onibus_por_10_mil_hab: regiao.por10k,
+            saldo_onibus: regiao.saldo,
+          })),
+          transferencias: analise.transferencias,
+          bairros_com_menos_oferta: analise.menosOferta.slice(0, 8).map((bairro) => ({
+            bairro: bairro.nome,
+            regiao: bairro.regiao,
+            populacao: bairro.populacao,
+            onibus: bairro.veiculos,
+            esperado_pela_media: bairro.esperado,
+            saldo_onibus: bairro.saldo,
+            onibus_por_10_mil_hab: bairro.por10k,
+            paradas: bairro.paradas,
+            linhas: bairro.linhas,
+            lng: bairro.lng,
+            lat: bairro.lat,
+          })),
+          limite_do_metodo: LIMITE_DO_METODO,
+          fontes: dados.fontes.map((fonte: FonteDeDados) => fonte.nome),
+        };
+        const pior = analise.regioes.reduce((a, b) => (b.saldo < a.saldo ? b : a));
+        return {
+          result,
+          summary: `${analise.transferencias.length} transferências; mais falta em ${pior.nome} (${analise.fonteFrota === "ao-vivo" ? "frota ao vivo" : "GPS de sábado"})`,
+        };
       }),
     }),
   ];

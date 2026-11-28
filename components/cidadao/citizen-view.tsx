@@ -13,7 +13,7 @@ import {
 } from "react";
 import { MapLegend } from "@/components/map/map-legend";
 import { TrafficMap } from "@/components/map/traffic-map";
-import { useTraffic } from "@/components/map/use-traffic";
+import { type TrafficSource, useTraffic } from "@/components/map/use-traffic";
 import { VehicleFacts, VehiclePanel } from "@/components/map/vehicle-panel";
 import type { Lugar } from "@/lib/cidadao/lugares";
 import { nearby } from "@/lib/cidadao/nearby";
@@ -36,9 +36,11 @@ import { honestyText, optionId } from "./route-format";
 import { SearchResultCard } from "./search-result-card";
 import { focusCenter, initialSearchState, searchReducer } from "./search-state";
 import { SheetWelcome } from "./sheet-welcome";
+import { SimulationMode } from "./simulation-mode";
 import { OriginBar, originProblem, SwapButton } from "./trip-fields";
 import { TripOptions } from "./trip-options";
 import { insideRio, useLocation, useSettledPlace } from "./use-location";
+import { breaksTimeline, useMapReading } from "./use-map-reading";
 import { usePhone, useScreenUnits } from "./use-screen";
 
 const NEARBY_LIMIT = 6;
@@ -77,6 +79,15 @@ function tripBounds(from: Place, to: Place, opcao: Opcao | null): MapFocus {
   return boundsOf(points) as MapFocus;
 }
 
+// The address bar follows the mode, so a simulation can be shared as /mapa?sim=1 (Next.js syncs
+// native history calls with its router).
+function simInUrl(on: boolean) {
+  const url = new URL(window.location.href);
+  if (on) url.searchParams.set("sim", "1");
+  else url.searchParams.delete("sim");
+  window.history.replaceState(null, "", url);
+}
+
 /** What a place is to the sheet: the GPS as one place however far it walks, anything else by where it is. */
 const placeKey = (place: Place) => (place.source === "gps" ? "gps" : `${place.lng},${place.lat}`);
 
@@ -85,7 +96,11 @@ const isPlace = (result: SearchResult | null) =>
 
 /** For someone at a bus stop: from where they are to where they go, and what runs there now. */
 export function CitizenView() {
-  const { snapshot, status } = useTraffic();
+  // "replay": a past Saturday of real SMTR GPS, replayed and labelled as a simulation.
+  const [source, setSource] = useState<TrafficSource>("live");
+  const [simError, setSimError] = useState<string | null>(null);
+  const { snapshot, status } = useTraffic(source);
+  const mapSnapshot = useMapReading(snapshot);
   // Route mode is the default: the two bars, "De" and "Para", are what the person sees first.
   const [state, dispatch] = useReducer(searchReducer, undefined, () => initialSearchState());
   // The vehicle the map rings and follows, and the vehicle card describes.
@@ -111,8 +126,13 @@ export function CitizenView() {
     current: TrafficSnapshot | null;
     previous: TrafficSnapshot | null;
   }>({ current: snapshot, previous: null });
-  if (readings.current !== snapshot) setReadings({ current: snapshot, previous: readings.current });
-  const previous = readings.current === snapshot ? readings.previous : readings.current;
+  // A reading of the other source, or the replay's last frame before it loops, is no "before".
+  const before =
+    readings.current && snapshot && !breaksTimeline(readings.current, snapshot)
+      ? readings.current
+      : null;
+  if (readings.current !== snapshot) setReadings({ current: snapshot, previous: before });
+  const previous = readings.current === snapshot ? readings.previous : before;
   // Every estimate counts from the reading's own time, never from the clock during render.
   const now = snapshot?.fetchedAt ?? 0;
 
@@ -128,6 +148,26 @@ export function CitizenView() {
   const [originFocus, setOriginFocus] = useState(0);
   // Counts swaps: the two bars trade places on screen each time it changes.
   const [swaps, setSwaps] = useState(0);
+
+  function chooseSource(next: TrafficSource) {
+    setSimError(null);
+    setSource(next);
+    simInUrl(next === "replay");
+  }
+
+  // /mapa?sim=1 opens in the simulation. Read after mount: the server render (and hydration) has
+  // no search params here, and useSearchParams would need a Suspense boundary.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("sim") === "1") setSource("replay");
+  }, []);
+
+  // The replay can't be played (not loaded, Supabase down): say so and go back to live.
+  useEffect(() => {
+    if (source !== "replay" || status.state !== "error") return;
+    setSimError(status.message);
+    setSource("live");
+    simInUrl(false);
+  }, [source, status]);
 
   useEffect(() => {
     let live = true;
@@ -176,6 +216,19 @@ export function CitizenView() {
     opcoes.findIndex((opcao: Opcao, i: number) => optionId(opcao, i) === tripId),
   );
   const trip = opcoes[chosenIndex] ?? null;
+  // The planner counts from the reading's wall-clock time; in a simulation the arrival clock is
+  // moved to the simulated one, so "chega às" agrees with the clock on the notice.
+  const shift = snapshot?.simulated ? snapshot.simulated.at - snapshot.fetchedAt : 0;
+  const shownPlano = useMemo(
+    () =>
+      plano && shift !== 0
+        ? {
+            ...plano,
+            opcoes: plano.opcoes.map((opcao) => ({ ...opcao, chegada_s: opcao.chegada_s + shift })),
+          }
+        : plano,
+    [plano, shift],
+  );
 
   // Route mode only: it answers "what passes where I am", next to the bar that says where that is.
   const showNearby =
@@ -383,7 +436,7 @@ export function CitizenView() {
           className="route-refresh"
         >
           <TripOptions
-            plano={plano}
+            plano={shownPlano ?? plano}
             selectedId={trip ? optionId(trip, chosenIndex) : null}
             loading={false}
             onSelect={setTripId}
@@ -523,7 +576,7 @@ export function CitizenView() {
   return (
     <TrafficMap
       chrome="floating"
-      snapshot={snapshot}
+      snapshot={mapSnapshot}
       line={line}
       layers={state.layers}
       onLayersChange={(layers) => dispatch({ type: "layers", layers })}
@@ -626,6 +679,14 @@ export function CitizenView() {
       {picking ? (
         <PickHint target={picking} outside={pickOutside} onCancel={() => setPicking(null)} />
       ) : null}
+      {/* Before the legend: while simulating, a sibling rule hides its "Ao vivo" line. */}
+      <SimulationMode
+        source={source}
+        snapshot={snapshot}
+        status={status}
+        error={simError}
+        onSource={chooseSource}
+      />
       <MapLegend snapshot={snapshot} status={status} />
       {phone ? (
         <CitizenSheet

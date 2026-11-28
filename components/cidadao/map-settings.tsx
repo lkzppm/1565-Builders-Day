@@ -10,6 +10,7 @@ import { SiteAboutBody } from "@/components/ui/site-footer";
 import { SECTIONS } from "@/lib/traffic/sections";
 import { FREE_KMH, SLOW_KMH, type TrafficSnapshot } from "@/lib/traffic/types";
 import { MAP_LAYERS, type MapFocus, type MapLayerId } from "@/lib/traffic/view";
+import { simulationText } from "./simulation-mode";
 
 const clock = new Intl.DateTimeFormat("pt-BR", { timeStyle: "short" });
 // The agents' layer belongs to the Prefeitura screen.
@@ -116,9 +117,11 @@ export function MapSettings({
           <p className="sheet-note" role="status">
             {status.state === "error"
               ? "Sem dados da SMTR agora."
-              : time
-                ? `Ônibus e BRT pelo GPS da SMTR, lido às ${time}. O metrô tem a posição estimada pela grade horária, não é GPS. Os trajetos são o planejado de cada linha.`
-                : "Carregando a frota…"}
+              : snapshot?.simulated
+                ? `${simulationText(snapshot.simulated)}. Não é ao vivo. O metrô tem a posição estimada pela grade horária. Os trajetos são o planejado de cada linha.`
+                : time
+                  ? `Ônibus e BRT pelo GPS da SMTR, lido às ${time}. O metrô tem a posição estimada pela grade horária, não é GPS. Os trajetos são o planejado de cada linha.`
+                  : "Carregando a frota…"}
           </p>
           <div className="sheet-about">
             <SiteAboutBody />

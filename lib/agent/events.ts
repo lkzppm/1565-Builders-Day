@@ -59,6 +59,7 @@ export const TOOL_LABELS: Record<string, string> = {
   pontos_de_lentidao: "Procurando pontos de lentidão",
   situacao_das_linhas: "Comparando as linhas",
   detalhe_da_linha: "Abrindo uma linha",
+  alocacao_de_recursos: "Comparando frota e população",
   mostrar_no_mapa: "Marcando no mapa",
   propor_acao: "Enviando uma decisão ao revisor",
 };

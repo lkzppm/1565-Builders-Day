@@ -8,6 +8,7 @@ import { Map as MapLibreMap, NavigationControl, setWorkerUrl } from "maplibre-gl
 import { useEffect, useRef } from "react";
 import type { MapFrame } from "@/components/map/frame";
 import { buildMapStyle, type MapColors, readMapColors } from "@/components/map/map-style";
+import { mapTip } from "@/components/map/map-tip";
 import { swarmLayers, swarmTooltip } from "@/components/map/swarm/swarm-layers";
 import { SwarmPanel } from "@/components/map/swarm/swarm-panel";
 import { useSwarm } from "@/components/map/swarm/use-swarm";
@@ -32,24 +33,19 @@ function initialView(): View {
   };
 }
 
-const TOOLTIP_STYLE = {
-  padding: "0.375rem 0.625rem",
-  borderRadius: "0.5rem",
-  background: "var(--bg-raised)",
-  boxShadow: "var(--shadow-pop)",
-  color: "var(--fg)",
-  fontSize: "0.8125rem",
-};
-
 function tooltip(info: PickingInfo) {
   const swarm = swarmTooltip(info);
   if (swarm) return swarm;
   if (info.layer?.id !== "demo-vehicles" || !info.object) return null;
   const vehicle = info.object as Vehicle;
-  return {
-    style: TOOLTIP_STYLE,
-    text: `${vehicle.mode === "brt" ? "BRT" : "Ônibus"} ${vehicle.line ?? vehicle.id} · ${Math.round(vehicle.speedKmh)} km/h`,
-  };
+  const brt = vehicle.mode === "brt";
+  return mapTip({
+    icon: brt ? "brt" : "onibus",
+    tint: brt ? "var(--brt-line)" : "var(--bus-line)",
+    kicker: brt ? "BRT" : "Ônibus",
+    title: vehicle.line ?? vehicle.id,
+    facts: [{ text: `${Math.round(vehicle.speedKmh)} km/h` }],
+  });
 }
 
 export function SwarmDemo() {

@@ -45,11 +45,17 @@ export type TrafficCell = {
 };
 
 export type TrafficSnapshot = {
-  source: "smtr-gtfs-rt";
+  /** "replay-smtr": a past day of real SMTR GPS replayed on the wall clock (lib/traffic/replay.ts). */
+  source: "smtr-gtfs-rt" | "replay-smtr";
   /** Unix seconds. */
   fetchedAt: number;
   vehicles: Vehicle[];
   cells: TrafficCell[];
+  /**
+   * Present only on a replay: the real instant of the frame being shown (Unix seconds) and the
+   * day it was recorded, in pt-BR (e.g. "sábado, 21/11/2026"). The UI must say it is a simulation.
+   */
+  simulated?: { at: number; label: string };
 };
 
 export const SLOW_KMH = 10;
