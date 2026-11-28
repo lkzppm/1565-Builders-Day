@@ -1,0 +1,202 @@
+{
+  "quando": "2026-11-28T19:57:43.000Z",
+  "regiao": "zona-norte",
+  "limites": {
+    "veiculo": 60,
+    "linha": 20,
+    "regional": 1
+  },
+  "concorrencia": 8,
+  "interrompido_pelo_prazo": false,
+  "tempo_total_s": 83,
+  "tempo_das_chamadas_s": 45,
+  "chamadas_por_minuto": 107.1,
+  "custo_medido_usd": 0.743,
+  "por_nivel": {
+    "veiculo": {
+      "chamadas": 60,
+      "validas": 60,
+      "erros": [],
+      "ms_media": 3006,
+      "ms_p50": 2958,
+      "ms_p95": 5424,
+      "tokens_entrada_media": 1056,
+      "tokens_saida_media": 141,
+      "usd_media": 0.007035066666666663
+    },
+    "linha": {
+      "chamadas": 20,
+      "validas": 20,
+      "erros": [],
+      "ms_media": 3661,
+      "ms_p50": 3607,
+      "ms_p95": 4800,
+      "tokens_entrada_media": 1999,
+      "tokens_saida_media": 261,
+      "usd_media": 0.013222999999999999
+    },
+    "regional": {
+      "chamadas": 1,
+      "validas": 1,
+      "erros": [],
+      "ms_media": 10977,
+      "ms_p50": 10977,
+      "ms_p95": 10977,
+      "tokens_entrada_media": 8550,
+      "tokens_saida_media": 1122,
+      "usd_media": 0.05664
+    }
+  },
+  "censo": [
+    {
+      "regiao": "centro",
+      "corredores": 4,
+      "linhas": 17,
+      "linhas_acordadas": 4,
+      "veiculos": 92,
+      "veiculos_acordados": 12
+    },
+    {
+      "regiao": "zona-sul",
+      "corredores": 6,
+      "linhas": 39,
+      "linhas_acordadas": 17,
+      "veiculos": 231,
+      "veiculos_acordados": 49
+    },
+    {
+      "regiao": "zona-norte",
+      "corredores": 6,
+      "linhas": 97,
+      "linhas_acordadas": 25,
+      "veiculos": 485,
+      "veiculos_acordados": 77
+    },
+    {
+      "regiao": "barra-jacarepagua",
+      "corredores": 6,
+      "linhas": 51,
+      "linhas_acordadas": 16,
+      "veiculos": 321,
+      "veiculos_acordados": 34
+    },
+    {
+      "regiao": "zona-oeste",
+      "corredores": 6,
+      "linhas": 91,
+      "linhas_acordadas": 25,
+      "veiculos": 448,
+      "veiculos_acordados": 65
+    }
+  ],
+  "extrapolacao": {
+    "regiao_com_gatilho": {
+      "chamadas": 103,
+      "usd_por_leitura": 0.929,
+      "usd_por_hora_a_cada_30s": 111.47,
+      "usd_por_hora_a_cada_5min": 11.15,
+      "segundos_por_leitura": 56
+    },
+    "regiao_sem_gatilho": {
+      "chamadas": 583,
+      "usd_por_leitura": 4.751,
+      "usd_por_hora_a_cada_30s": 570.15,
+      "usd_por_hora_a_cada_5min": 57.02,
+      "segundos_por_leitura": 242
+    },
+    "cidade_com_gatilho": {
+      "chamadas": 329,
+      "usd_por_leitura": 3.101,
+      "usd_por_hora_a_cada_30s": 372.07,
+      "usd_por_hora_a_cada_5min": 37.21,
+      "segundos_por_leitura": 141
+    },
+    "cidade_sem_gatilho": {
+      "chamadas": 1877,
+      "usd_por_leitura": 15.279,
+      "usd_por_hora_a_cada_30s": 1833.43,
+      "usd_por_hora_a_cada_5min": 183.34,
+      "segundos_por_leitura": 742
+    }
+  },
+  "exemplos": {
+    "veiculo": [
+      {
+        "id": "onibus:A48009",
+        "estado": "atencao",
+        "resumo": "Em comboio com A48088 a 260 m, perto do Rio Comprido, a 9 km/h; sábado à tarde, provável retenção no trânsito agrupando os carros."
+      },
+      {
+        "id": "onibus:A48088",
+        "estado": "atencao",
+        "resumo": "Em comboio com A48009 a 260 m perto do Rio Comprido, a 4 km/h num sábado 16:57; o resumo não mostra quem está fora do horário."
+      },
+      {
+        "id": "onibus:B10014",
+        "estado": "atencao",
+        "resumo": "Em comboio com B10021 (200 m) na Tijuca, andando a 20 km/h no sábado à tarde; vale espaçar os dois."
+      },
+      {
+        "id": "onibus:B10017",
+        "estado": "atencao",
+        "resumo": "Em comboio com B28520 a 150 m perto de Ramos, a 3 km/h no sábado 16:57. Não dá para saber quem saiu fora do horário."
+      }
+    ],
+    "linha": [
+      {
+        "id": "linha:133",
+        "estado": "atencao",
+        "resumo": "133: A48009 e A48088 em comboio a 260 m perto do Rio Comprido (9 e 4 km/h); os outros dois rodam a 22 e 13 km/h. Rebaixo de crítico: só 2 de 4 colados."
+      },
+      {
+        "id": "linha:249",
+        "estado": "atencao",
+        "resumo": "249: B25561 e B25564 em comboio a 260 m perto do Maracanã. Os outros rodam entre 10 e 38 km/h, sem lentidão comum. O problema é da linha, não da via."
+      },
+      {
+        "id": "linha:292",
+        "estado": "atencao",
+        "resumo": "292: linha lenta, mediana de 8 km/h em 3 veículos, todos em movimento (8, 8 e 17 km/h). Sem comboio nem parada; lentidão parece da via."
+      },
+      {
+        "id": "linha:296",
+        "estado": "atencao",
+        "resumo": "296: B32513 e B32813 em comboio a 200 m (Santa Teresa/Rio Comprido), ambos rodando a 27–29 km/h; via fluindo, problema é de intervalo da linha."
+      }
+    ],
+    "regional": [
+      {
+        "id": "regional:zona-norte",
+        "estado": "atencao",
+        "resumo": "Zona Norte em atenção, como a regra: Madureira com 42% de lentos em 17 linhas, lentidão do corredor. Comboios em outras linhas também passam por Madureira. Demais corredores fluindo."
+      }
+    ],
+    "diretivas": [
+      {
+        "de": "linha:133",
+        "para": "onibus:A48088",
+        "texto": "Segure no próximo ponto para abrir intervalo do A48009, se o trânsito local permitir."
+      },
+      {
+        "de": "linha:133",
+        "para": "onibus:A48009",
+        "texto": "Siga sem segurar e mantenha o ritmo para abrir distância do A48088."
+      },
+      {
+        "de": "linha:606",
+        "para": "onibus:B25584",
+        "texto": "Segurar no próximo ponto para abrir intervalo em relação ao B25573."
+      },
+      {
+        "de": "linha:606",
+        "para": "onibus:B25577",
+        "texto": "Segurar no próximo ponto para abrir intervalo em relação ao B25575."
+      },
+      {
+        "de": "linha:639",
+        "para": "onibus:B27047",
+        "texto": "Segurar no próximo ponto para abrir intervalo com C27173, a 20 m."
+      }
+    ]
+  }
+}
